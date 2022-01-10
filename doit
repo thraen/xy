@@ -1,0 +1,7 @@
+
+# if [ -n "$1" ]; then
+if [ "$1" = d ]; then
+     make debug && gdb -q xy
+else
+     make && ./xy
+fi

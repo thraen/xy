@@ -1,0 +1,9 @@
+#!/bin/bash
+
+for f in *vert; do
+    glslc "$f" -o $(basename "$f" .vert).spv
+done
+
+for f in *frag; do
+    glslc "$f" -o $(basename "$f" .frag).spv
+done

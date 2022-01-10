@@ -1,0 +1,5 @@
+*.o
+*.swp
+*.spv
+xy
+compile_commands.json
