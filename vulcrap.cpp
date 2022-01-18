@@ -67,6 +67,44 @@ static VkFence chain_fence_[BUFSIZE_CHAIN]; /// fence chain images against being
 
 static int frame_ = 0; /// the frame of the N_FLYING_FRAMES we are currently operating on
 
+static VkBuffer vertex_buf_;
+static VkDeviceMemory vertex_buf_mem_;
+
+// fuck
+struct Vertex {
+    Vec3 pos;
+    Vec3 col;
+};
+
+// fuck 
+VkVertexInputBindingDescription bind_description {
+    .binding   = 0,
+    .stride    = sizeof(Vertex), // fuck is this correct? 
+    .inputRate = VK_VERTEX_INPUT_RATE_VERTEX,
+};
+
+// fuck
+const VkVertexInputAttributeDescription attribute_description[2] = {
+    {
+        .location = 0,
+        .binding = 0,
+        .format = VK_FORMAT_R32G32B32_SFLOAT, // our vectors are 3-floats
+        .offset = offsetof(Vertex, pos),
+    }, 
+    {
+        .location = 1,
+        .binding = 0,
+        .format = VK_FORMAT_R32G32B32_SFLOAT,
+        .offset = offsetof(Vertex, col),
+    }, 
+};
+
+const Vertex vertices_[3] = {
+    {{ 0.0, -0.5, 0.0}, {1.0, 0.0, 0.0}},
+    {{ 0.5,  0.5, 0.0}, {0.0, 1.0, 0.0}},
+    {{-0.5,  0.5, 0.0}, {0.0, 0.0, 1.0}}
+};
+
 inline int clamp(int d, int min, int max) {
   const double t = d < min ? min : d;
   return t > max ? max : t;
@@ -288,10 +326,10 @@ void init_pipeline(VkDevice dev, VkExtent2D extent) {
 
     VkPipelineVertexInputStateCreateInfo vert_input_info{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
-        .vertexBindingDescriptionCount   = 0,
-        .pVertexBindingDescriptions      = nullptr,
-        .vertexAttributeDescriptionCount = 0,
-        .pVertexAttributeDescriptions    = nullptr,
+        .vertexBindingDescriptionCount   = 1,
+        .pVertexBindingDescriptions      = &bind_description,
+        .vertexAttributeDescriptionCount = 2,
+        .pVertexAttributeDescriptions    = attribute_description,
     };
 
     VkPipelineInputAssemblyStateCreateInfo assembly_info{
@@ -491,6 +529,11 @@ void record_cmdbuffers( VkCommandBuffer *cmdbuffers,
 
         vkCmdBeginRenderPass(cmdbuffers[i], &pass_begin_info, VK_SUBPASS_CONTENTS_INLINE);
         vkCmdBindPipeline(cmdbuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+
+        VkBuffer bufs[] = {vertex_buf_};
+        VkDeviceSize offsets[] = {0};
+        vkCmdBindVertexBuffers(cmdbuffers[i], 0, 1, bufs, offsets);
+
         vkCmdDraw(cmdbuffers[i], 3, 1, 0, 0);
         vkCmdEndRenderPass(cmdbuffers[i]);
 
@@ -514,11 +557,8 @@ void init_semaphores(VkDevice dev) {
         exit_if(vkCreateFence(dev, &finfo, nullptr, &frame_fence_[i]));
     }
 
-    /// initialize unsignaled
-//     memset(chain_fence_, VK_NULL_HANDLE, sizeof(chain_fence_));
     for (int i=0; i < n_chain_images_; ++i)
         chain_fence_[i] = VK_NULL_HANDLE;
-
 }
 
 
@@ -550,6 +590,9 @@ void cleanup() {
     }
 
     clean_swapchain();
+
+    vkDestroyBuffer(device_, vertex_buf_, nullptr);
+    vkFreeMemory(device_, vertex_buf_mem_, nullptr);
 
     vkDestroyRenderPass(device_, render_pass_, nullptr);
 
@@ -593,6 +636,61 @@ void reinit_chain_and_dependencies() {
                       render_pass_, extent_,       pipe_);
 }
 
+/// fuck do we need that function? is it one time use
+uint32_t find_memtype(VkPhysicalDevice pdev, uint32_t type_flags,
+                      VkMemoryPropertyFlags flags)
+{
+VkPhysicalDeviceMemoryProperties properties;
+    vkGetPhysicalDeviceMemoryProperties(pdev, &properties);
+    for (uint32_t i = 0; i < properties.memoryTypeCount; i++) {
+        if (    (type_flags & (1 << i))
+             && (properties.memoryTypes[i].propertyFlags & flags) == flags )
+            return i;
+    }
+    return -1;
+}
+
+/// fuck uses globals 
+#include <string.h> // memcopy
+void init_vertex_buffer(VkDevice dev) {
+    VkBufferCreateInfo buf_info {
+        .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+        .size = sizeof(vertices_),
+        .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+    };
+
+    exit_if( vkCreateBuffer(dev, &buf_info, nullptr, &vertex_buf_) );
+
+    VkMemoryRequirements mem_requirements;
+    vkGetBufferMemoryRequirements(dev, vertex_buf_, &mem_requirements);
+
+    /// fuck check whether coherent_bit is ok for us
+    int idx = find_memtype(physical_device_,
+                           mem_requirements.memoryTypeBits,
+                              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT 
+                           |  VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+
+    if (idx < 0)
+        err_exit("find_memtype() .. failed");
+    
+    VkMemoryAllocateInfo alloc_info {
+        .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+        .allocationSize  = mem_requirements.size,
+        .memoryTypeIndex = (uint32_t) idx,
+    };
+
+    exit_if( vkAllocateMemory(dev, &alloc_info, nullptr, &vertex_buf_mem_) );
+
+    vkBindBufferMemory(dev, vertex_buf_, vertex_buf_mem_, 0);
+
+    /// fuck what about shared memory
+    void* data;
+    vkMapMemory(dev, vertex_buf_mem_, 0, buf_info.size, 0, &data);
+    memcpy(data, vertices_, buf_info.size);
+    vkUnmapMemory(dev, vertex_buf_mem_);
+}
+
 void init_graphics(bool enable_validation) {
     dbg("init_graphics\n");
 
@@ -626,10 +724,14 @@ void init_graphics(bool enable_validation) {
 
     init_renderpass(device_);
 
+    init_vertex_buffer(device_);
+
     reinit_chain_and_dependencies();
+
 
     init_semaphores(device_);
 }
+
 
 void draw() {
 //     dbg("draw()\n");
