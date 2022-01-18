@@ -1,4 +1,4 @@
-#include "logging.h"
+#include "globals.h"
 #include "shader.h"
 
 #include <stdlib.h>

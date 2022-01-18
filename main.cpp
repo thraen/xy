@@ -7,7 +7,7 @@
 // #include <iostream>
 // using namespace std;
 
-#include "logging.h"
+#include "globals.h"
 #include "vulcrap.h"
 
 int main(int argc, char** argv) {
