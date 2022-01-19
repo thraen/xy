@@ -15,6 +15,7 @@
 /// fuck we are reloading the shaders somewhere down reinit_chain_and_dependencies
 /// fuck look at those:
 ///    https://github.com/KhronosGroup/Vulkan-Docs/wiki/Synchronization-Examples#swapchain-image-acquire-and-present
+/// fuck make it work on non-shared mem (staging buffer)
 
 static GLFWwindow* window_ = NULL;
 
@@ -67,8 +68,12 @@ static VkFence chain_fence_[BUFSIZE_CHAIN]; /// fence chain images against being
 
 static int frame_ = 0; /// the frame of the N_FLYING_FRAMES we are currently operating on
 
+/// fuck make these too a struct?
 static VkBuffer vertex_buf_;
 static VkDeviceMemory vertex_buf_mem_;
+
+static VkBuffer vertex_idx_buf_;
+static VkDeviceMemory vertex_idx_buf_mem_;
 
 // fuck
 struct Vertex {
@@ -99,11 +104,14 @@ const VkVertexInputAttributeDescription attribute_description[2] = {
     }, 
 };
 
-const Vertex vertices_[3] = {
-    {{ 0.0, -0.5, 0.0}, {1.0, 0.0, 0.0}},
-    {{ 0.5,  0.5, 0.0}, {0.0, 1.0, 0.0}},
-    {{-0.5,  0.5, 0.0}, {0.0, 0.0, 1.0}}
+const Vertex vertices_[] = {
+    {{-0.5, -0.5,  0.0 }, { 1.0,  0.0,  0.0 }},
+    {{ 0.5, -0.5,  0.0 }, { 0.0,  1.0,  0.0 }},
+    {{ 0.5,  0.5,  0.0 }, { 0.0,  0.0,  1.0 }},
+    {{-0.5,  0.5,  0.0 }, { 1.0,  1.0,  1.0 }}
 };
+
+const uint16_t vertex_indices_[] = { 0, 1, 2, 2, 3, 0 };
 
 inline int clamp(int d, int min, int max) {
   const double t = d < min ? min : d;
@@ -534,7 +542,11 @@ void record_cmdbuffers( VkCommandBuffer *cmdbuffers,
         VkDeviceSize offsets[] = {0};
         vkCmdBindVertexBuffers(cmdbuffers[i], 0, 1, bufs, offsets);
 
-        vkCmdDraw(cmdbuffers[i], 3, 1, 0, 0);
+        vkCmdBindIndexBuffer(cmdbuffers[i], vertex_idx_buf_, 0, VK_INDEX_TYPE_UINT16);
+
+//         vkCmdDraw(cmdbuffers[i], 3, 1, 0, 0);
+        vkCmdDrawIndexed(cmdbuffers[i], arrlen(vertex_indices_), 1, 0, 0, 0);
+
         vkCmdEndRenderPass(cmdbuffers[i]);
 
         exit_if( vkEndCommandBuffer(cmdbuffers[i]) );
@@ -594,6 +606,9 @@ void cleanup() {
     vkDestroyBuffer(device_, vertex_buf_, nullptr);
     vkFreeMemory(device_, vertex_buf_mem_, nullptr);
 
+    vkDestroyBuffer(device_, vertex_idx_buf_, nullptr);
+    vkFreeMemory(device_, vertex_idx_buf_mem_, nullptr);
+
     vkDestroyRenderPass(device_, render_pass_, nullptr);
 
     nfo("graphics cleanup\n");
@@ -640,9 +655,10 @@ void reinit_chain_and_dependencies() {
 uint32_t find_memtype(VkPhysicalDevice pdev, uint32_t type_flags,
                       VkMemoryPropertyFlags flags)
 {
-VkPhysicalDeviceMemoryProperties properties;
+    VkPhysicalDeviceMemoryProperties properties;
     vkGetPhysicalDeviceMemoryProperties(pdev, &properties);
-    for (uint32_t i = 0; i < properties.memoryTypeCount; i++) {
+
+    for (uint32_t i = 0; i < properties.memoryTypeCount; ++i) {
         if (    (type_flags & (1 << i))
              && (properties.memoryTypes[i].propertyFlags & flags) == flags )
             return i;
@@ -650,45 +666,74 @@ VkPhysicalDeviceMemoryProperties properties;
     return -1;
 }
 
-/// fuck uses globals 
-#include <string.h> // memcopy
-void init_vertex_buffer(VkDevice dev) {
+void make_buf( VkPhysicalDevice pdev, VkDevice dev,
+               VkBufferUsageFlags usage, VkMemoryPropertyFlags props,
+               uint32_t size,
+               VkBuffer *buf,
+               VkDeviceMemory *buf_mem )
+{
     VkBufferCreateInfo buf_info {
         .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-        .size = sizeof(vertices_),
-        .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+        .size = size,
+        .usage = usage,
         .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
     };
+    exit_if( vkCreateBuffer(dev, &buf_info, nullptr, buf) );
 
-    exit_if( vkCreateBuffer(dev, &buf_info, nullptr, &vertex_buf_) );
+    VkMemoryRequirements requirements;
+    vkGetBufferMemoryRequirements(dev, *buf, &requirements);
 
-    VkMemoryRequirements mem_requirements;
-    vkGetBufferMemoryRequirements(dev, vertex_buf_, &mem_requirements);
-
-    /// fuck check whether coherent_bit is ok for us
-    int idx = find_memtype(physical_device_,
-                           mem_requirements.memoryTypeBits,
-                              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT 
-                           |  VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    /// fuck, this will only work with shared graphics memory
+    int idx = find_memtype(pdev, requirements.memoryTypeBits, props);
 
     if (idx < 0)
         err_exit("find_memtype() .. failed");
     
     VkMemoryAllocateInfo alloc_info {
         .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
-        .allocationSize  = mem_requirements.size,
+        .allocationSize  = requirements.size,
         .memoryTypeIndex = (uint32_t) idx,
     };
 
-    exit_if( vkAllocateMemory(dev, &alloc_info, nullptr, &vertex_buf_mem_) );
+    /// fuck don't allocate memory for every single object
+    exit_if( vkAllocateMemory(dev, &alloc_info, nullptr, buf_mem) );
 
-    vkBindBufferMemory(dev, vertex_buf_, vertex_buf_mem_, 0);
+    vkBindBufferMemory(dev, *buf, *buf_mem, 0);
+}
+
+/// fuck uses globals 
+#include <string.h> // memcopy
+void init_vertex_buffer(VkPhysicalDevice pdev, VkDevice dev) {
+    uint32_t size = sizeof(vertices_);
+    VkMemoryPropertyFlags props =   VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT 
+                                  & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+                                  & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+
+    make_buf(pdev, dev, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, props,
+             size,  &vertex_buf_, &vertex_buf_mem_);
 
     /// fuck what about shared memory
-    void* data;
-    vkMapMemory(dev, vertex_buf_mem_, 0, buf_info.size, 0, &data);
-    memcpy(data, vertices_, buf_info.size);
+    void *data;
+    vkMapMemory(dev, vertex_buf_mem_, 0, size, 0, &data);
+    memcpy(data, vertices_, size);
     vkUnmapMemory(dev, vertex_buf_mem_);
+}
+
+void init_vertex_index_buffer() {
+    VkDeviceSize size = sizeof(vertex_indices_);
+
+    VkBufferUsageFlags usage =   VK_BUFFER_USAGE_TRANSFER_DST_BIT
+                               | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
+
+    VkMemoryPropertyFlags props = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+
+    make_buf(physical_device_, device_, usage, props,
+             size, &vertex_idx_buf_, &vertex_idx_buf_mem_);
+
+    void *data;
+    vkMapMemory(device_, vertex_idx_buf_mem_, 0, size, 0, &data);
+    memcpy(data, vertex_indices_, size);
+    vkUnmapMemory(device_, vertex_idx_buf_mem_);
 }
 
 void init_graphics(bool enable_validation) {
@@ -724,7 +769,11 @@ void init_graphics(bool enable_validation) {
 
     init_renderpass(device_);
 
-    init_vertex_buffer(device_);
+    // fuck args and return vals
+    init_vertex_buffer(physical_device_, device_);
+    // fuck args and return vals
+    init_vertex_index_buffer();
+
 
     reinit_chain_and_dependencies();
 
