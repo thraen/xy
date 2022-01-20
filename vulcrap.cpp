@@ -672,9 +672,6 @@ void clean_swapchain() {
     for (int i=0; i < n_chain_images_; i++)
         vkDestroyFramebuffer(device_, framebuffers_[i], nullptr);
 
-    vkFreeCommandBuffers(device_, cmdpool_, n_chain_images_, cmdbuffers_);
-    vkDestroyCommandPool(device_, cmdpool_, nullptr);
-
     vkDestroyPipeline(device_, pipe_, nullptr);
     vkDestroyPipelineLayout(device_, pipe_layout_, nullptr);
 
@@ -692,6 +689,9 @@ void cleanup() {
         vkDestroySemaphore(device_, image_available_[i], nullptr);
         vkDestroyFence(device_, frame_fence_[i], nullptr);
     }
+
+    vkFreeCommandBuffers(device_, cmdpool_, n_chain_images_, cmdbuffers_);
+    vkDestroyCommandPool(device_, cmdpool_, nullptr);
 
     clean_swapchain();
 
@@ -746,17 +746,20 @@ void reinit_chain_and_dependencies() {
 
     init_frambuffers(device_, chain_views_, n_chain_images_, render_pass_, extent_);
 
-    /// fuck that does not have to be recreated on resize. it's easier to just do it.
-    //// move it down
-    init_cmdpool_and_buffers(device_, n_chain_images_, &cmdpool_, cmdbuffers_);
-
     if (first_run) {
+        init_cmdpool_and_buffers(device_, n_chain_images_, &cmdpool_, cmdbuffers_);
+
         init_descriptor_pool(device_, n_chain_images_, &descriptor_pool_);
 
         init_uniform_buffers(n_chain_images_, uniform_bufs_, uniform_bufs_mem_);
 
         init_descriptor_sets(device_,       descriptor_pool_, descriptor_set_layout_,
                              uniform_bufs_, n_chain_images_,  descriptor_sets_);
+    }
+    else {
+        /// we have to either reset the whole cmdpool before reuse 
+        /// or set a cmd_buffer_reuse flag on it
+        vkResetCommandPool(device_, cmdpool_, 0);
     }
 
     record_cmdbuffers(
