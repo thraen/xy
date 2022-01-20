@@ -53,3 +53,25 @@ void make_buf( VkPhysicalDevice pdev, VkDevice dev,
 
     vkBindBufferMemory(dev, *buf, *buf_mem, 0);
 }
+
+inline int clamp(int d, int min, int max) {
+  const double t = d < min ? min : d;
+  return t > max ? max : t;
+}
+
+VkExtent2D clamp_extent(VkSurfaceCapabilitiesKHR cap, float realw, float realh)
+{
+    /// extent is the resolution of the swap chain images
+
+    /// if vulkan's notion of width and height differs from what the 
+    /// window manager thinks or so
+    if (cap.currentExtent.width != UINT32_MAX)
+        return cap.currentExtent;
+
+    uint32_t w = clamp((uint32_t) realw,
+                       cap.minImageExtent.width,  cap.maxImageExtent.width);
+    uint32_t h = clamp((uint32_t) realh,
+                       cap.minImageExtent.height, cap.maxImageExtent.height);
+    return { w, h };
+}
+

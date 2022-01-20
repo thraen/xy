@@ -18,6 +18,7 @@
 ///    https://github.com/KhronosGroup/Vulkan-Docs/wiki/Synchronization-Examples#swapchain-image-acquire-and-present
 /// fuck make it work on non-shared mem (staging buffer)
 /// fuck look at the includes
+/// fuck if you write init_ in front of everything you could as well leave it away
 
 static GLFWwindow* window_ = NULL;
 
@@ -43,11 +44,10 @@ static VkImageView      chain_views_[BUFSIZE_CHAIN]; // one image view per image
 static VkFramebuffer    framebuffers_[BUFSIZE_CHAIN]; // one framebuffer per image view
 static VkCommandBuffer  cmdbuffers_[BUFSIZE_CHAIN]; /// one cmd buffer per frame buffer in chain
 
-/// fuck can this be static in vulkan_init
-uint32_t q_family_indices_[2] = {
-        /// enum {graphics, presenting};
-        [graphics]   = UINT32_MAX,
-        [presenting] = UINT32_MAX
+static uint32_t q_family_indices_[2] = {
+    /// enum {graphics, presenting};
+    [graphics]   = UINT32_MAX,
+    [presenting] = UINT32_MAX
 };
 
 static VkPresentModeKHR   present_mode_;
@@ -59,8 +59,8 @@ static VkPipelineLayout pipe_layout_;
 // static VkPipelineCache  pipe_cache_; // fuck need?
 static VkPipeline       pipe_;
 
-static VkDescriptorSetLayout descriptor_set_layout_; // fuck camel
-static VkDescriptorPool descriptor_pool_; // fuck camel
+static VkDescriptorSetLayout descriptor_set_layout_;
+static VkDescriptorPool descriptor_pool_;
 
 static VkDescriptorSet descriptor_sets_[BUFSIZE_CHAIN]; /// one per swapchain, actual size is n_chain_images_
 
@@ -92,7 +92,6 @@ struct UBO {
     M4x4 V;
     M4x4 P;
 };
-
 
 // fuck
 struct Vertex {
@@ -132,30 +131,6 @@ const Vertex vertices_[] = {
 
 const uint16_t vertex_indices_[] = { 0, 1, 2, 2, 3, 0 };
 
-inline int clamp(int d, int min, int max) {
-  const double t = d < min ? min : d;
-  return t > max ? max : t;
-}
-
-VkExtent2D clamp_extent(VkSurfaceCapabilitiesKHR cap, GLFWwindow *window)
-{
-    /// extent is the resolution of the swap chain images
-
-    /// if vulkan's notion of width and height differs from what the 
-    /// window manager thinks or so
-    if (cap.currentExtent.width != UINT32_MAX)
-        return cap.currentExtent;
-
-    int realw, realh;
-    glfwGetFramebufferSize(window, &realw, &realh);
-
-    uint32_t w = clamp((uint32_t) realw,
-                       cap.minImageExtent.width,  cap.maxImageExtent.width);
-    uint32_t h = clamp((uint32_t) realh,
-                       cap.minImageExtent.height, cap.maxImageExtent.height);
-    return { w, h };
-}
-
 void init_swap_chain( VkPhysicalDevice physical_device,
                       VkSurfaceKHR surface,
                       GLFWwindow  *window, // fuck why is this a ptr
@@ -171,7 +146,9 @@ void init_swap_chain( VkPhysicalDevice physical_device,
     if (cap.maxImageCount > 0 && min_images > cap.maxImageCount)
         min_images = cap.maxImageCount;
 
-    *extent = clamp_extent(cap, window);
+    int realw, realh;
+    glfwGetFramebufferSize(window, &realw, &realh);
+    *extent = clamp_extent(cap, realw, realh);
 
     VkSwapchainCreateInfoKHR create_info {
         .sType            = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
@@ -223,7 +200,6 @@ void init_image_views( VkDevice dev,
                        VkImage *chain_images,
                        VkImageView *chain_views )
 {
-    /// fuck n_chain_images_ arg
     for(int i=0; i < n_images; ++i) {
         VkImageViewCreateInfo create_info {
             .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
@@ -282,7 +258,6 @@ void init_glfw_window() {
 void init_renderpass(VkDevice dev) {
     dbg("init_renderpass\n");
 
-    // fuck all of this is constant
     VkAttachmentDescription colorAttachment {
         .format         = FORMAT,
         .samples        = VK_SAMPLE_COUNT_1_BIT,
@@ -530,8 +505,8 @@ void init_cmdpool_and_buffers( VkDevice dev,
     exit_if( vkAllocateCommandBuffers(dev, &alloc_info, cmdbuffers) );
 }
 
-/// fuck when exactly does that need to happen? is it one time init code?
-/// if so move to init_cmdpool_and_buffers
+/// fuck when exactly does that need to happen? 
+/// fuck I don't like the name. fill_cmdbuffers?
 void record_cmdbuffers(
                         uint32_t n_buffers, // one cmdbuffer per framebuffer
                         const VkFramebuffer   framebuffers[],
@@ -608,12 +583,12 @@ void init_semaphores(VkDevice dev) {
         chain_fence_[i] = VK_NULL_HANDLE;
 }
 
-/// fuck camel std globals
+/// fuck camel globals
 void init_uniform_buffers( uint32_t n_buf,
                            VkBuffer uniform_buf[],
                            VkDeviceMemory uniform_buf_mem[] )
 {
-    VkDeviceSize size = sizeof(UBO); /// fuck UBO global and this is probably wrong
+    VkDeviceSize size = sizeof(UBO); /// fuck this is probably wrong
 
     //// fuck we probably should allocate all the memory in one call, no?
     for (; n_buf > 0; --n_buf) {
@@ -645,15 +620,12 @@ void init_descriptor_pool( VkDevice dev, uint32_t n_descriptors,
     exit_if( vkCreateDescriptorPool(dev, &info, nullptr, pool) );
 }
 
-/// fuck globals inputs
-void init_descriptor_sets(
-                            VkDevice dev,
-                            VkDescriptorPool descriptor_pool,
-                            VkDescriptorSetLayout descriptor_set_layout,
-                            const VkBuffer uniform_bufs[],
-                            uint32_t n_layouts,
-                            VkDescriptorSet descriptor_sets[]
-        )
+void init_descriptor_sets( VkDevice dev,
+                           VkDescriptorPool descriptor_pool,
+                           VkDescriptorSetLayout descriptor_set_layout,
+                           const VkBuffer uniform_bufs[],
+                           uint32_t n_layouts,
+                           VkDescriptorSet descriptor_sets[] )
 
 {
     _assert(n_layouts != -1);
@@ -689,8 +661,6 @@ void init_descriptor_sets(
                 .descriptorType   = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
                 .pBufferInfo      = &buffer_info,
         };
-
-//         pDescriptorWrites[0].pBufferInfo[0].buffer
 
         vkUpdateDescriptorSets(dev, 1, &write_set, 0, nullptr);
     }
@@ -894,8 +864,6 @@ void init_graphics(bool enable_validation) {
     // fuck args and return vals
     init_vertex_index_buffer();
 
-    // fuck args and return vals
-    // fuck camel
     init_descriptor_set_layout(&descriptor_set_layout_);
 
     // fuck args and return vals
@@ -972,7 +940,6 @@ void draw() {
 
     vkResetFences(device_, 1, &frame_fence_[frame_]);
 
-    /// fuck skip the exit_if hier
     exit_if( vkQueueSubmit(graphics_queue_, 1, &submit_info, frame_fence_[frame_]) );
 
     VkSwapchainKHR chains[1] = {chain_};

@@ -30,9 +30,9 @@ bool select_present_mode(VkPhysicalDevice device, VkSurfaceKHR surface,
     return true;
 }
 
-bool q_familiy_idxs_initialized(uint32_t* q_family_indices_){
-    return    q_family_indices_[graphics]   < UINT32_MAX
-           && q_family_indices_[presenting] < UINT32_MAX;
+bool q_familiy_idxs_initialized(uint32_t* q_family_indices){
+    return    q_family_indices[graphics]   < UINT32_MAX
+           && q_family_indices[presenting] < UINT32_MAX;
 }
 
 bool select_q_family_indices(VkPhysicalDevice device, VkSurfaceKHR surface,
