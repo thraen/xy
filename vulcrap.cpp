@@ -3,6 +3,7 @@
 #include "matrix.h"
 
 #include "vulkan_init.h"
+#include "vulkan_util.h"
 
 #define VK_USE_PLATFORM_LINUX_KHR    //// #define VK_USE_PLATFORM_WIN32_KHR
 #define GLFW_INCLUDE_VULKAN
@@ -16,6 +17,7 @@
 /// fuck look at those:
 ///    https://github.com/KhronosGroup/Vulkan-Docs/wiki/Synchronization-Examples#swapchain-image-acquire-and-present
 /// fuck make it work on non-shared mem (staging buffer)
+/// fuck look at the includes
 
 static GLFWwindow* window_ = NULL;
 
@@ -35,7 +37,7 @@ static VkQueue          presenting_queue_;
 static VkCommandPool    cmdpool_;
 
 const int BUFSIZE_CHAIN = 5; /// upper bound 
-uint32_t n_chain_images_;    /// this will be filled with actual number of swap chain imgs 
+uint32_t n_chain_images_ = -1; /// this will be filled with actual number of swap chain imgs. -1 for 'safety'
 static VkImage          chain_images_[BUFSIZE_CHAIN];
 static VkImageView      chain_views_[BUFSIZE_CHAIN]; // one image view per image in chain
 static VkFramebuffer    framebuffers_[BUFSIZE_CHAIN]; // one framebuffer per image view
@@ -57,6 +59,11 @@ static VkPipelineLayout pipe_layout_;
 // static VkPipelineCache  pipe_cache_; // fuck need?
 static VkPipeline       pipe_;
 
+static VkDescriptorSetLayout descriptor_set_layout_; // fuck camel
+static VkDescriptorPool descriptor_pool_; // fuck camel
+
+static VkDescriptorSet descriptor_sets_[BUFSIZE_CHAIN]; /// one per swapchain, actual size is n_chain_images_
+
 const int N_FLYING_FRAMES = 2;
 static VkSemaphore image_available_[N_FLYING_FRAMES];
 static VkSemaphore render_finished_[N_FLYING_FRAMES];
@@ -68,12 +75,24 @@ static VkFence chain_fence_[BUFSIZE_CHAIN]; /// fence chain images against being
 
 static int frame_ = 0; /// the frame of the N_FLYING_FRAMES we are currently operating on
 
-/// fuck make these too a struct?
+/// fuck make these structs?
 static VkBuffer vertex_buf_;
 static VkDeviceMemory vertex_buf_mem_;
 
 static VkBuffer vertex_idx_buf_;
 static VkDeviceMemory vertex_idx_buf_mem_;
+
+/// fuck array of above structs?
+static VkBuffer uniform_bufs_[BUFSIZE_CHAIN]; // fuck why per image?
+static VkDeviceMemory uniform_bufs_mem_[BUFSIZE_CHAIN]; /// fuck we should probably allocate once for all
+
+//fuck
+struct UBO {
+    M4x4 M;
+    M4x4 V;
+    M4x4 P;
+};
+
 
 // fuck
 struct Vertex {
@@ -310,8 +329,12 @@ void init_renderpass(VkDevice dev) {
     exit_if( vkCreateRenderPass(dev, &pass_info, nullptr, &render_pass_) );
 }
 
-/// fuck most of the structs here are constant
-void init_pipeline(VkDevice dev, VkExtent2D extent) {
+/// fuck split
+/// fuck globals
+void init_pipeline( VkDevice dev,
+                    VkDescriptorSetLayout descriptor_set_layout,
+                    VkExtent2D extent )
+{
     VkShaderModule vert = load_shader(dev, "vert.spv");
     VkShaderModule frag = load_shader(dev, "frag.spv");
 
@@ -418,8 +441,8 @@ void init_pipeline(VkDevice dev, VkExtent2D extent) {
 
     VkPipelineLayoutCreateInfo layout_info{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-        .setLayoutCount         = 0,       //  Optional
-        .pSetLayouts            = nullptr, //  Optional
+        .setLayoutCount         = 1,       //  Optional
+        .pSetLayouts            = &descriptor_set_layout, /// fuck global! let this be created inside of this function?
         .pushConstantRangeCount = 0,       //  Optional
         .pPushConstantRanges    = nullptr, //  Optional
     };
@@ -458,7 +481,6 @@ void init_pipeline(VkDevice dev, VkExtent2D extent) {
     exit_if(
         vkCreateGraphicsPipelines(dev, pipe_cache_, 1, &pipe_info, NULL, &pipe_) );
 
-    
     vkDestroyShaderModule(dev, frag, nullptr);
     vkDestroyShaderModule(dev, vert, nullptr);
 }
@@ -467,7 +489,7 @@ void init_frambuffers( VkDevice     dev,
                        VkImageView  chain_views[], uint32_t   n_views,
                        VkRenderPass render_pass,   VkExtent2D extent )
 {
-    for (size_t i = 0; i < n_views; i++) {
+    for (size_t i = 0; i < n_views; ++i) {
         VkImageView attachments[] = { chain_views[i] };
 
         VkFramebufferCreateInfo fb_info{
@@ -510,12 +532,19 @@ void init_cmdpool_and_buffers( VkDevice dev,
 
 /// fuck when exactly does that need to happen? is it one time init code?
 /// if so move to init_cmdpool_and_buffers
-void record_cmdbuffers( VkCommandBuffer *cmdbuffers,
-                        VkFramebuffer *framebuffers,
+void record_cmdbuffers(
                         uint32_t n_buffers, // one cmdbuffer per framebuffer
-                        VkRenderPass render_pass,
-                        VkExtent2D extent,
-                        VkPipeline pipe )
+                        const VkFramebuffer   framebuffers[],
+                        const VkDescriptorSet descriptor_sets[],
+                        VkBuffer          vertex_buf,
+                        /// fuck we need the len of the indices
+                        VkBuffer          vertex_idx_buf,
+                        VkRenderPass      render_pass,
+                        VkExtent2D        extent,
+                        VkPipeline        pipe,
+                        VkPipelineLayout  pipe_layout,
+                        VkCommandBuffer  *cmdbuffers
+                        )
 {
     dbg("record_cmdbuffers()\n");
     for (size_t i = 0; i < n_buffers; i++) {
@@ -538,13 +567,19 @@ void record_cmdbuffers( VkCommandBuffer *cmdbuffers,
         vkCmdBeginRenderPass(cmdbuffers[i], &pass_begin_info, VK_SUBPASS_CONTENTS_INLINE);
         vkCmdBindPipeline(cmdbuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
 
-        VkBuffer bufs[] = {vertex_buf_};
+        VkBuffer bufs[] = {vertex_buf};
         VkDeviceSize offsets[] = {0};
         vkCmdBindVertexBuffers(cmdbuffers[i], 0, 1, bufs, offsets);
 
-        vkCmdBindIndexBuffer(cmdbuffers[i], vertex_idx_buf_, 0, VK_INDEX_TYPE_UINT16);
+        vkCmdBindIndexBuffer(cmdbuffers[i], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
+
+        vkCmdBindDescriptorSets(cmdbuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                pipe_layout, 0, 1, &descriptor_sets[i], 0, nullptr);
 
 //         vkCmdDraw(cmdbuffers[i], 3, 1, 0, 0);
+//
+//         /////  fuck the length here will be part of some struct
+//         // fuck global
         vkCmdDrawIndexed(cmdbuffers[i], arrlen(vertex_indices_), 1, 0, 0, 0);
 
         vkCmdEndRenderPass(cmdbuffers[i]);
@@ -573,6 +608,93 @@ void init_semaphores(VkDevice dev) {
         chain_fence_[i] = VK_NULL_HANDLE;
 }
 
+/// fuck camel std globals
+void init_uniform_buffers( uint32_t n_buf,
+                           VkBuffer uniform_buf[],
+                           VkDeviceMemory uniform_buf_mem[] )
+{
+    VkDeviceSize size = sizeof(UBO); /// fuck UBO global and this is probably wrong
+
+    //// fuck we probably should allocate all the memory in one call, no?
+    for (; n_buf > 0; --n_buf) {
+        make_buf( physical_device_, device_,  /// fuck globals
+                  VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+                  VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                  size, uniform_buf++, uniform_buf_mem++ );
+    }
+}
+
+/// fuck camel globals  perhaps integrate in calling function
+void init_descriptor_pool( VkDevice dev, uint32_t n_descriptors,
+                           VkDescriptorPool *pool )
+{
+    _assert(n_descriptors != -1);
+
+    VkDescriptorPoolSize pool_size{
+        .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+        .descriptorCount = n_descriptors,
+    };
+
+    VkDescriptorPoolCreateInfo info{
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+        .maxSets       = n_descriptors,
+        .poolSizeCount = 1,
+        .pPoolSizes    = &pool_size,
+    };
+
+    exit_if( vkCreateDescriptorPool(dev, &info, nullptr, pool) );
+}
+
+/// fuck globals inputs
+void init_descriptor_sets(
+                            VkDevice dev,
+                            VkDescriptorPool descriptor_pool,
+                            VkDescriptorSetLayout descriptor_set_layout,
+                            const VkBuffer uniform_bufs[],
+                            uint32_t n_layouts,
+                            VkDescriptorSet descriptor_sets[]
+        )
+
+{
+    _assert(n_layouts != -1);
+
+    VkDescriptorSetLayout layouts[n_layouts];
+    for (int i=0; i < n_layouts; ++i)
+        layouts[i] = descriptor_set_layout;
+
+
+    VkDescriptorSetAllocateInfo allocInfo{
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+        .descriptorPool     = descriptor_pool,
+        .descriptorSetCount = n_layouts,
+        .pSetLayouts        = layouts,
+    };
+
+    exit_if( vkAllocateDescriptorSets(dev, &allocInfo, descriptor_sets) );
+
+    for (int i=0; i < n_layouts; ++i) {
+        VkDescriptorBufferInfo buffer_info{
+            .buffer = uniform_bufs[i],
+            .offset = 0,
+            .range  = sizeof(UBO),        ///  fuck  is  that  really  right
+        };
+        dbg("fuck %lu sizeof(UBO) ", sizeof(UBO)); 
+
+        VkWriteDescriptorSet write_set{
+            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+                .dstSet           = descriptor_sets[i],
+                .dstBinding       = 0,
+                .dstArrayElement  = 0,
+                .descriptorCount  = 1,
+                .descriptorType   = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+                .pBufferInfo      = &buffer_info,
+        };
+
+//         pDescriptorWrites[0].pBufferInfo[0].buffer
+
+        vkUpdateDescriptorSets(dev, 1, &write_set, 0, nullptr);
+    }
+}
 
 void clean_swapchain() {
     vkDeviceWaitIdle(device_);
@@ -603,11 +725,19 @@ void cleanup() {
 
     clean_swapchain();
 
+    vkDestroyDescriptorSetLayout(device_, descriptor_set_layout_, nullptr);
+
     vkDestroyBuffer(device_, vertex_buf_, nullptr);
     vkFreeMemory(device_, vertex_buf_mem_, nullptr);
 
     vkDestroyBuffer(device_, vertex_idx_buf_, nullptr);
     vkFreeMemory(device_, vertex_idx_buf_mem_, nullptr);
+
+    for (size_t i = 0; i < n_chain_images_; ++i) {
+        vkDestroyBuffer(device_, uniform_bufs_[i], nullptr);
+        vkFreeMemory(device_, uniform_bufs_mem_[i], nullptr);
+    }
+    vkDestroyDescriptorPool(device_, descriptor_pool_, nullptr);
 
     vkDestroyRenderPass(device_, render_pass_, nullptr);
 
@@ -629,8 +759,10 @@ void cleanup() {
 /// fuck make dependencies explicit
 /// fuck make return values explicit!
 void reinit_chain_and_dependencies() {
-    dbg("reinit_chain_and_dependencies\n");
-    if (chain_) clean_swapchain();
+    bool first_run = chain_ == nullptr;
+    dbg("reinit_chain_and_dependencies()\n first_run %d", first_run);
+
+    if (!first_run) clean_swapchain();
 
     init_swap_chain(physical_device_, surface_, window_, device_, &extent_);
 
@@ -640,66 +772,54 @@ void reinit_chain_and_dependencies() {
     /// pipeline creation, so the pipeline also needs to be rebuilt. 
     /// !! fuck It is possible to avoid recreating this by using dynamic state 
     /// for the viewports and scissor rectangles.
-    init_pipeline(device_, extent_);
+    init_pipeline(device_, descriptor_set_layout_, extent_);
 
     init_frambuffers(device_, chain_views_, n_chain_images_, render_pass_, extent_);
 
-    /// that does not have to be recreated on resize. it's easier to just do it.
+    /// fuck that does not have to be recreated on resize. it's easier to just do it.
+    //// move it down
     init_cmdpool_and_buffers(device_, n_chain_images_, &cmdpool_, cmdbuffers_);
 
-    record_cmdbuffers(cmdbuffers_,  framebuffers_, n_chain_images_, 
-                      render_pass_, extent_,       pipe_);
-}
+    if (first_run) {
+        init_descriptor_pool(device_, n_chain_images_, &descriptor_pool_);
 
-/// fuck do we need that function? is it one time use
-uint32_t find_memtype(VkPhysicalDevice pdev, uint32_t type_flags,
-                      VkMemoryPropertyFlags flags)
-{
-    VkPhysicalDeviceMemoryProperties properties;
-    vkGetPhysicalDeviceMemoryProperties(pdev, &properties);
+        init_uniform_buffers(n_chain_images_, uniform_bufs_, uniform_bufs_mem_);
 
-    for (uint32_t i = 0; i < properties.memoryTypeCount; ++i) {
-        if (    (type_flags & (1 << i))
-             && (properties.memoryTypes[i].propertyFlags & flags) == flags )
-            return i;
+        init_descriptor_sets(device_,       descriptor_pool_, descriptor_set_layout_,
+                             uniform_bufs_, n_chain_images_,  descriptor_sets_);
     }
-    return -1;
+
+    record_cmdbuffers(
+            n_chain_images_, 
+            framebuffers_,
+            descriptor_sets_,
+            vertex_buf_,
+            vertex_idx_buf_,
+            render_pass_,
+            extent_,
+            pipe_,
+            pipe_layout_,
+            cmdbuffers_
+            );
 }
 
-void make_buf( VkPhysicalDevice pdev, VkDevice dev,
-               VkBufferUsageFlags usage, VkMemoryPropertyFlags props,
-               uint32_t size,
-               VkBuffer *buf,
-               VkDeviceMemory *buf_mem )
-{
-    VkBufferCreateInfo buf_info {
-        .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-        .size = size,
-        .usage = usage,
-        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-    };
-    exit_if( vkCreateBuffer(dev, &buf_info, nullptr, buf) );
-
-    VkMemoryRequirements requirements;
-    vkGetBufferMemoryRequirements(dev, *buf, &requirements);
-
-    /// fuck, this will only work with shared graphics memory
-    int idx = find_memtype(pdev, requirements.memoryTypeBits, props);
-
-    if (idx < 0)
-        err_exit("find_memtype() .. failed");
-    
-    VkMemoryAllocateInfo alloc_info {
-        .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
-        .allocationSize  = requirements.size,
-        .memoryTypeIndex = (uint32_t) idx,
+void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) {
+    VkDescriptorSetLayoutBinding layout_binding{
+        .binding = 0,
+        .descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+        .descriptorCount = 1,
+        .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
     };
 
-    /// fuck don't allocate memory for every single object
-    exit_if( vkAllocateMemory(dev, &alloc_info, nullptr, buf_mem) );
+    VkDescriptorSetLayoutCreateInfo layout_info{
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+        .bindingCount = 1,
+        .pBindings    = &layout_binding,
+    };
 
-    vkBindBufferMemory(dev, *buf, *buf_mem, 0);
+    exit_if( vkCreateDescriptorSetLayout(device_, &layout_info, nullptr, descriptor_set_layout) );
 }
+
 
 /// fuck uses globals 
 #include <string.h> // memcopy
@@ -774,13 +894,34 @@ void init_graphics(bool enable_validation) {
     // fuck args and return vals
     init_vertex_index_buffer();
 
+    // fuck args and return vals
+    // fuck camel
+    init_descriptor_set_layout(&descriptor_set_layout_);
 
+    // fuck args and return vals
     reinit_chain_and_dependencies();
 
 
     init_semaphores(device_);
 }
 
+/// fuck camel globals what not
+/// fuck this all is wasteful
+void updateUniformBuffer(uint32_t currentImage) {
+    double t = glfwGetTime();
+    UBO ubo;
+//     ubo.model = glm::rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+//     ubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+//     ubo.proj = glm::perspective(glm::radians(45.0f), swapChainExtent.width / (float) swapChainExtent.height, 0.1f, 10.0f);
+
+    ubo.M[0][0] += 0.01*t;
+    /// ubo.proj[1][1] *= -1;// glm -> opengl y-flipped
+    void* data;
+    ///// fuck check memory layout!
+    vkMapMemory(device_, uniform_bufs_mem_[currentImage], 0, sizeof(ubo), 0, &data);
+    memcpy(data, &ubo, sizeof(ubo));
+    vkUnmapMemory(device_, uniform_bufs_mem_[currentImage]);
+}
 
 void draw() {
 //     dbg("draw()\n");
@@ -806,15 +947,16 @@ void draw() {
     // Mark the image as now being in use by this frame
     chain_fence_[idx] = frame_fence_[frame_]; /// fuck isn't this trivially 'signaled' at this point?
 
+    updateUniformBuffer(idx);
     
     /// we want to wait before writing to the color attachment
-        // fuck, if we only use one, why have an array
+    /// fuck, if we only use one, why have an array
     VkSemaphore wait_semaphores[]   = { image_available_[frame_] };
     VkPipelineStageFlags wait_mask[] = {
         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
     };
 
-        // fuck, if we only use one, why have an array
+    /// fuck, if we only use one, why have an array
     VkSemaphore signal_semaphores[1] = { render_finished_[frame_] };
 
     VkSubmitInfo submit_info {

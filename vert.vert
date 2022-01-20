@@ -1,5 +1,11 @@
 #version 450
 
+layout(binding = 0) uniform UniformBufferObject {
+    mat4 M;
+    mat4 V;
+    mat4 P;
+} ubo;
+
 layout(location = 0) in vec3 in_pos;
 layout(location = 1) in vec3 in_colour; // attention: doubles need to slots. location increments step 2 then
 
@@ -20,7 +26,10 @@ layout(location = 0) out vec3 out_colour;
 void main() {
 //     gl_Position = vec4(positions[gl_VertexIndex], 0.0, 1.0);
 //     fragColor = colors[gl_VertexIndex];
-    gl_Position = vec4(in_pos, 1.0);
+
+    float a = ubo.M[0][0];
+//     gl_Position = vec4(in_pos, 1.0);
+    gl_Position = ubo.M*vec4(in_pos, 1.0);
     out_colour = in_colour;
 }
 
