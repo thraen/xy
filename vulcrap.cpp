@@ -12,6 +12,8 @@
 #define GLFW_EXPOSE_NATIVE_LINUX     //// #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
 
+#include <string.h> // memcopy
+
 /// fuck put teh consts!
 /// fuck we are reloading the shaders somewhere down reinit_chain_and_dependencies
 /// fuck look at those:
@@ -19,6 +21,10 @@
 /// fuck make it work on non-shared mem (staging buffer)
 /// fuck look at the includes
 /// fuck if you write init_ in front of everything you could as well leave it away
+/// You need to stop:
+/// * Allocating and freeing the space for your staging buffer on every upload. Create enough staging memory and buffer space at the start of your application and just keep it around.
+/// * Unmapping the memory; there's pretty much no point to that in Vulkan unless you're about to delete said memory. Which again is not something you ought to be doing.
+/// * Submitting a transfer operation the moment you finish building it. I don't see your CB/queue work, so I imagine that transitionImageLayout and copyBufferToImage are not merely building CB information but also submitting it. That's killing performance (especially if transitionImageLayout also submits work). You want to have as few submits per-frame as possible, ideally only one per queue that you actually use.
 
 static GLFWwindow* window_ = NULL;
 
@@ -29,6 +35,9 @@ static VkSurfaceKHR     surface_;
 
 const VkFormat        FORMAT      = VK_FORMAT_B8G8R8A8_SRGB;
 const VkColorSpaceKHR COLOR_SPACE = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+const VkMemoryPropertyFlags SHARED_MEM_PROPS =   VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT 
+                                               & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT // fuck or?!
+                                               & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
 static VkSwapchainKHR   chain_ = nullptr;
 
@@ -86,6 +95,12 @@ static VkDeviceMemory vertex_idx_buf_mem_;
 static VkBuffer uniform_bufs_[BUFSIZE_CHAIN]; // fuck why per image?
 static VkDeviceMemory uniform_bufs_mem_[BUFSIZE_CHAIN]; /// fuck we should probably allocate once for all
 
+/// fuck camel
+static VkImage texture_image_;
+static VkDeviceMemory texture_image_mem_;
+static VkImageView texture_image_view_;
+static VkSampler texture_sampler_;
+
 //fuck
 struct UBO {
     M4x4 M;
@@ -95,19 +110,20 @@ struct UBO {
 
 // fuck
 struct Vertex {
-    Vec3 pos;
-    Vec3 col;
+    vec3 pos; // fuck should they be interleaved like this? I think not
+    vec3 col;
+    vec2 uv;
 };
 
 // fuck 
-VkVertexInputBindingDescription bind_description {
+const VkVertexInputBindingDescription bind_description {
     .binding   = 0,
     .stride    = sizeof(Vertex), // fuck is this correct? 
     .inputRate = VK_VERTEX_INPUT_RATE_VERTEX,
 };
 
 // fuck
-const VkVertexInputAttributeDescription attribute_description[2] = {
+const VkVertexInputAttributeDescription attribute_description[3] = {
     {
         .location = 0,
         .binding = 0,
@@ -120,13 +136,19 @@ const VkVertexInputAttributeDescription attribute_description[2] = {
         .format = VK_FORMAT_R32G32B32_SFLOAT,
         .offset = offsetof(Vertex, col),
     }, 
+    {
+        .location = 2,
+        .binding = 0,
+        .format = VK_FORMAT_R32G32_SFLOAT,
+        .offset = offsetof(Vertex, uv),
+    }, 
 };
 
 const Vertex vertices_[] = {
-    {{-0.5, -0.5,  0.0 }, { 1.0,  0.0,  0.0 }},
-    {{ 0.5, -0.5,  0.0 }, { 0.0,  1.0,  0.0 }},
-    {{ 0.5,  0.5,  0.0 }, { 0.0,  0.0,  1.0 }},
-    {{-0.5,  0.5,  0.0 }, { 1.0,  1.0,  1.0 }}
+    { {-0.5, -0.5,  0.0 }, { 1.0,  0.0,  0.0 }, {1.0, 0.0} },
+    { { 0.5, -0.5,  0.0 }, { 0.0,  1.0,  0.0 }, {0.0, 0.0} },
+    { { 0.5,  0.5,  0.0 }, { 0.0,  0.0,  1.0 }, {0.0, 1.0} },
+    { {-0.5,  0.5,  0.0 }, { 1.0,  1.0,  1.0 }, {1.0, 1.0} }
 };
 
 const uint16_t vertex_indices_[] = { 0, 1, 2, 2, 3, 0 };
@@ -195,7 +217,7 @@ void init_swap_chain( VkPhysicalDevice physical_device,
     vkGetSwapchainImagesKHR(device, chain_, &n_chain_images_, chain_images_);
 }
 
-void init_image_views( VkDevice dev,
+void init_chain_views( VkDevice dev,
                        uint32_t n_images,
                        VkImage *chain_images,
                        VkImageView *chain_views )
@@ -332,9 +354,9 @@ void init_pipeline( VkDevice dev,
 
     VkPipelineVertexInputStateCreateInfo vert_input_info{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
-        .vertexBindingDescriptionCount   = 1,
+        .vertexBindingDescriptionCount   = 1, // fuck arrlen 
         .pVertexBindingDescriptions      = &bind_description,
-        .vertexAttributeDescriptionCount = 2,
+        .vertexAttributeDescriptionCount = arrlen(attribute_description),
         .pVertexAttributeDescriptions    = attribute_description,
     };
 
@@ -417,7 +439,7 @@ void init_pipeline( VkDevice dev,
     VkPipelineLayoutCreateInfo layout_info{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
         .setLayoutCount         = 1,       //  Optional
-        .pSetLayouts            = &descriptor_set_layout, /// fuck global! let this be created inside of this function?
+        .pSetLayouts            = &descriptor_set_layout,
         .pushConstantRangeCount = 0,       //  Optional
         .pPushConstantRanges    = nullptr, //  Optional
     };
@@ -482,27 +504,31 @@ void init_frambuffers( VkDevice     dev,
     };
 }
 
-/// fuck perhaps separate pool and buffers
-void init_cmdpool_and_buffers( VkDevice dev, 
-                               uint32_t n_chain_images,
-                               VkCommandPool   *cmdpool,
-                               VkCommandBuffer *cmdbuffers )
+void init_cmdpool( VkDevice dev, 
+                   uint32_t n_chain_images,
+                   VkCommandPool   *cmdpool )
 {
-    dbg("init_cmdpool_and_buffers\n");
+    dbg("init_cmdpool\n");
     VkCommandPoolCreateInfo pool_info{
         .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
         .flags = 0, /// hier Optional 
         .queueFamilyIndex = q_family_indices_[graphics],
     };
     exit_if ( vkCreateCommandPool(dev, &pool_info, nullptr, cmdpool) );
+}
 
+void init_cmdbuffers( VkDevice dev, 
+                      uint32_t n_chain_images,
+                      VkCommandPool    cmdpool,
+                      VkCommandBuffer *cmdbufs )
+{
     VkCommandBufferAllocateInfo alloc_info {
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
-        .commandPool        = *cmdpool,
+        .commandPool        = cmdpool,
         .level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
         .commandBufferCount = n_chain_images,
     };
-    exit_if( vkAllocateCommandBuffers(dev, &alloc_info, cmdbuffers) );
+    exit_if( vkAllocateCommandBuffers(dev, &alloc_info, cmdbufs) );
 }
 
 /// fuck when exactly does that need to happen? 
@@ -518,7 +544,7 @@ void record_cmdbuffers(
                         VkExtent2D        extent,
                         VkPipeline        pipe,
                         VkPipelineLayout  pipe_layout,
-                        VkCommandBuffer  *cmdbuffers
+                        VkCommandBuffer  *cmdbufs
                         )
 {
     dbg("record_cmdbuffers()\n");
@@ -526,7 +552,7 @@ void record_cmdbuffers(
         VkCommandBufferBeginInfo begin_info{};
         begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
-        exit_if( vkBeginCommandBuffer(cmdbuffers[i], &begin_info) );
+        exit_if( vkBeginCommandBuffer(cmdbufs[i], &begin_info) );
 
         VkClearValue clearColor = {{{0.0f, 0.0f, 0.0f, 1.0f}}};
 
@@ -539,27 +565,27 @@ void record_cmdbuffers(
             .pClearValues    = &clearColor,
         };
 
-        vkCmdBeginRenderPass(cmdbuffers[i], &pass_begin_info, VK_SUBPASS_CONTENTS_INLINE);
-        vkCmdBindPipeline(cmdbuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+        vkCmdBeginRenderPass(cmdbufs[i], &pass_begin_info, VK_SUBPASS_CONTENTS_INLINE);
+        vkCmdBindPipeline(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
 
         VkBuffer bufs[] = {vertex_buf};
         VkDeviceSize offsets[] = {0};
-        vkCmdBindVertexBuffers(cmdbuffers[i], 0, 1, bufs, offsets);
+        vkCmdBindVertexBuffers(cmdbufs[i], 0, 1, bufs, offsets);
 
-        vkCmdBindIndexBuffer(cmdbuffers[i], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
+        vkCmdBindIndexBuffer(cmdbufs[i], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
 
-        vkCmdBindDescriptorSets(cmdbuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS,
+        vkCmdBindDescriptorSets(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS,
                                 pipe_layout, 0, 1, &descriptor_sets[i], 0, nullptr);
 
-//         vkCmdDraw(cmdbuffers[i], 3, 1, 0, 0);
+//         vkCmdDraw(cmdbufs[i], 3, 1, 0, 0);
 //
 //         /////  fuck the length here will be part of some struct
 //         // fuck global
-        vkCmdDrawIndexed(cmdbuffers[i], arrlen(vertex_indices_), 1, 0, 0, 0);
+        vkCmdDrawIndexed(cmdbufs[i], arrlen(vertex_indices_), 1, 0, 0, 0);
 
-        vkCmdEndRenderPass(cmdbuffers[i]);
+        vkCmdEndRenderPass(cmdbufs[i]);
 
-        exit_if( vkEndCommandBuffer(cmdbuffers[i]) );
+        exit_if( vkEndCommandBuffer(cmdbufs[i]) );
     }
 }
 
@@ -593,39 +619,40 @@ void init_uniform_buffers( uint32_t n_buf,
     //// fuck we probably should allocate all the memory in one call, no?
     for (; n_buf > 0; --n_buf) {
         make_buf( physical_device_, device_,  /// fuck globals
-                  VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
-                  VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                  VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, SHARED_MEM_PROPS,
                   size, uniform_buf++, uniform_buf_mem++ );
     }
 }
 
 /// fuck camel globals  perhaps integrate in calling function
-void init_descriptor_pool( VkDevice dev, uint32_t n_descriptors,
+void init_descriptor_pool( VkDevice dev, uint32_t n,
                            VkDescriptorPool *pool )
 {
-    _assert(n_descriptors != -1);
+    _assert(n != -1);
 
-    VkDescriptorPoolSize pool_size{
-        .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-        .descriptorCount = n_descriptors,
+    VkDescriptorPoolSize pool_size[2] {
+        { .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,         .descriptorCount = n, },
+        { .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = n, }
     };
 
     VkDescriptorPoolCreateInfo info{
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-        .maxSets       = n_descriptors,
-        .poolSizeCount = 1,
-        .pPoolSizes    = &pool_size,
+        .maxSets       = n,
+        .poolSizeCount = arrlen(pool_size),
+        .pPoolSizes    = pool_size,
     };
 
     exit_if( vkCreateDescriptorPool(dev, &info, nullptr, pool) );
 }
 
-void init_descriptor_sets( VkDevice dev,
-                           VkDescriptorPool descriptor_pool,
+void init_descriptor_sets( VkDevice              dev,
+                           VkDescriptorPool      descriptor_pool,
                            VkDescriptorSetLayout descriptor_set_layout,
-                           const VkBuffer uniform_bufs[],
-                           uint32_t n_layouts,
-                           VkDescriptorSet descriptor_sets[] )
+                           const    VkBuffer     uniform_bufs[],
+                           VkSampler             sampler,
+                           VkImageView           img_view,
+                           uint32_t              n_layouts,
+                           VkDescriptorSet       descriptor_sets[] )
 
 {
     _assert(n_layouts != -1);
@@ -650,21 +677,296 @@ void init_descriptor_sets( VkDevice dev,
             .offset = 0,
             .range  = sizeof(UBO),        ///  fuck  is  that  really  right
         };
-        dbg("fuck %lu sizeof(UBO) ", sizeof(UBO)); 
+//         dbg("fuck %lu sizeof(UBO) ", sizeof(UBO)); 
 
-        VkWriteDescriptorSet write_set{
-            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-                .dstSet           = descriptor_sets[i],
-                .dstBinding       = 0,
-                .dstArrayElement  = 0,
-                .descriptorCount  = 1,
-                .descriptorType   = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-                .pBufferInfo      = &buffer_info,
+        VkDescriptorImageInfo image_info{
+            .sampler     = sampler,
+            .imageView   = img_view,
+            .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
         };
 
-        vkUpdateDescriptorSets(dev, 1, &write_set, 0, nullptr);
+        VkWriteDescriptorSet write_sets[2] {
+          { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .dstSet           = descriptor_sets[i],
+            .dstBinding       = 0,
+            .dstArrayElement  = 0,
+            .descriptorCount  = 1,
+            .descriptorType   = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+            .pBufferInfo      = &buffer_info,
+          },
+          { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .dstSet          = descriptor_sets[i],
+            .dstBinding      = 1,
+            .dstArrayElement = 0,
+            .descriptorCount = 1,
+            .descriptorType  = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .pImageInfo      = &image_info,
+          }
+        };
+
+        vkUpdateDescriptorSets(dev, arrlen(write_sets), write_sets, 0, nullptr);
     }
 }
+
+
+/// fuck globals camel
+/// fuck move to util
+void createImage(uint32_t w, uint32_t h, VkFormat fmt, VkImageTiling tiling,
+                 VkImageUsageFlags  usage, VkMemoryPropertyFlags  props,
+                 VkImage           *image, VkDeviceMemory        *imageMemory)
+{
+    VkImageCreateInfo imageInfo{
+        .sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        .imageType     = VK_IMAGE_TYPE_2D,
+        .format        = fmt,
+        .extent        = { .width = w, .height = h, .depth = 1 },
+        .mipLevels     = 1,
+        .arrayLayers   = 1,
+        .samples       = VK_SAMPLE_COUNT_1_BIT,
+        .tiling        = tiling,
+        .usage         = usage,
+        .sharingMode   = VK_SHARING_MODE_EXCLUSIVE,
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+        //         .initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED, // fuck acutally we'd need this when we write directly to the image?. but it works anyways
+    };
+    exit_if( vkCreateImage(device_, &imageInfo, nullptr, image) );
+
+    VkMemoryRequirements requirements;
+    vkGetImageMemoryRequirements(device_, *image, &requirements);
+    dbg(" image requirements: size %lu, align %lu \n", requirements.size, requirements.alignment);
+
+    VkMemoryAllocateInfo allocInfo{};
+    allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    allocInfo.allocationSize = requirements.size;
+    allocInfo.memoryTypeIndex = find_memtype(physical_device_, requirements.memoryTypeBits, props);
+
+    exit_if( vkAllocateMemory(device_, &allocInfo, nullptr, imageMemory) );
+
+    vkBindImageMemory(device_, *image, *imageMemory, 0);
+}
+
+/// fuck move to util or scrp
+/// used in staging
+VkCommandBuffer beginSingleTimeCommands(VkDevice dev, VkCommandPool cmdpool) {
+    VkCommandBufferAllocateInfo allocInfo {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+        .commandPool        = cmdpool,
+        .level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+        .commandBufferCount = 1,
+    };
+
+    VkCommandBuffer cmdbuf;
+    vkAllocateCommandBuffers(dev, &allocInfo, &cmdbuf);
+
+    VkCommandBufferBeginInfo beginInfo{
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
+    };
+
+    vkBeginCommandBuffer(cmdbuf, &beginInfo);
+
+    return cmdbuf;
+}
+
+/// fuck camel and shit name
+void endSingleTimeCommands( VkDevice dev, VkQueue q,
+                            VkCommandPool cmdpool, VkCommandBuffer cmdbuf )
+{
+    vkEndCommandBuffer(cmdbuf);
+
+    VkSubmitInfo submitInfo{};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &cmdbuf;
+
+    vkQueueSubmit(q, 1, &submitInfo, VK_NULL_HANDLE);
+    vkQueueWaitIdle(q);
+
+    vkFreeCommandBuffers(dev, cmdpool, 1, &cmdbuf);
+}
+
+/// fuck camel globals
+void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout) {
+    VkCommandBuffer commandBuffer = beginSingleTimeCommands(device_, cmdpool_);
+
+    VkImageMemoryBarrier barrier{};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    barrier.oldLayout = oldLayout;
+    barrier.newLayout = newLayout;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = image;
+    barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    barrier.subresourceRange.baseMipLevel = 0;
+    barrier.subresourceRange.levelCount = 1;
+    barrier.subresourceRange.baseArrayLayer = 0;
+    barrier.subresourceRange.layerCount = 1;
+
+    VkPipelineStageFlags sourceStage;
+    VkPipelineStageFlags destinationStage;
+
+    if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED && newLayout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL) {
+        barrier.srcAccessMask = 0;
+        barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+
+        sourceStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+        destinationStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    }
+    else if (oldLayout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL && newLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+        barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+
+        sourceStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        destinationStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    }
+    /// fuck this we don't need when we have a staging buffer
+    else if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED && newLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+        barrier.srcAccessMask = 0;
+        barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+
+        sourceStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        destinationStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    }
+    else {
+        err_exit("unsupported layout transition!");
+    }
+
+    vkCmdPipelineBarrier( commandBuffer,
+            sourceStage, destinationStage,
+            0,
+            0, nullptr,
+            0, nullptr,
+            1, &barrier );
+
+    endSingleTimeCommands(device_, graphics_queue_, cmdpool_, commandBuffer);
+}
+
+/// fuck camel globals arg returns
+void createTextureImage() {
+    int w = 3; 
+    int h = 3;
+    VkDeviceSize img_sze = w * h * 4;
+    char img[w][h][4]; /// fuck [w][h] or [h][w]
+
+    int i;
+    for (i=0; i<h; ++i)  {
+        for (int j=0; j<w; ++j) {
+            dbg("%d %d\n", i, j);
+            img[i][j][0] = 255;
+            img[i][j][1] = 255;
+            img[i][j][2] = 255;
+            img[i][j][3] = 255;
+        }
+    }
+dbg("-----\n");
+
+    i=0;
+        for (int j=0; j<w; ++j) {
+            dbg("%d %d\n", i, j);
+            img[i][j][0] = 255;
+            img[i][j][1] = 0;
+            img[i][j][2] = 0;
+            img[i][j][3] = 255;
+        }
+
+    i=1;
+        for (int j=0; j<w; ++j) {
+            dbg("%d %d\n", i, j);
+            img[i][j][0] = 0;
+            img[i][j][1] = 255;
+            img[i][j][2] = 0;
+            img[i][j][3] = 255;
+        }
+
+    i=2;
+        for (int j=0; j<w; ++j) {
+            dbg("%d %d\n", i, j);
+            img[i][j][0] = 0;
+            img[i][j][1] = 0;
+            img[i][j][2] = 255;
+            img[i][j][3] = 255;
+        }
+            
+    VkImageUsageFlags usage =   VK_IMAGE_USAGE_TRANSFER_DST_BIT
+                              | VK_IMAGE_USAGE_SAMPLED_BIT;
+
+    createImage(w, h, VK_FORMAT_R8G8B8A8_SRGB, 
+//                 VK_IMAGE_TILING_OPTIMAL,   // this needs a staging buffer
+                VK_IMAGE_TILING_LINEAR, // fuck this is not optimal, but we can write directly into it
+                usage, SHARED_MEM_PROPS, 
+                &texture_image_, &texture_image_mem_);
+
+
+
+    void *data;
+    vkMapMemory(device_, texture_image_mem_, 0, img_sze, 0, &data);
+    memcpy(data, img, img_sze);
+    vkUnmapMemory(device_, texture_image_mem_);
+
+    transitionImageLayout(texture_image_, VK_FORMAT_R8G8B8A8_SRGB,
+                          VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
+    /// fuck impl staging buffer 
+//     transitionImageLayout(texture_image_, VK_FORMAT_R8G8B8A8_SRGB,
+//                           VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+//     copyBufferToImage(stagingBuffer, textureImage, static_cast<uint32_t>(texWidth), static_cast<uint32_t>(texHeight));
+//     transitionImageLayout(texture_image_, VK_FORMAT_R8G8B8A8_SRGB,
+//                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+//     vkDestroyBuffer(device, stagingBuffer, nullptr);
+//     vkFreeMemory(device, stagingBufferMemory, nullptr);
+
+}
+
+
+/// fuck same as init_chain_views? - yes
+/// fuck camel 
+void createTextureImageView() {
+    VkImageViewCreateInfo viewInfo{};
+    viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    viewInfo.image = texture_image_; // fuck global
+    viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    viewInfo.format = VK_FORMAT_R8G8B8A8_SRGB; // fuck define globally (search for this)
+    viewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    viewInfo.subresourceRange.baseMipLevel = 0;
+    viewInfo.subresourceRange.levelCount = 1;
+    viewInfo.subresourceRange.baseArrayLayer = 0;
+    viewInfo.subresourceRange.layerCount = 1;
+
+    /////// fuck global
+    exit_if( vkCreateImageView(device_, &viewInfo, nullptr, &texture_image_view_) );
+}
+
+/// fuck camel
+void createTextureSampler(VkDevice dev, VkSampler *sampler) {
+    VkSamplerCreateInfo samplerInfo {
+        .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+//         .magFilter               = VK_FILTER_LINEAR,
+//         .minFilter               = VK_FILTER_LINEAR,
+        .magFilter               = VK_FILTER_NEAREST,
+        .minFilter               = VK_FILTER_NEAREST,
+        .mipmapMode              = VK_SAMPLER_MIPMAP_MODE_LINEAR,
+//         .addressModeU            = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+//         .addressModeV            = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+//         .addressModeW            = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+        .addressModeU            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER,
+        .addressModeV            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER,
+        .addressModeW            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER,
+        .mipLodBias              = 0.0f,
+        // fuck need to query device capabilities for VkPhysicalDeviceFeatures deviceFeatures.samplerAnisotropy = VK_TRUE;
+        .anisotropyEnable        = VK_FALSE,
+        // fuck maximum needs to be queried through vkGetPhysicalDeviceProperties properties.limits.maxSamplerAnisotropy;
+        .maxAnisotropy           = 1,
+        .compareEnable           = VK_FALSE,
+        .compareOp               = VK_COMPARE_OP_ALWAYS,
+        .minLod                  = 0.0f,
+        .maxLod                  = 0.0f,
+        .borderColor             = VK_BORDER_COLOR_INT_OPAQUE_BLACK,
+        .unnormalizedCoordinates = VK_FALSE,
+    };
+
+    exit_if( vkCreateSampler(dev, &samplerInfo, nullptr, sampler) );
+}
+
 
 void clean_swapchain() {
     vkDeviceWaitIdle(device_);
@@ -694,6 +996,11 @@ void cleanup() {
     vkDestroyCommandPool(device_, cmdpool_, nullptr);
 
     clean_swapchain();
+
+    vkDestroySampler(device_, texture_sampler_, nullptr);
+    vkDestroyImage(device_, texture_image_, nullptr);
+    vkFreeMemory(device_, texture_image_mem_, nullptr);
+    vkDestroyImageView(device_, texture_image_view_, nullptr);
 
     vkDestroyDescriptorSetLayout(device_, descriptor_set_layout_, nullptr);
 
@@ -736,7 +1043,7 @@ void reinit_chain_and_dependencies() {
 
     init_swap_chain(physical_device_, surface_, window_, device_, &extent_);
 
-    init_image_views(device_, n_chain_images_, chain_images_, chain_views_);
+    init_chain_views(device_, n_chain_images_, chain_images_, chain_views_);
 
     /// fuck: Viewport and scissor rectangle size is specified during graphics
     /// pipeline creation, so the pipeline also needs to be rebuilt. 
@@ -747,14 +1054,21 @@ void reinit_chain_and_dependencies() {
     init_frambuffers(device_, chain_views_, n_chain_images_, render_pass_, extent_);
 
     if (first_run) {
-        init_cmdpool_and_buffers(device_, n_chain_images_, &cmdpool_, cmdbuffers_);
+        init_cmdpool(device_, n_chain_images_, &cmdpool_);
+
+        init_cmdbuffers(device_, n_chain_images_, cmdpool_, cmdbuffers_);
+
+        createTextureImage();
+        createTextureImageView();
+        createTextureSampler(device_, &texture_sampler_);
 
         init_descriptor_pool(device_, n_chain_images_, &descriptor_pool_);
 
         init_uniform_buffers(n_chain_images_, uniform_bufs_, uniform_bufs_mem_);
 
-        init_descriptor_sets(device_,       descriptor_pool_, descriptor_set_layout_,
-                             uniform_bufs_, n_chain_images_,  descriptor_sets_);
+        init_descriptor_sets(device_,         descriptor_pool_, descriptor_set_layout_,
+                             uniform_bufs_,   texture_sampler_, texture_image_view_,
+                             n_chain_images_, descriptor_sets_);
     }
     else {
         /// we have to either reset the whole cmdpool before reuse 
@@ -777,35 +1091,49 @@ void reinit_chain_and_dependencies() {
 }
 
 void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) {
-    VkDescriptorSetLayoutBinding layout_binding{
+    VkDescriptorSetLayoutBinding ubo_layout_binding {
         .binding = 0,
         .descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
         .descriptorCount = 1,
-        .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
+        .stageFlags      = VK_SHADER_STAGE_VERTEX_BIT,
     };
 
-    VkDescriptorSetLayoutCreateInfo layout_info{
-        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-        .bindingCount = 1,
-        .pBindings    = &layout_binding,
+
+    VkDescriptorSetLayoutBinding sampler_layout_binding {
+        .binding            = 1,
+        .descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .descriptorCount    = 1,
+        .stageFlags         = VK_SHADER_STAGE_FRAGMENT_BIT,
+        .pImmutableSamplers = nullptr,
     };
+
+    VkDescriptorSetLayoutBinding bindings[2] = {ubo_layout_binding, sampler_layout_binding};
+
+    VkDescriptorSetLayoutCreateInfo layout_info {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+        .bindingCount = 2,
+        .pBindings    = bindings,
+    };
+
+//     VkDescriptorSetLayoutCreateInfo layout_info {
+//         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+//         .bindingCount = 1,
+//         .pBindings    = &ubo_layout_binding,
+//     };
 
     exit_if( vkCreateDescriptorSetLayout(device_, &layout_info, nullptr, descriptor_set_layout) );
 }
 
 
 /// fuck uses globals 
-#include <string.h> // memcopy
 void init_vertex_buffer(VkPhysicalDevice pdev, VkDevice dev) {
     uint32_t size = sizeof(vertices_);
-    VkMemoryPropertyFlags props =   VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT 
-                                  & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
-                                  & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+    /// fuck only works with shared memory 
 
-    make_buf(pdev, dev, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, props,
+    make_buf(pdev, dev, 
+             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
              size,  &vertex_buf_, &vertex_buf_mem_);
 
-    /// fuck what about shared memory
     void *data;
     vkMapMemory(dev, vertex_buf_mem_, 0, size, 0, &data);
     memcpy(data, vertices_, size);
@@ -815,12 +1143,10 @@ void init_vertex_buffer(VkPhysicalDevice pdev, VkDevice dev) {
 void init_vertex_index_buffer() {
     VkDeviceSize size = sizeof(vertex_indices_);
 
-    VkBufferUsageFlags usage =   VK_BUFFER_USAGE_TRANSFER_DST_BIT
+    VkBufferUsageFlags usage =   VK_BUFFER_USAGE_TRANSFER_DST_BIT // fuck? why transfer
                                | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
 
-    VkMemoryPropertyFlags props = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-
-    make_buf(physical_device_, device_, usage, props,
+    make_buf(physical_device_, device_, usage, SHARED_MEM_PROPS,
              size, &vertex_idx_buf_, &vertex_idx_buf_mem_);
 
     void *data;
@@ -828,6 +1154,7 @@ void init_vertex_index_buffer() {
     memcpy(data, vertex_indices_, size);
     vkUnmapMemory(device_, vertex_idx_buf_mem_);
 }
+
 
 void init_graphics(bool enable_validation) {
     dbg("init_graphics\n");
@@ -881,13 +1208,14 @@ void init_graphics(bool enable_validation) {
 void updateUniformBuffer(uint32_t currentImage) {
     double t = glfwGetTime();
     UBO ubo;
-//     ubo.model = glm::rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-//     ubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-//     ubo.proj = glm::perspective(glm::radians(45.0f), swapChainExtent.width / (float) swapChainExtent.height, 0.1f, 10.0f);
 
-    ubo.M[0][0] += 0.01*t;
+//     load_id4(ubo.M);
+    vec3 axis = {0, 0, 1};
+    load_rot4(axis, 2*pi*sin(0.001*t), ubo.M);
+//     dbg("time %f\n", t);
+//     ubo.M[0][0] += 0.01*t;
     /// ubo.proj[1][1] *= -1;// glm -> opengl y-flipped
-    void* data;
+    void *data;
     ///// fuck check memory layout!
     vkMapMemory(device_, uniform_bufs_mem_[currentImage], 0, sizeof(ubo), 0, &data);
     memcpy(data, &ubo, sizeof(ubo));
@@ -918,6 +1246,7 @@ void draw() {
     // Mark the image as now being in use by this frame
     chain_fence_[idx] = frame_fence_[frame_]; /// fuck isn't this trivially 'signaled' at this point?
 
+    // fuck camel
     updateUniformBuffer(idx);
     
     /// we want to wait before writing to the color attachment

@@ -1,3 +1,6 @@
+#ifndef VULKAN_UTIL_H
+#define VULKAN_UTIL_H
+
 #include "globals.h"
 
 #include <vulkan/vulkan.h>
@@ -75,3 +78,4 @@ VkExtent2D clamp_extent(VkSurfaceCapabilitiesKHR cap, float realw, float realh)
     return { w, h };
 }
 
+#endif

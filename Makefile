@@ -1,5 +1,6 @@
 ## fuck it links on an empty build. it should not 
 
+## fuck perhaps -fomit-frame-pointer
 ifeq ($(CXX),g++)
 	com_cflags = -std=c++2a -fno-stack-protector -Wall -Werror -Wno-sign-compare
 else ifeq ($(CXX),clang)
