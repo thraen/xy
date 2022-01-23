@@ -17,6 +17,9 @@ void init_instance( bool enable_validation,
                     uint32_t n_required_exts, const char **required_exts,
                     VkInstance *ret );
 
+void init_debug_msgs( VkInstance instance,
+                           VkDebugUtilsMessengerEXT *messenger );
+
 void select_physical_device( VkSurfaceKHR surface,
                              VkInstance instance,
                              uint32_t *q_family_indices,

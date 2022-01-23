@@ -3,7 +3,8 @@
 
 #include "string.h"
 
-static const char* REQUIRED_EXTENSIONS[1] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+/// there are instance extensions,  device extensions, layer extensions, device-layer extensions
+static const char* REQUIRED_DEVICE_EXTENSIONS[1] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
 
 bool select_present_mode(VkPhysicalDevice device, VkSurfaceKHR surface, 
                          VkPresentModeKHR *ret)
@@ -71,10 +72,10 @@ bool check_device_extensions(VkPhysicalDevice device) {
     vkEnumerateDeviceExtensionProperties(device, nullptr, &n_available_ext, available_exts);
 
     bool chk;
-    for (int i=0; i < arrlen(REQUIRED_EXTENSIONS); ++i) {
+    for (int i=0; i < arrlen(REQUIRED_DEVICE_EXTENSIONS); ++i) {
         chk = false;
         for (int j=0; j < n_available_ext; ++j) {
-            if( !strcmp(REQUIRED_EXTENSIONS[i], available_exts[j].extensionName) ) {
+            if( !strcmp(REQUIRED_DEVICE_EXTENSIONS[i], available_exts[j].extensionName) ) {
                 chk = true; break;
             }
         }
@@ -82,6 +83,37 @@ bool check_device_extensions(VkPhysicalDevice device) {
     }
     return chk;
 }
+
+// typedef VkResult (*Vulkan_dbg_callback)( VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
+//                       VkDebugUtilsMessageTypeFlagsEXT messageType,
+//                       const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
+//                       void* pUserData );
+
+static VKAPI_ATTR VkBool32 VKAPI_CALL
+debug_callback( VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
+                VkDebugUtilsMessageTypeFlagsEXT             messageType,
+                const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
+                void* pUserData )
+{
+    dbg("%s\n", pCallbackData->pMessage);
+    return VK_FALSE;
+}
+
+void make_debug_create_info(VkDebugUtilsMessengerCreateInfoEXT *info)
+{
+    info->sType           = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
+
+    info->messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT
+                         |  VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT 
+                         |  VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
+
+    info->messageType     = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT    
+                         |  VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT  
+                         |  VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
+
+    info->pfnUserCallback = debug_callback;
+}
+
 
 void init_instance( bool enable_validation, 
                     uint32_t n_required_exts, const char **required_exts,
@@ -96,25 +128,69 @@ void init_instance( bool enable_validation,
     appinfo.engineVersion       = VK_MAKE_VERSION(1, 0, 0);
     appinfo.apiVersion          = VK_API_VERSION_1_0; // fuck 1.0??
 
-    VkInstanceCreateInfo        createinfo{};
-    createinfo.sType            = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
-    createinfo.pApplicationInfo = &appinfo;
+    VkInstanceCreateInfo        instance_info {
+        .sType            = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
+        .pApplicationInfo = &appinfo,
+        .enabledLayerCount        = 0,
+        .enabledExtensionCount    = n_required_exts,
+        .ppEnabledExtensionNames  = required_exts,
+    };
 
-    createinfo.enabledExtensionCount    = n_required_exts;
-    createinfo.ppEnabledExtensionNames  = required_exts;
-    createinfo.enabledLayerCount        = 0;
-
+    //// when running with validation, we need reqire one more extension 
+    //// and another layer 
+    const char *tmp_exts[++n_required_exts];
     if (enable_validation) {
-        // do we crash if the validation layers aren't supported by platform?
+        dbg("size %lu \n", sizeof(required_exts));
+        for (int i=0; i<n_required_exts-1; i++){
+            tmp_exts[i] = required_exts[i];
+        }
+        tmp_exts[n_required_exts-1] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
+
+        instance_info.enabledExtensionCount    = n_required_exts;
+        instance_info.ppEnabledExtensionNames  = tmp_exts;
+
         const char *layers[1] = { "VK_LAYER_KHRONOS_validation" };
-        createinfo.enabledLayerCount = arrlen(layers);
-        createinfo.ppEnabledLayerNames = layers;
+        instance_info.enabledLayerCount = arrlen(layers);
+        instance_info.ppEnabledLayerNames = layers;
+
+        /// this is to catch instance creation problems already before
+        /// the instance is initialized. we will call make_debug_create_info
+        /// again then
+        VkDebugUtilsMessengerCreateInfoEXT debug_info;
+        make_debug_create_info(&debug_info);
+        instance_info.pNext = (VkDebugUtilsMessengerCreateInfoEXT*) &debug_info;
     }
     else
-        createinfo.enabledLayerCount = 0;
+        instance_info.enabledLayerCount = 0;
 
-    exit_if( vkCreateInstance(&createinfo, nullptr, ret) ) ;
+    exit_if( vkCreateInstance(&instance_info, nullptr, ret) ) ;
 }
+
+/// fuck camel fuck c++ func, does it need to be a funcion anyways?
+VkResult CreateDebugUtilsMessengerEXT( VkInstance instance,
+                                       const VkDebugUtilsMessengerCreateInfoEXT *pCreateInfo,
+                                       const VkAllocationCallbacks *pAllocator,
+                                       VkDebugUtilsMessengerEXT *pDebugMessenger )
+{
+    auto func = (PFN_vkCreateDebugUtilsMessengerEXT) vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT");
+    dbg("fuck %p", func);
+//     brk
+    if (func != nullptr) {
+        return func(instance, pCreateInfo, pAllocator, pDebugMessenger);
+    } else {
+        return VK_ERROR_EXTENSION_NOT_PRESENT;
+    }
+}
+
+void init_debug_msgs(VkInstance instance, VkDebugUtilsMessengerEXT *messenger)
+{
+    VkDebugUtilsMessengerCreateInfoEXT debug_info;
+    make_debug_create_info(&debug_info);
+
+    exit_if( CreateDebugUtilsMessengerEXT(instance, &debug_info, nullptr, & *messenger) );
+}
+
+
 
 /// fuck  we just select the first device that can do what we want.
 /// in another order this might well be a software impl, so 
@@ -205,8 +281,8 @@ void init_logical_device_and_queues( VkPhysicalDevice physical_device,
         .sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
         .queueCreateInfoCount    = n_qs,
         .pQueueCreateInfos       = q_create_infos,
-        .enabledExtensionCount   = arrlen(REQUIRED_EXTENSIONS),
-        .ppEnabledExtensionNames = REQUIRED_EXTENSIONS,
+        .enabledExtensionCount   = arrlen(REQUIRED_DEVICE_EXTENSIONS),
+        .ppEnabledExtensionNames = REQUIRED_DEVICE_EXTENSIONS,
         .pEnabledFeatures        = &device_features,
     };
 
