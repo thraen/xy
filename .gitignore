@@ -4,3 +4,4 @@ __archiv
 *.spv
 xy
 compile_commands.json
+tmp
