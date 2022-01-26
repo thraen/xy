@@ -6,7 +6,7 @@ layout(location = 0) out vec4 out_col;
 layout(binding = 1) uniform sampler2D samp;
 
 void main() {
-//     out_col = vec4(in_col, 1.0);
+    out_col = vec4(in_col, 1.0);
 //     out_col = vec4(in_uv, 1.0);
-    out_col = texture(samp, uv);
+//     out_col = texture(samp, uv);
 }

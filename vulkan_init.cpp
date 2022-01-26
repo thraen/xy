@@ -95,7 +95,7 @@ debug_callback( VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
                 const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
                 void* pUserData )
 {
-    dbg("%s\n", pCallbackData->pMessage);
+    dbg("vksay: %s\n", pCallbackData->pMessage);
     return VK_FALSE;
 }
 
@@ -103,13 +103,18 @@ void make_debug_create_info(VkDebugUtilsMessengerCreateInfoEXT *info)
 {
     info->sType           = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
 
-    info->messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT
+    info->messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT
                          |  VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT 
-                         |  VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
+//                          |  VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT
+//                          |  VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT // fuck
+                         ;
 
     info->messageType     = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT    
                          |  VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT  
                          |  VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
+
+    info->pNext = NULL;  // The Vulkan spec states: pNext must be NULL
+    info->flags = 0;     // The Vulkan spec states: flags must be 0
 
     info->pfnUserCallback = debug_callback;
 }
@@ -158,7 +163,32 @@ void init_instance( bool enable_validation,
         /// again then
         VkDebugUtilsMessengerCreateInfoEXT debug_info;
         make_debug_create_info(&debug_info);
-        instance_info.pNext = (VkDebugUtilsMessengerCreateInfoEXT*) &debug_info;
+        instance_info.pNext = &debug_info;
+
+//         //// fuck for the printf things
+//         ///Populate the VkValidationFeaturesEXT
+//         VkValidationFeaturesEXT validationFeatures = {};
+//         validationFeatures.sType = VK_STRUCTURE_TYPE_VALIDATION_FEATURES_EXT;
+//         validationFeatures.enabledValidationFeatureCount = 1;
+                
+//         VkValidationFeatureEnableEXT enabledValidationFeatures[1] = {
+//             VK_VALIDATION_FEATURE_ENABLE_DEBUG_PRINTF_EXT};
+//         validationFeatures.pEnabledValidationFeatures = enabledValidationFeatures;
+                
+//         //// Then add the VkValidationFeaturesEXT to the VkInstanceCreateInfo
+//         validationFeatures.pNext = instance_info.pNext;
+//         instance_info.pNext = &validationFeatures;
+
+
+
+
+
+
+
+
+
+
+
     }
     else
         instance_info.enabledLayerCount = 0;
@@ -173,7 +203,7 @@ VkResult CreateDebugUtilsMessengerEXT( VkInstance instance,
                                        VkDebugUtilsMessengerEXT *pDebugMessenger )
 {
     auto func = (PFN_vkCreateDebugUtilsMessengerEXT) vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT");
-    dbg("fuck %p", func);
+    dbg("haeeeh?  fuck%p", func);
 //     brk
     if (func != nullptr) {
         return func(instance, pCreateInfo, pAllocator, pDebugMessenger);

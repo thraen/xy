@@ -1,3 +1,26 @@
+#!/bin/bash
+
+### for debug printf in shader
+# Set VK_LAYER_PATH to directory containing KHRONOS_validation layer (i.e. /VulkanSDK//bin)
+# Set VK_INSTANCE_LAYERS to VK_LAYER_KHRONOS_validation
+# Set VK_LAYER_ENABLES to VK_VALIDATION_FEATURE_ENABLE_DEBUG_PRINTF_EXT
+# Set VK_LAYER_DISABLES to VK_VALIDATION_FEATURE_DISABLE_ALL_EXT
+# Set DEBUG_PRINTF_TO_STDOUT to true
+# Run your program
+
+export VK_LAYER_PATH=/usr/share/vulkan/explicit_layer.d
+
+
+## is this overriden in the program?
+export VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation
+
+export VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_DEBUG_PRINTF_EXT
+export DEBUG_PRINTF_TO_STDOUT=true
+
+# export VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_BEST_PRACTICES_EXT:VK_VALIDATION_FEATURE_ENABLE_DEBUG_PRINTF_EXT
+# export VK_LAYER_DISABLES=VK_VALIDATION_FEATURE_DISABLE_ALL_EXT
+
+
 
 # if [ -n "$1" ]; then
 if [ "$1" = d ]; then

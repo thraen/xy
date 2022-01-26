@@ -31,6 +31,9 @@
 //     #define brk raise(TRAP);
 // #endif
 
-#define pi 3.14159265358979323846264338327950288419716939937510 
+#define twopi     6.283185307179586
+// #define pi        3.141592653589793
+#define halfpi    1.5707963267948966
+#define quarterpi 0.7853981633974483
 
 #endif

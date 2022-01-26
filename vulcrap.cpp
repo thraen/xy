@@ -1,6 +1,7 @@
 #include "globals.h"
-#include "shader.h"
 #include "matrix.h"
+#include "matrix__.h"
+#include "shader.h"
 
 #include "vulkan_init.h"
 #include "vulkan_util.h"
@@ -13,6 +14,30 @@
 #include <GLFW/glfw3native.h>
 
 #include <string.h> // memcopy
+
+//// fuck fuck remove
+#define GLM_FORCE_RADIANS
+#define GLM_FORCE_DEPTH_ZERO_TO_ONE /// fuck -> .minDepth  = 0.0
+// #define GLM_DEPTH_NEGATIVE_ONE_TO_ONE
+// #define GLM_CLIP_CONTROL_LH_BIT
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtx/string_cast.hpp>
+
+
+////
+//// Conventions:  fuck fill this. 
+////  axes up/down lr ...
+////  clip space (z: 0-1?)
+////  angles clockwise/counterclockwise
+////  face culling/orientation
+////  matrix memory layout, alignment, multiplication
+
+struct glmUBO {
+    alignas(16) glm::mat4 M;
+    alignas(16) glm::mat4 V;
+    alignas(16) glm::mat4 P;
+};
 
 /// fuck put teh consts!
 /// fuck we are reloading the shaders somewhere down reinit_chain_and_dependencies
@@ -28,7 +53,10 @@
 
 static GLFWwindow* window_ = NULL;
 
-static VkInstance       instance_;
+static VkInstance instance_;
+
+static VkDebugUtilsMessengerEXT debug_messenger_;
+
 static VkPhysicalDevice physical_device_ = nullptr;
 static VkDevice         device_;
 static VkSurfaceKHR     surface_;
@@ -144,14 +172,44 @@ const VkVertexInputAttributeDescription attribute_description[3] = {
     }, 
 };
 
-const Vertex vertices_[] = {
-    { {-0.5, -0.5,  0.0 }, { 1.0,  0.0,  0.0 }, {1.0, 0.0} },
-    { { 0.5, -0.5,  0.0 }, { 0.0,  1.0,  0.0 }, {0.0, 0.0} },
-    { { 0.5,  0.5,  0.0 }, { 0.0,  0.0,  1.0 }, {0.0, 1.0} },
-    { {-0.5,  0.5,  0.0 }, { 1.0,  1.0,  1.0 }, {1.0, 1.0} }
+// const float zn__ = -0.25f;
+// const float z0__ = -0.5f;
+// const float zf__ = -0.75f;
+
+const float zn__ = 0.4f;
+const float z0__ = 0.5f;
+const float zf__ = 0.6f;
+
+// const float zn__ = -0.091;
+// const float z0__ =  0.0f;
+// const float zf__ = +0.1;
+
+//// fuck turn on face culling! again and sort that shit out
+// const Vertex vertices_[] = {
+Vertex vertices_[] = {
+    { {-0.1 -0.3, -0.1, zn__ }, { 1.0,  0.0,  0.0 }, {1.0, 0.0} },
+    { { 0.1 -0.3, -0.1, zn__ }, { 1.0,  0.0,  0.0 }, {0.0, 0.0} },
+    { { 0.1 -0.3,  0.1, zn__ }, { 1.0,  0.0,  0.0 }, {0.0, 1.0} },
+    { {-0.1 -0.3,  0.1, zn__ }, { 1.0,  0.0,  0.0 }, {1.0, 1.0} },
+
+    { {-0.1 +0.0, -0.1, z0__ }, { 0.0,  1.0,  0.0 }, {1.0, 0.0} },
+    { { 0.1 +0.0, -0.1, z0__ }, { 0.0,  1.0,  0.0 }, {0.0, 0.0} },
+    { { 0.1 +0.0,  0.1, z0__ }, { 0.0,  1.0,  0.0 }, {0.0, 1.0} },
+    { {-0.1 +0.0,  0.1, z0__ }, { 0.0,  1.0,  0.0 }, {1.0, 1.0} },
+
+    { {-0.1 +0.3, -0.1, zf__ }, { 0.0,  0.0,  1.0 }, {1.0, 0.0} },
+    { { 0.1 +0.3, -0.1, zf__ }, { 0.0,  0.0,  1.0 }, {0.0, 0.0} },
+    { { 0.1 +0.3,  0.1, zf__ }, { 0.0,  0.0,  1.0 }, {0.0, 1.0} },
+    { {-0.1 +0.3,  0.1, zf__ }, { 0.0,  0.0,  1.0 }, {1.0, 1.0} },
 };
 
-const uint16_t vertex_indices_[] = { 0, 1, 2, 2, 3, 0 };
+const uint16_t vertex_indices_[] = {
+    0, 1, 2, 2, 3, 0,
+    4, 5, 6, 6, 7, 4,
+    8, 9,10,10,11, 8,
+};
+
+
 
 void init_swap_chain( VkPhysicalDevice physical_device,
                       VkSurfaceKHR surface,
@@ -274,7 +332,7 @@ void init_glfw_window() {
     /// return codes. we should implement this also since above is not guaranteed
     //     glfwSetFramebufferSizeCallback(window_, resize_window);
 
-    window_ = glfwCreateWindow(800, 600, "Vulkan", nullptr, nullptr);
+    window_ = glfwCreateWindow(600, 600, "Vulkan", nullptr, nullptr);
 }
 
 void init_renderpass(VkDevice dev) {
@@ -369,9 +427,12 @@ void init_pipeline( VkDevice dev,
     VkViewport viewport{
         .x = 0.0f,
         .y = 0.0f,
-        .width  = (float) extent.width,
-        .height = (float) extent.height,
-        .minDepth = 0.0f,
+        .width  = (float)  extent.width,
+//         .height = (float) -extent.height, //// fuck so that y goes up.
+        .height = (float) extent.height, //// fuck so that y goes up.
+//         .minDepth = -1.0f, /// fuck! this has to be reflected in perspective matrix
+        .minDepth = 0.0f, /// fuck! this has to be reflected in perspective matrix
+        ////////////// fuck for some reason 0-1 is better than -1, 1
         .maxDepth = 1.0f,
     };
 
@@ -393,8 +454,10 @@ void init_pipeline( VkDevice dev,
         .depthClampEnable         = VK_FALSE,
         .rasterizerDiscardEnable  = VK_FALSE,
         .polygonMode              = VK_POLYGON_MODE_FILL, //  here
-        .cullMode                 = VK_CULL_MODE_BACK_BIT,
+//         .cullMode                 = VK_CULL_MODE_BACK_BIT,
+        .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
+//         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE,
         .depthBiasEnable          = VK_FALSE,
         .depthBiasConstantFactor  = 0.0f, //  Optional
         .depthBiasClamp           = 0.0f, //  Optional
@@ -1024,6 +1087,11 @@ void cleanup() {
 
     vkDestroySurfaceKHR(instance_, surface_, nullptr);
     vkDestroyDevice(device_, nullptr);
+
+    auto f = (PFN_vkDestroyDebugUtilsMessengerEXT) vkGetInstanceProcAddr(instance_,
+                                                                         "vkDestroyDebugUtilsMessengerEXT");
+    if (f != nullptr) f(instance_, debug_messenger_, nullptr);
+
     vkDestroyInstance(instance_, nullptr);
     glfwDestroyWindow(window_);
     glfwTerminate();
@@ -1169,11 +1237,7 @@ void init_graphics(bool enable_validation) {
 
     init_instance(enable_validation, n_ext, exts, &instance_);
 
-    /// fuck do it 
-    //  https://vulkan-tutorial.com/Drawing_a_triangle/Setup/Physical_devices_and_queue_families
-    //    search setupDebugMessenger()
-    //
-    //     set_up_debug_logging();
+    if (enable_validation) init_debug_msgs(instance_, &debug_messenger_);
 
     dbg("glfwCreateWindowSurface\n");
     if (glfwCreateWindowSurface(instance_, window_, NULL, &surface_) != VK_SUCCESS)
@@ -1203,22 +1267,93 @@ void init_graphics(bool enable_validation) {
     init_semaphores(device_);
 }
 
+void printglm4(glm::mat4 m) {
+    for (int i=0; i<4; ++i) {
+        for (int j=0; j<4; ++j) {
+            dbg("% 2.3f ", m[j][i]);
+        }
+        dbg("\n");
+    }
+}
+
+
 /// fuck camel globals what not
 /// fuck this all is wasteful
 void updateUniformBuffer(uint32_t currentImage) {
-    double t = glfwGetTime();
     UBO ubo;
+    glmUBO glmubo;
+    double t = glfwGetTime();
 
+    float aspect_ratio = extent_.width/(float) extent_.height;
+    float clipnear = 0.09f; /// fuck, what is good?
+    float clipfar  = 10.0f;
+    float fov = halfpi;
+
+    glmubo.M = glm::perspective(glm::radians(90.0f), aspect_ratio, clipnear, clipfar);
+
+//     glmubo.M = glm::transpose(glmubo.M);
+//     const char *blah = glm::to_string(glmubo.M).c_str();
+    glmubo.M[1][1] *= -1;
+//     glmubo.M[2][2] *= -1;
+//     printf("%s", glm::to_string(glmubo.M).c_str());
+
+    _mat4 _testP;
+    _load_id(_testP);
+    _testP[0][0] = 2;
+    dbg("\ntestP\n");
+    _printm4(_testP);
+
+    _mat4 _testM;
+    _load_id(_testM);
+    _testM[3][0] = 1;
+    dbg("\ntestM\n");
+    _printm4(_testM);
+
+
+    UBO _testubo;
+    _cpmat4(_testM, _testubo.M);
+    _cpmat4(_testP, _testubo.P);
+
+    _mat4 res;
+    _mul44(_testM, _testP, res);
+    dbg("\nmul _testM, _testP res\n");
+    _printm4(res);
+
+    _mul44(_testP, _testM, res);
+    dbg("\nmul _testP, _testM -> res\n");
+    _printm4(res);
+
+    /// 
+    load_perspective_vul(fov, aspect_ratio, clipnear, clipfar, ubo.M);
+
+//     load_perspective(fov, aspect_ratio, clipnear, clipfar, ubo.M); //     load_perspective_transp(fov, aspect_ratio, clipnear, clipfar, ubo.M);
 //     load_id4(ubo.M);
-    vec3 axis = {0, 0, 1};
-    load_rot4(axis, 2*pi*sin(0.001*t), ubo.M);
+
+//     vec4 wtf; mul4v(ubo.M, vertices_[4].pos, wtf);
+//     printv4(wtf);
+
 //     dbg("time %f\n", t);
-//     ubo.M[0][0] += 0.01*t;
-    /// ubo.proj[1][1] *= -1;// glm -> opengl y-flipped
+//     ubo.M[0][0] += 0.00001*t;
+
+//     float tmp = ubo.M[2][3];
+//     ubo.M[2][3] = ubo.M[3][2];
+//     ubo.M[3][2] = tmp;
+//     dbg("\n");
+
+//     dbg("vul\n");
+//     printm4(ubo.M);
+
+//     dbg("glm\n");
+//     printglm4(glmubo.M);
+
     void *data;
     ///// fuck check memory layout!
-    vkMapMemory(device_, uniform_bufs_mem_[currentImage], 0, sizeof(ubo), 0, &data);
-    memcpy(data, &ubo, sizeof(ubo));
+    vkMapMemory(device_, uniform_bufs_mem_[currentImage], 0, sizeof(UBO), 0, &data);
+
+//     memcpy(data, &ubo, sizeof(ubo));
+    memcpy(data, &_testubo, sizeof(UBO));
+//     memcpy(data, &glmubo, sizeof(glmubo));
+
     vkUnmapMemory(device_, uniform_bufs_mem_[currentImage]);
 }
 
