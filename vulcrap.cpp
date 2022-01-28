@@ -1,6 +1,5 @@
 #include "globals.h"
 #include "matrix.h"
-#include "matrix__.h"
 #include "shader.h"
 
 #include "vulkan_init.h"
@@ -15,29 +14,14 @@
 
 #include <string.h> // memcopy
 
-//// fuck fuck remove
-#define GLM_FORCE_RADIANS
-#define GLM_FORCE_DEPTH_ZERO_TO_ONE /// fuck -> .minDepth  = 0.0
-// #define GLM_DEPTH_NEGATIVE_ONE_TO_ONE
-// #define GLM_CLIP_CONTROL_LH_BIT
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtx/string_cast.hpp>
-
 
 ////
 //// Conventions:  fuck fill this. 
 ////  axes up/down lr ...
-////  clip space (z: 0-1?)
+////  clip space (z: 0-1?) (-> viewport, maxDepth, minDepth)
 ////  angles clockwise/counterclockwise
 ////  face culling/orientation
 ////  matrix memory layout, alignment, multiplication
-
-struct glmUBO {
-    alignas(16) glm::mat4 M;
-    alignas(16) glm::mat4 V;
-    alignas(16) glm::mat4 P;
-};
 
 /// fuck put teh consts!
 /// fuck we are reloading the shaders somewhere down reinit_chain_and_dependencies
@@ -74,8 +58,11 @@ static VkQueue          presenting_queue_;
 
 static VkCommandPool    cmdpool_;
 
-const int BUFSIZE_CHAIN = 5; /// upper bound 
-uint32_t n_chain_images_ = -1; /// this will be filled with actual number of swap chain imgs. -1 for 'safety'
+/// upper bound for number of swap chain images
+const int BUFSIZE_CHAIN = 5;
+/// actual number of swap chain imgs. determined at run time. init with -1 for 'safety'
+uint32_t n_chain_images_ = -1;
+
 static VkImage          chain_images_[BUFSIZE_CHAIN];
 static VkImageView      chain_views_[BUFSIZE_CHAIN]; // one image view per image in chain
 static VkFramebuffer    framebuffers_[BUFSIZE_CHAIN]; // one framebuffer per image view
@@ -131,14 +118,14 @@ static VkSampler texture_sampler_;
 
 //fuck
 struct UBO {
-    M4x4 M;
-    M4x4 V;
-    M4x4 P;
+    mat4 M;
+    mat4 V;
+    mat4 P;
 };
 
 // fuck
 struct Vertex {
-    vec3 pos; // fuck should they be interleaved like this? I think not
+    vec3 pos; // fuck should the attributes be interleaved like this? I think not
     vec3 col;
     vec2 uv;
 };
@@ -187,20 +174,20 @@ const float zf__ = 0.6f;
 //// fuck turn on face culling! again and sort that shit out
 // const Vertex vertices_[] = {
 Vertex vertices_[] = {
-    { {-0.1 -0.3, -0.1, zn__ }, { 1.0,  0.0,  0.0 }, {1.0, 0.0} },
-    { { 0.1 -0.3, -0.1, zn__ }, { 1.0,  0.0,  0.0 }, {0.0, 0.0} },
-    { { 0.1 -0.3,  0.1, zn__ }, { 1.0,  0.0,  0.0 }, {0.0, 1.0} },
-    { {-0.1 -0.3,  0.1, zn__ }, { 1.0,  0.0,  0.0 }, {1.0, 1.0} },
+    { {-0.2 -0.3, -0.1, zn__ }, { 1.0,  0.0,  0.0 }, {1.0, 0.0} },
+    { { 0.2 -0.3, -0.1, zn__ }, { 1.0,  0.0,  0.0 }, {0.0, 0.0} },
+    { { 0.2 -0.3,  0.1, zn__ }, { 1.0,  0.0,  0.0 }, {0.0, 1.0} },
+    { {-0.2 -0.3,  0.1, zn__ }, { 1.0,  0.0,  0.0 }, {1.0, 1.0} },
 
-    { {-0.1 +0.0, -0.1, z0__ }, { 0.0,  1.0,  0.0 }, {1.0, 0.0} },
-    { { 0.1 +0.0, -0.1, z0__ }, { 0.0,  1.0,  0.0 }, {0.0, 0.0} },
-    { { 0.1 +0.0,  0.1, z0__ }, { 0.0,  1.0,  0.0 }, {0.0, 1.0} },
-    { {-0.1 +0.0,  0.1, z0__ }, { 0.0,  1.0,  0.0 }, {1.0, 1.0} },
+    { {-0.2 +0.0, -0.2, z0__ }, { 0.0,  1.0,  0.0 }, {1.0, 0.0} },
+    { { 0.2 +0.0, -0.2, z0__ }, { 0.0,  1.0,  0.0 }, {0.0, 0.0} },
+    { { 0.2 +0.0,  0.0, z0__ }, { 0.0,  1.0,  0.0 }, {0.0, 1.0} },
+    { {-0.2 +0.0,  0.0, z0__ }, { 0.0,  1.0,  0.0 }, {1.0, 1.0} },
 
-    { {-0.1 +0.3, -0.1, zf__ }, { 0.0,  0.0,  1.0 }, {1.0, 0.0} },
-    { { 0.1 +0.3, -0.1, zf__ }, { 0.0,  0.0,  1.0 }, {0.0, 0.0} },
-    { { 0.1 +0.3,  0.1, zf__ }, { 0.0,  0.0,  1.0 }, {0.0, 1.0} },
-    { {-0.1 +0.3,  0.1, zf__ }, { 0.0,  0.0,  1.0 }, {1.0, 1.0} },
+    { {-0.2 +0.3, -0.1, zf__ }, { 0.0,  0.0,  1.0 }, {1.0, 0.0} },
+    { { 0.2 +0.3, -0.1, zf__ }, { 0.0,  0.0,  1.0 }, {0.0, 0.0} },
+    { { 0.2 +0.3,  0.1, zf__ }, { 0.0,  0.0,  1.0 }, {0.0, 1.0} },
+    { {-0.2 +0.3,  0.1, zf__ }, { 0.0,  0.0,  1.0 }, {1.0, 1.0} },
 };
 
 const uint16_t vertex_indices_[] = {
@@ -360,8 +347,8 @@ void init_renderpass(VkDevice dev) {
         .pColorAttachments    = &colorAttachmentRef,
     };
 
-    /// fuck the subpass dependency is probably not needed. 
-    /// see https://www.reddit.com/r/vulkan/comments/701qqz/vk_subpass_external_presentation_question/
+    /// fuck the subpass dependency is probably not needed. see
+    /// https://www.reddit.com/r/vulkan/comments/701qqz/vk_subpass_external_presentation_question/
     VkSubpassDependency dependency {
         .srcSubpass    = VK_SUBPASS_EXTERNAL,
         .dstSubpass    = 0,
@@ -1267,92 +1254,24 @@ void init_graphics(bool enable_validation) {
     init_semaphores(device_);
 }
 
-void printglm4(glm::mat4 m) {
-    for (int i=0; i<4; ++i) {
-        for (int j=0; j<4; ++j) {
-            dbg("% 2.3f ", m[j][i]);
-        }
-        dbg("\n");
-    }
-}
-
-
+#include <math.h>
 /// fuck camel globals what not
 /// fuck this all is wasteful
 void updateUniformBuffer(uint32_t currentImage) {
     UBO ubo;
-    glmUBO glmubo;
     double t = glfwGetTime();
-
     float aspect_ratio = extent_.width/(float) extent_.height;
-    float clipnear = 0.09f; /// fuck, what is good?
-    float clipfar  = 10.0f;
-    float fov = halfpi;
+//     float clipnear = 0.09f; /// fuck, what is good?
+//     float clipfar  = 10.0f;
+//     float fov = halfpi;
+//     /// 
 
-    glmubo.M = glm::perspective(glm::radians(90.0f), aspect_ratio, clipnear, clipfar);
-
-//     glmubo.M = glm::transpose(glmubo.M);
-//     const char *blah = glm::to_string(glmubo.M).c_str();
-    glmubo.M[1][1] *= -1;
-//     glmubo.M[2][2] *= -1;
-//     printf("%s", glm::to_string(glmubo.M).c_str());
-
-    _mat4 _testP;
-    _load_id(_testP);
-    _testP[0][0] = 2;
-    dbg("\ntestP\n");
-    _printm4(_testP);
-
-    _mat4 _testM;
-    _load_id(_testM);
-    _testM[3][0] = 1;
-    dbg("\ntestM\n");
-    _printm4(_testM);
-
-
-    UBO _testubo;
-    _cpmat4(_testM, _testubo.M);
-    _cpmat4(_testP, _testubo.P);
-
-    _mat4 res;
-    _mul44(_testM, _testP, res);
-    dbg("\nmul _testM, _testP res\n");
-    _printm4(res);
-
-    _mul44(_testP, _testM, res);
-    dbg("\nmul _testP, _testM -> res\n");
-    _printm4(res);
-
-    /// 
-    load_perspective_vul(fov, aspect_ratio, clipnear, clipfar, ubo.M);
-
-//     load_perspective(fov, aspect_ratio, clipnear, clipfar, ubo.M); //     load_perspective_transp(fov, aspect_ratio, clipnear, clipfar, ubo.M);
-//     load_id4(ubo.M);
-
-//     vec4 wtf; mul4v(ubo.M, vertices_[4].pos, wtf);
-//     printv4(wtf);
-
-//     dbg("time %f\n", t);
-//     ubo.M[0][0] += 0.00001*t;
-
-//     float tmp = ubo.M[2][3];
-//     ubo.M[2][3] = ubo.M[3][2];
-//     ubo.M[3][2] = tmp;
-//     dbg("\n");
-
-//     dbg("vul\n");
-//     printm4(ubo.M);
-
-//     dbg("glm\n");
-//     printglm4(glmubo.M);
+    load_perspective(aspect_ratio*(1+sin(0.01*t)), ubo.M); // fov, clipnear, clipfar, ubo.M);
 
     void *data;
-    ///// fuck check memory layout!
     vkMapMemory(device_, uniform_bufs_mem_[currentImage], 0, sizeof(UBO), 0, &data);
 
-//     memcpy(data, &ubo, sizeof(ubo));
-    memcpy(data, &_testubo, sizeof(UBO));
-//     memcpy(data, &glmubo, sizeof(glmubo));
+    memcpy(data, &ubo, sizeof(UBO));
 
     vkUnmapMemory(device_, uniform_bufs_mem_[currentImage]);
 }

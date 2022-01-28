@@ -51,4 +51,4 @@ xy: $(OBJ)
 $(OBJ): $(HEADERS) Makefile
 
 clean:
-	rm -f *.o *.spv xy a.out
+	rm -f *gch *.o *.spv xy a.out
