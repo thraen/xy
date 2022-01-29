@@ -45,11 +45,16 @@ static VkPhysicalDevice physical_device_ = nullptr;
 static VkDevice         device_;
 static VkSurfaceKHR     surface_;
 
-const VkFormat        FORMAT      = VK_FORMAT_B8G8R8A8_SRGB;
+const VkFormat        IMG_FORMAT  = VK_FORMAT_B8G8R8A8_SRGB;
 const VkColorSpaceKHR COLOR_SPACE = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+
 const VkMemoryPropertyFlags SHARED_MEM_PROPS =   VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT 
-                                               & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT // fuck or?!
+                                        // fuck i think this should be (host visble OR! host cohorent) AND local
+                                               & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
                                                & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+
+// const VkFormat DEPTH_IMG_FORMAT  = VK_FORMAT_D32_SFLOAT_S8_UINT; /// fuck this should be queried?
+const VkFormat DEPTH_IMG_FORMAT  = VK_FORMAT_D32_SFLOAT; /// fuck this should be queried?
 
 static VkSwapchainKHR   chain_ = nullptr;
 
@@ -110,11 +115,15 @@ static VkDeviceMemory vertex_idx_buf_mem_;
 static VkBuffer uniform_bufs_[BUFSIZE_CHAIN]; // fuck why per image?
 static VkDeviceMemory uniform_bufs_mem_[BUFSIZE_CHAIN]; /// fuck we should probably allocate once for all
 
-/// fuck camel
 static VkImage texture_image_;
 static VkDeviceMemory texture_image_mem_;
 static VkImageView texture_image_view_;
 static VkSampler texture_sampler_;
+
+/// fuck camel
+static VkImage depthImage;
+static VkDeviceMemory depthImageMemory;
+static VkImageView depthImageView;
 
 //fuck
 struct UBO {
@@ -196,6 +205,64 @@ const uint16_t vertex_indices_[] = {
     8, 9,10,10,11, 8,
 };
 
+/// fuck globals camel
+/// fuck move to util
+void createImage(uint32_t w, uint32_t h, VkFormat fmt, VkImageTiling tiling,
+                 VkImageUsageFlags  usage, VkMemoryPropertyFlags  props,
+                 VkImage           *image, VkDeviceMemory        *imageMemory)
+{
+    VkImageCreateInfo imageInfo{
+        .sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        .imageType     = VK_IMAGE_TYPE_2D,
+        .format        = fmt,
+        .extent        = { .width = w, .height = h, .depth = 1 },
+        .mipLevels     = 1,
+        .arrayLayers   = 1,
+        .samples       = VK_SAMPLE_COUNT_1_BIT,
+        .tiling        = tiling,
+        .usage         = usage,
+        .sharingMode   = VK_SHARING_MODE_EXCLUSIVE,
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+        //         .initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED, // fuck acutally we'd need this when we write directly to the image?. but it works anyways
+    };
+    exit_if( vkCreateImage(device_, &imageInfo, nullptr, image) );
+
+    VkMemoryRequirements requirements;
+    vkGetImageMemoryRequirements(device_, *image, &requirements);
+    dbg(" image requirements: size %lu, align %lu \n", requirements.size, requirements.alignment);
+
+    VkMemoryAllocateInfo allocInfo{};
+    allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    allocInfo.allocationSize = requirements.size;
+    allocInfo.memoryTypeIndex = find_memtype(physical_device_, requirements.memoryTypeBits, props);
+
+    exit_if( vkAllocateMemory(device_, &allocInfo, nullptr, imageMemory) );
+
+    vkBindImageMemory(device_, *image, *imageMemory, 0);
+}
+
+/// fuck should we keep that? it does not do much
+/// fuck move to helper?
+void make_2d_img_view( VkDevice dev,
+                       VkImage img, VkFormat fmt, VkImageAspectFlags aspect_mask,
+                       VkImageView *ret )
+{
+    VkImageViewCreateInfo info {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+        .image = img,
+        .viewType = VK_IMAGE_VIEW_TYPE_2D,
+        .format   = fmt,
+        .subresourceRange = {
+            .aspectMask       = aspect_mask,
+            .baseMipLevel     = 0,
+            .levelCount       = 1,
+            .baseArrayLayer   = 0,
+            .layerCount       = 1,
+        },
+    };
+    exit_if( vkCreateImageView(dev, &info, nullptr, ret) );
+}
+
 
 
 void init_swap_chain( VkPhysicalDevice physical_device,
@@ -221,7 +288,7 @@ void init_swap_chain( VkPhysicalDevice physical_device,
         .sType            = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
         .surface          = surface,
         .minImageCount    = min_images,
-        .imageFormat      = FORMAT,
+        .imageFormat      = IMG_FORMAT,
         .imageColorSpace  = COLOR_SPACE,
         .imageExtent      = *extent,
         .imageArrayLayers = 1,
@@ -262,33 +329,16 @@ void init_swap_chain( VkPhysicalDevice physical_device,
     vkGetSwapchainImagesKHR(device, chain_, &n_chain_images_, chain_images_);
 }
 
+/// fuck consider dissolving it
 void init_chain_views( VkDevice dev,
                        uint32_t n_images,
                        VkImage *chain_images,
                        VkImageView *chain_views )
 {
     for(int i=0; i < n_images; ++i) {
-        VkImageViewCreateInfo create_info {
-            .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
-            .image = chain_images[i],
-            .viewType = VK_IMAGE_VIEW_TYPE_2D,
-            .format = FORMAT,
-            .components = {
-                .r = VK_COMPONENT_SWIZZLE_IDENTITY,
-                .g = VK_COMPONENT_SWIZZLE_IDENTITY,
-                .b = VK_COMPONENT_SWIZZLE_IDENTITY,
-                .a = VK_COMPONENT_SWIZZLE_IDENTITY,
-            },
-            .subresourceRange = {
-                .aspectMask     = VK_IMAGE_ASPECT_COLOR_BIT,
-                .baseMipLevel   = 0,
-                .levelCount     = 1,
-                .baseArrayLayer = 0,
-                .layerCount     = 1,
-            },
-        };
-
-        exit_if( vkCreateImageView(dev, &create_info, nullptr, &chain_views[i]) );
+        make_2d_img_view( dev,
+                          chain_images[i], IMG_FORMAT, VK_IMAGE_ASPECT_COLOR_BIT,
+                          &chain_views[i]);
     }
 }
 
@@ -325,8 +375,9 @@ void init_glfw_window() {
 void init_renderpass(VkDevice dev) {
     dbg("init_renderpass\n");
 
-    VkAttachmentDescription colorAttachment {
-        .format         = FORMAT,
+
+    VkAttachmentDescription color_attachment {
+        .format         = IMG_FORMAT,
         .samples        = VK_SAMPLE_COUNT_1_BIT,
         .loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR,
         .storeOp        = VK_ATTACHMENT_STORE_OP_STORE,
@@ -336,32 +387,58 @@ void init_renderpass(VkDevice dev) {
         .finalLayout    = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
     };
 
-    VkAttachmentReference colorAttachmentRef{
+    VkAttachmentReference colorAttachmentRef {// fuck camel
         .attachment    = 0,
         .layout        = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
     };
 
-    VkSubpassDescription subpass{
-        .pipelineBindPoint    = VK_PIPELINE_BIND_POINT_GRAPHICS,
-        .colorAttachmentCount = 1,     ///  ->  shader
-        .pColorAttachments    = &colorAttachmentRef,
+
+    VkAttachmentDescription depth_attachment {
+        .format         = DEPTH_IMG_FORMAT,
+        .samples        = VK_SAMPLE_COUNT_1_BIT,
+        .loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR,
+        .storeOp        = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+//         .storeOp        = VK_ATTACHMENT_STORE_OP_STORE,
+        .stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+        .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+        .initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED,
+        .finalLayout    = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
     };
+
+    VkAttachmentReference  depthAttachmentRef { // fuck camel
+        .attachment = 1,
+        .layout     = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+    };
+
+    VkSubpassDescription subpass {
+        .pipelineBindPoint       = VK_PIPELINE_BIND_POINT_GRAPHICS,
+        .colorAttachmentCount    = 1,     ///  ->  shader
+        .pColorAttachments       = &colorAttachmentRef,
+        .pDepthStencilAttachment = &depthAttachmentRef,
+    };
+
 
     /// fuck the subpass dependency is probably not needed. see
     /// https://www.reddit.com/r/vulkan/comments/701qqz/vk_subpass_external_presentation_question/
     VkSubpassDependency dependency {
         .srcSubpass    = VK_SUBPASS_EXTERNAL,
         .dstSubpass    = 0,
-        .srcStageMask  = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-        .dstStageMask  = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+        .srcStageMask  = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
+                       | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT,
+        .dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
+                       | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT,
         .srcAccessMask = 0,
-        .dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+        .dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT
+                       | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
     };
+
+    VkAttachmentDescription attachments[2] = {color_attachment, depth_attachment};
+
 
     VkRenderPassCreateInfo pass_info{
         .sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
-        .attachmentCount = 1,
-        .pAttachments    = &colorAttachment,
+        .attachmentCount = arrlen(attachments),
+        .pAttachments    = attachments,
         .subpassCount    = 1,
         .pSubpasses      = &subpass,
         .dependencyCount = 1,
@@ -441,8 +518,8 @@ void init_pipeline( VkDevice dev,
         .depthClampEnable         = VK_FALSE,
         .rasterizerDiscardEnable  = VK_FALSE,
         .polygonMode              = VK_POLYGON_MODE_FILL, //  here
-//         .cullMode                 = VK_CULL_MODE_BACK_BIT,
-        .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
+        .cullMode                 = VK_CULL_MODE_BACK_BIT,
+//         .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
 //         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE,
         .depthBiasEnable          = VK_FALSE,
@@ -474,6 +551,8 @@ void init_pipeline( VkDevice dev,
 
     VkPipelineColorBlendStateCreateInfo blend_info {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+//         .logicOpEnable = VK_FALSE,
+//         .logicOp = VK_LOGIC_OP_COPY, // what's that
         .attachmentCount = 1,
         .pAttachments = att_states,
     };
@@ -496,6 +575,22 @@ void init_pipeline( VkDevice dev,
 
     exit_if( vkCreatePipelineLayout(dev, &layout_info, nullptr, &pipe_layout_) );
 
+    VkPipelineDepthStencilStateCreateInfo depthStencil {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+        .depthTestEnable       = VK_TRUE,
+        .depthWriteEnable      = VK_TRUE,
+        .depthCompareOp        = VK_COMPARE_OP_LESS,
+//         .depthCompareOp        = VK_COMPARE_OP_LESS_OR_EQUAL,
+//         .depthCompareOp        = VK_COMPARE_OP_NEVER,
+//         .depthCompareOp        = VK_COMPARE_OP_ALWAYS,
+//         .depthCompareOp        = VK_COMPARE_OP_GREATER,
+//         .depthCompareOp        = VK_COMPARE_OP_GREATER_OR_EQUAL,
+//         .depthCompareOp        = VK_COMPARE_OP_EQUAL,
+        .depthBoundsTestEnable = VK_FALSE,
+        .stencilTestEnable     = VK_FALSE,
+    };
+
+
     VkGraphicsPipelineCreateInfo pipe_info {
         .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
         .stageCount          = arrlen(shader_stages),
@@ -505,7 +600,7 @@ void init_pipeline( VkDevice dev,
         .pViewportState      = &viewport_info,
         .pRasterizationState = &raster_info,
         .pMultisampleState   = &multisample_info,
-        .pDepthStencilState  = nullptr,
+        .pDepthStencilState  = &depthStencil,
         .pColorBlendState    = &blend_info,
         // .pDynamicState       = &dynamic_state_info,
         .pDynamicState       = nullptr,
@@ -532,17 +627,19 @@ void init_pipeline( VkDevice dev,
     vkDestroyShaderModule(dev, vert, nullptr);
 }
 
-void init_frambuffers( VkDevice     dev,         
-                       VkImageView  chain_views[], uint32_t   n_views,
-                       VkRenderPass render_pass,   VkExtent2D extent )
+void init_frambuffers( VkDevice      dev,         
+                       VkImageView   chain_views[], uint32_t   n_views,
+                       VkImageView   depth_img_view,
+                       VkRenderPass  render_pass,   VkExtent2D extent,
+                       VkFramebuffer *framebuffers )
 {
     for (size_t i = 0; i < n_views; ++i) {
-        VkImageView attachments[] = { chain_views[i] };
+        VkImageView attachments[] = { chain_views[i], depth_img_view };
 
         VkFramebufferCreateInfo fb_info{
             .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
                 .renderPass      = render_pass,
-                .attachmentCount = 1,
+                .attachmentCount = arrlen(attachments), // NOLINT
                 .pAttachments    = attachments,
                 .width           = extent.width,
                 .height          = extent.height,
@@ -550,7 +647,7 @@ void init_frambuffers( VkDevice     dev,
         };
 
         exit_if(
-            vkCreateFramebuffer(dev, &fb_info, nullptr, &framebuffers_[i]) );
+            vkCreateFramebuffer(dev, &fb_info, nullptr, &framebuffers[i]) );
     };
 }
 
@@ -578,6 +675,7 @@ void init_cmdbuffers( VkDevice dev,
         .level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
         .commandBufferCount = n_chain_images,
     };
+
     exit_if( vkAllocateCommandBuffers(dev, &alloc_info, cmdbufs) );
 }
 
@@ -604,34 +702,36 @@ void record_cmdbuffers(
 
         exit_if( vkBeginCommandBuffer(cmdbufs[i], &begin_info) );
 
-        VkClearValue clearColor = {{{0.0f, 0.0f, 0.0f, 1.0f}}};
+        VkClearValue clear_values[2] = {
+            { .color = {{0.0f, 0.0f, 0.0f, 1.0f}} },
+            { .depthStencil = {1.0f, 0}           }, //fuck
+        };
 
         VkRenderPassBeginInfo pass_begin_info {
             .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
             .renderPass      = render_pass,
             .framebuffer     = framebuffers[i],
             .renderArea      = { {0, 0}, extent },
-            .clearValueCount = 1,
-            .pClearValues    = &clearColor,
+            .clearValueCount = arrlen(clear_values),
+            .pClearValues    = clear_values,
         };
 
         vkCmdBeginRenderPass(cmdbufs[i], &pass_begin_info, VK_SUBPASS_CONTENTS_INLINE);
-        vkCmdBindPipeline(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
 
-        VkBuffer bufs[] = {vertex_buf};
-        VkDeviceSize offsets[] = {0};
-        vkCmdBindVertexBuffers(cmdbufs[i], 0, 1, bufs, offsets);
+            vkCmdBindPipeline(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
 
-        vkCmdBindIndexBuffer(cmdbufs[i], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
+            VkBuffer bufs[] = {vertex_buf};
+            VkDeviceSize offsets[] = {0};
+            vkCmdBindVertexBuffers(cmdbufs[i], 0, 1, bufs, offsets);
 
-        vkCmdBindDescriptorSets(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                pipe_layout, 0, 1, &descriptor_sets[i], 0, nullptr);
+            vkCmdBindIndexBuffer(cmdbufs[i], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
 
-//         vkCmdDraw(cmdbufs[i], 3, 1, 0, 0);
-//
-//         /////  fuck the length here will be part of some struct
-//         // fuck global
-        vkCmdDrawIndexed(cmdbufs[i], arrlen(vertex_indices_), 1, 0, 0, 0);
+            vkCmdBindDescriptorSets(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                    pipe_layout, 0, 1, &descriptor_sets[i], 0, nullptr);
+
+            //         vkCmdDraw(cmdbufs[i], 3, 1, 0, 0);
+            //         // fuck global
+            vkCmdDrawIndexed(cmdbufs[i], arrlen(vertex_indices_), 1, 0, 0, 0);
 
         vkCmdEndRenderPass(cmdbufs[i]);
 
@@ -639,6 +739,19 @@ void record_cmdbuffers(
     }
 }
 
+/// fuck camel globals
+void createDepthResources( VkDevice dev, VkExtent2D extent,
+                           VkImage *depth_img,
+                           VkDeviceMemory *depth_img_mem,
+                           VkImageView *depth_img_view )
+{
+    createImage(extent.width, extent.height, DEPTH_IMG_FORMAT, VK_IMAGE_TILING_OPTIMAL,
+                VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                depth_img, depth_img_mem);
+
+    make_2d_img_view(dev, *depth_img, DEPTH_IMG_FORMAT, VK_IMAGE_ASPECT_DEPTH_BIT,
+                     depth_img_view);
+}
 
 void init_semaphores(VkDevice dev) {
     VkSemaphoreCreateInfo sinfo { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
@@ -727,7 +840,6 @@ void init_descriptor_sets( VkDevice              dev,
             .offset = 0,
             .range  = sizeof(UBO),        ///  fuck  is  that  really  right
         };
-//         dbg("fuck %lu sizeof(UBO) ", sizeof(UBO)); 
 
         VkDescriptorImageInfo image_info{
             .sampler     = sampler,
@@ -759,41 +871,6 @@ void init_descriptor_sets( VkDevice              dev,
 }
 
 
-/// fuck globals camel
-/// fuck move to util
-void createImage(uint32_t w, uint32_t h, VkFormat fmt, VkImageTiling tiling,
-                 VkImageUsageFlags  usage, VkMemoryPropertyFlags  props,
-                 VkImage           *image, VkDeviceMemory        *imageMemory)
-{
-    VkImageCreateInfo imageInfo{
-        .sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
-        .imageType     = VK_IMAGE_TYPE_2D,
-        .format        = fmt,
-        .extent        = { .width = w, .height = h, .depth = 1 },
-        .mipLevels     = 1,
-        .arrayLayers   = 1,
-        .samples       = VK_SAMPLE_COUNT_1_BIT,
-        .tiling        = tiling,
-        .usage         = usage,
-        .sharingMode   = VK_SHARING_MODE_EXCLUSIVE,
-        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-        //         .initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED, // fuck acutally we'd need this when we write directly to the image?. but it works anyways
-    };
-    exit_if( vkCreateImage(device_, &imageInfo, nullptr, image) );
-
-    VkMemoryRequirements requirements;
-    vkGetImageMemoryRequirements(device_, *image, &requirements);
-    dbg(" image requirements: size %lu, align %lu \n", requirements.size, requirements.alignment);
-
-    VkMemoryAllocateInfo allocInfo{};
-    allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    allocInfo.allocationSize = requirements.size;
-    allocInfo.memoryTypeIndex = find_memtype(physical_device_, requirements.memoryTypeBits, props);
-
-    exit_if( vkAllocateMemory(device_, &allocInfo, nullptr, imageMemory) );
-
-    vkBindImageMemory(device_, *image, *imageMemory, 0);
-}
 
 /// fuck move to util or scrp
 /// used in staging
@@ -901,18 +978,15 @@ void createTextureImage() {
     int i;
     for (i=0; i<h; ++i)  {
         for (int j=0; j<w; ++j) {
-            dbg("%d %d\n", i, j);
             img[i][j][0] = 255;
             img[i][j][1] = 255;
             img[i][j][2] = 255;
             img[i][j][3] = 255;
         }
     }
-dbg("-----\n");
 
     i=0;
         for (int j=0; j<w; ++j) {
-            dbg("%d %d\n", i, j);
             img[i][j][0] = 255;
             img[i][j][1] = 0;
             img[i][j][2] = 0;
@@ -921,7 +995,6 @@ dbg("-----\n");
 
     i=1;
         for (int j=0; j<w; ++j) {
-            dbg("%d %d\n", i, j);
             img[i][j][0] = 0;
             img[i][j][1] = 255;
             img[i][j][2] = 0;
@@ -930,7 +1003,6 @@ dbg("-----\n");
 
     i=2;
         for (int j=0; j<w; ++j) {
-            dbg("%d %d\n", i, j);
             img[i][j][0] = 0;
             img[i][j][1] = 0;
             img[i][j][2] = 255;
@@ -970,21 +1042,7 @@ dbg("-----\n");
 
 /// fuck same as init_chain_views? - yes
 /// fuck camel 
-void createTextureImageView() {
-    VkImageViewCreateInfo viewInfo{};
-    viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-    viewInfo.image = texture_image_; // fuck global
-    viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-    viewInfo.format = VK_FORMAT_R8G8B8A8_SRGB; // fuck define globally (search for this)
-    viewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    viewInfo.subresourceRange.baseMipLevel = 0;
-    viewInfo.subresourceRange.levelCount = 1;
-    viewInfo.subresourceRange.baseArrayLayer = 0;
-    viewInfo.subresourceRange.layerCount = 1;
-
-    /////// fuck global
-    exit_if( vkCreateImageView(device_, &viewInfo, nullptr, &texture_image_view_) );
-}
+//
 
 /// fuck camel
 void createTextureSampler(VkDevice dev, VkSampler *sampler) {
@@ -1021,6 +1079,10 @@ void createTextureSampler(VkDevice dev, VkSampler *sampler) {
 void clean_swapchain() {
     vkDeviceWaitIdle(device_);
 
+    vkDestroyImageView(device_, depthImageView, nullptr);
+    vkDestroyImage(device_, depthImage, nullptr);
+    vkFreeMemory(device_, depthImageMemory, nullptr);
+
     for (int i=0; i < n_chain_images_; i++)
         vkDestroyFramebuffer(device_, framebuffers_[i], nullptr);
 
@@ -1044,6 +1106,7 @@ void cleanup() {
 
     vkFreeCommandBuffers(device_, cmdpool_, n_chain_images_, cmdbuffers_);
     vkDestroyCommandPool(device_, cmdpool_, nullptr);
+
 
     clean_swapchain();
 
@@ -1106,15 +1169,25 @@ void reinit_chain_and_dependencies() {
     /// for the viewports and scissor rectangles.
     init_pipeline(device_, descriptor_set_layout_, extent_);
 
-    init_frambuffers(device_, chain_views_, n_chain_images_, render_pass_, extent_);
+    createDepthResources(device_, extent_, &depthImage, &depthImageMemory, &depthImageView); // fuck camel
+
+    init_frambuffers(device_,
+                     chain_views_, n_chain_images_, depthImageView,
+                     render_pass_, extent_,
+                     framebuffers_);
 
     if (first_run) {
         init_cmdpool(device_, n_chain_images_, &cmdpool_);
 
         init_cmdbuffers(device_, n_chain_images_, cmdpool_, cmdbuffers_);
 
+
+        /// fuck clean up
         createTextureImage();
-        createTextureImageView();
+        make_2d_img_view(device_, texture_image_, 
+                         VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT,
+                        &texture_image_view_);
+
         createTextureSampler(device_, &texture_sampler_);
 
         init_descriptor_pool(device_, n_chain_images_, &descriptor_pool_);
@@ -1166,15 +1239,9 @@ void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) 
 
     VkDescriptorSetLayoutCreateInfo layout_info {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-        .bindingCount = 2,
+        .bindingCount = arrlen(bindings),
         .pBindings    = bindings,
     };
-
-//     VkDescriptorSetLayoutCreateInfo layout_info {
-//         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-//         .bindingCount = 1,
-//         .pBindings    = &ubo_layout_binding,
-//     };
 
     exit_if( vkCreateDescriptorSetLayout(device_, &layout_info, nullptr, descriptor_set_layout) );
 }
@@ -1247,6 +1314,7 @@ void init_graphics(bool enable_validation) {
 
     init_descriptor_set_layout(&descriptor_set_layout_);
 
+
     // fuck args and return vals
     reinit_chain_and_dependencies();
 
@@ -1280,7 +1348,8 @@ void draw() {
 //     dbg("draw()\n");
     vkWaitForFences(device_, 1, &frame_fence_[frame_], VK_TRUE, UINT64_MAX);
 
-    uint32_t idx; VkResult res;
+    uint32_t idx;
+    VkResult res;
     res = vkAcquireNextImageKHR(device_, chain_, UINT64_MAX, 
                                 image_available_[frame_], VK_NULL_HANDLE,
                                 &idx);
@@ -1293,6 +1362,9 @@ void draw() {
     else 
         exit_if(res != VK_SUCCESS && res != VK_SUBOPTIMAL_KHR);
 
+    // fuck camel
+    updateUniformBuffer(idx); /// fuck where exactly does that need to go?
+    
     /// fuck doesn't this imply the other fences?
     if (chain_fence_[idx] != VK_NULL_HANDLE)
         vkWaitForFences(device_, 1, &chain_fence_[idx], VK_TRUE, UINT64_MAX);
@@ -1300,9 +1372,6 @@ void draw() {
     // Mark the image as now being in use by this frame
     chain_fence_[idx] = frame_fence_[frame_]; /// fuck isn't this trivially 'signaled' at this point?
 
-    // fuck camel
-    updateUniformBuffer(idx);
-    
     /// we want to wait before writing to the color attachment
     /// fuck, if we only use one, why have an array
     VkSemaphore wait_semaphores[]   = { image_available_[frame_] };
@@ -1313,6 +1382,7 @@ void draw() {
     /// fuck, if we only use one, why have an array
     VkSemaphore signal_semaphores[1] = { render_finished_[frame_] };
 
+    ///FUCK fuck search for waitStages[] in tutorial
     VkSubmitInfo submit_info {
         .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
         .waitSemaphoreCount   = arrlen(wait_semaphores), // NOLINT (clang false warning)
@@ -1348,5 +1418,5 @@ void draw() {
     else if (res != VK_SUCCESS)
         err_exit("vkQueuePresentKHR() != VK_SUCCESS");
 
-    frame_ = (frame_ + 2) % N_FLYING_FRAMES;
+    frame_ = (frame_ + 1) % N_FLYING_FRAMES;
 }

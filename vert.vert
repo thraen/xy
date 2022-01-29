@@ -23,6 +23,8 @@ layout(location = 2) in vec2 in_uv;
 layout(location = 0) out vec3 out_col;
 layout(location = 1) out vec2 out_uv;
 
+# define printvec4(v) debugPrintfEXT("% 1.2v4f\n", v);
+
 # define print4vec4(v0, v1, v2, v3)  \
     debugPrintfEXT("% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[0], v1[0], v2[0], v3[0]);\
     debugPrintfEXT("% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[1], v1[1], v2[1], v3[1]);\
@@ -46,9 +48,14 @@ void main() {
 
     gl_Position = ubo.M*tmp;
 
-    vec4 fuck = ubo.M* vec4(1, 0, 0, 1);
+//     printvec4(gl_Position);
+//     debugPrintfEXT("% 1.2f  ", gl_Position.z);
+//     vec4 fuck = ubo.M* vec4(1, 0, 0, 1);
+
     if (in_pos.y < 0.0 && in_pos.x < -0.3 && in_col.r > 0)  {
-        printmat4(ubo.M);
+//         printmat4(ubo.M);
+//     debugPrintfEXT("% 1.2f  ", 3.4);
+
     }
 
     out_col = in_col;

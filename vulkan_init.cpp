@@ -203,7 +203,6 @@ VkResult CreateDebugUtilsMessengerEXT( VkInstance instance,
                                        VkDebugUtilsMessengerEXT *pDebugMessenger )
 {
     auto func = (PFN_vkCreateDebugUtilsMessengerEXT) vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT");
-    dbg("haeeeh?  fuck%p", func);
 //     brk
     if (func != nullptr) {
         return func(instance, pCreateInfo, pAllocator, pDebugMessenger);
