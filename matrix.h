@@ -362,14 +362,20 @@ void mul44__(mat4 m, mat4 n, mat4 dst)
              { a03, a13, a23, a33 }, }
 
 
-void load_perspective(float aspect, mat4 dst) {
+void load_perspective(float aspect, mat4 dst, float p) {
     float dxx = aspect;
     float dyy = 1.0f;
+
+//     mat4 m = _mat4(                            \
+//                     dxx ,  0.0f,  0.0f,  0.0f, \
+//                     0.0f,  dyy ,  0.0f,  0.0f, \
+//                     0.0f,  0.0f,  1.0f,  0.0f, \
+//                     0.0f,  0.0f,  1.0f,  0.0f  );
 
     mat4 m = _mat4(                            \
                     dxx ,  0.0f,  0.0f,  0.0f, \
                     0.0f,  dyy ,  0.0f,  0.0f, \
-                    0.0f,  0.0f,  1.0f,  0.0f, \
+                    0.0f,  0.0f,  1.0f,     p, \
                     0.0f,  0.0f,  1.0f,  0.0f  );
 
     cpmat4(m, dst);

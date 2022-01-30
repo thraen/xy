@@ -14,6 +14,18 @@
 
 #include <string.h> // memcopy
 
+/// fuckfuckfuck
+#define GLM_FORCE_RADIANS
+#define GLM_FORCE_DEPTH_ZERO_TO_ONE
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
+struct UniformBufferObject {   
+    alignas(16) glm::mat4 model;
+    alignas(16) glm::mat4 view;
+    alignas(16) glm::mat4 proj;
+};
+
 
 ////
 //// Conventions:  fuck fill this. 
@@ -398,7 +410,6 @@ void init_renderpass(VkDevice dev) {
         .samples        = VK_SAMPLE_COUNT_1_BIT,
         .loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR,
         .storeOp        = VK_ATTACHMENT_STORE_OP_DONT_CARE,
-//         .storeOp        = VK_ATTACHMENT_STORE_OP_STORE,
         .stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
         .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
         .initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED,
@@ -1327,18 +1338,28 @@ void init_graphics(bool enable_validation) {
 /// fuck this all is wasteful
 void updateUniformBuffer(uint32_t currentImage) {
     UBO ubo;
-    double t = glfwGetTime();
+//     double t = glfwGetTime();
+    float t = glfwGetTime();
     float aspect_ratio = extent_.width/(float) extent_.height;
 //     float clipnear = 0.09f; /// fuck, what is good?
 //     float clipfar  = 10.0f;
 //     float fov = halfpi;
 //     /// 
 
-    load_perspective(aspect_ratio*(1+sin(0.01*t)), ubo.M); // fov, clipnear, clipfar, ubo.M);
+//     load_perspective(aspect_ratio*(1+sin(0.01*t)), ubo.M, 3*sin(0.01*t)); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
+    load_perspective(aspect_ratio, ubo.M, 1*sin(0.25*t)); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
+    dbg("% f\n", 1*sin(0.25*t));
+
+    UniformBufferObject fubo{};
+    fubo.model = glm::rotate(glm::mat4(1.0f), t * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    fubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    fubo.proj = glm::perspective((float) halfpi, 1.0f, 0.1f, 10.0f);
+    fubo.proj[1][1] *= -1;
 
     void *data;
     vkMapMemory(device_, uniform_bufs_mem_[currentImage], 0, sizeof(UBO), 0, &data);
 
+//     memcpy(data, &fubo, sizeof(UBO));
     memcpy(data, &ubo, sizeof(UBO));
 
     vkUnmapMemory(device_, uniform_bufs_mem_[currentImage]);
