@@ -12,27 +12,9 @@
 #include <math.h> // pow <- fuck we can do without1
 // #include <stdlib.h>
 
-// void read_gltfb_raw( const char *fn,
-//                      size_t *sze, char **ret,
-//                      char **header,
-//                      size_t *json_sze, char **jstring,
-//                      size_t *bin_sze,  char **bin_part )
-// {
-//     FILE *f     = fopen(fn, "rb");
-
-//     fseek(f, 0, SEEK_END);
-//     *sze = ftell(f);
-//     fseek(f, 0, SEEK_SET);
-
-//     *ret = (char*) malloc( (*sze)* sizeof(*ret) );
-
-//     dbg("reading %lu byte from %s\n", *sze, fn);
-//     if ( *sze != fread(*ret, sizeof(char), *sze, f) )
-//         err_exit("error reading file %s\n", fn);
-//     fclose(f);
-// }
 
 /// fuck all structs unitiialized!
+/// fuck we read the whole file. we don't have to read all the binary parts 
 
 void read_file(const char *fn, size_t *sze, char **ret) {
     FILE *f     = fopen(fn, "rb");
@@ -218,15 +200,20 @@ jsmntok_t *parse_primitives( const jsmntok_t *tit, const char *jstring,
     return tit;
 }
 
+
+const size_t MAX_NAME_LENGHT = 20;
+const size_t MAX_PRIMITIVES = 1;
+
 typedef struct {
-    char mesh_name[20];
-} Meshes;
+    char name[MAX_NAME_LENGHT];
+    Primitive primitives[MAX_PRIMITIVES];
+} Mesh;
 
 /// the tok iterartor, tit, is advanced throughout these functions
 /// it is supposed to point to the token that corresponds to the 
 /// array of meshes.
 void parse_meshes( jsmntok_t *tit, const char *jstring,
-                   Meshes *ret )
+                   Mesh *ret )
 {
     char *mesh_name;
     /// meshes entry is an array of mesh dicts
@@ -258,7 +245,7 @@ void parse_meshes( jsmntok_t *tit, const char *jstring,
             if (!strncmp(key, "name", len)) {
                 const char* mesh_name = &jstring[tit->start];
                 int len = tit->end - tit->start;
-                if(len>20) err_exit("ooh nooo");
+                if(len>MAX_NAME_LENGHT) err_exit("ooh nooo");
                 memcpy(&ret->mesh_name, mesh_name, len);
                 printf(" great success. the mesh name is %.*s\n", len, mesh_name);
                 tit++;

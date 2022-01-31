@@ -5,3 +5,6 @@ __archiv
 xy
 compile_commands.json
 tmp
+
+models/*
+.cache
