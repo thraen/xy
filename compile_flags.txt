@@ -1,8 +1,0 @@
--std=c++2a
--fno-stack-protector
--Wall
--Werror
--Wno-c99-designator 
--g
--O0
--DDEBUG

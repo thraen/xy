@@ -1,6 +1,7 @@
 #include "globals.h"
 #include "shader.h"
 
+#include <stdio.h> // FILE etc in read_file 
 #include <stdlib.h>
 
 void read_file(const char *fn, size_t *sze, char **ret) {
