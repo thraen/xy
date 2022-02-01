@@ -262,7 +262,7 @@ void parse_mesh( jsmntok_t *tit, const char *jstring,
 jsmntok_t *parse_meshes( jsmntok_t *tit, const char *jstring,
                          int *n_ret, Mesh *ret )
 {
-    parse_array_body(parse_mesh, MAX_MESHES)
+    parse_array_body(parse_mesh, MAX_MESHES)   
 }
   
 
