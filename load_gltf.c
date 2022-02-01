@@ -15,8 +15,8 @@
 #define MAX_PRIMITIVES 1
 #define MAX_MESHES 1
 
-#define MAX_ACCESSORS 3
-#define MAX_BUFFERVIEWS 3
+#define MAX_ACCESSORS 4
+#define MAX_BUFFERVIEWS 4
 #define MAX_BUFFERS 1
 
 /// fuck all structs unitiialized!
@@ -125,28 +125,23 @@ jsmntok_t *parse_attributes( jsmntok_t *tit, const char *jstring,
         tit++;
 
         if (!strncmp(key, "POSITION", len)) {
-            printf(" .. POSITION");
             ret->POSITION = jsontoi(*tit, jstring);
             tit++;
         }
         else if (!strncmp(key, "NORMAL", len)) {
-            printf(" .. normal");
             ret->NORMAL = jsontoi(*tit, jstring);
             tit++;
         }
         else if (!strncmp(key, "TANGENT", len)) {
-            printf(" .. tangent");
             ret->TANGENT = jsontoi(*tit, jstring);
             tit++;
         }
         else if (!strncmp(key, "TEXCOORD_", len-1)) { /// fuck what about the index at the end of the name
-            printf(" .. tex\n");
             ret->TEXCOORD_n = jsontoi(*tit, jstring);
             tit++;
         }
         else {
-            printf(" .. else\n");
-        /// fuck how to make sure we return form within the object
+            err_exit(" .. fuck else\n");
         }
     }
     return tit;
@@ -182,40 +177,42 @@ jsmntok_t *parse_primitive( jsmntok_t *tit, const char *jstring,
             tit = parse_attributes(tit, jstring, &ret->attributes);
         }
         else if (!strncmp(key, "indices", len)) {
-            printf("       parse indices\n");
             ret->indices = jsontoi(*tit, jstring); /// fuck change it to return pointer like the other functions
             tit++;
         }
         else if (!strncmp(key, "material", len)) {
-            printf("       parse material --- not implemented ");
             tit++;
         }
         else if (!strncmp(key, "mode", len)) {
-            printf("       parse mode --- not pimplemented ");
             tit++;
+        }
+        else {
+            err_exit("poop");
+            // fuck make sure we leave the struct with the tit!
         }
     }
     return tit;
 }
 
-#define parse_array_body(PARSEFUN, MAXDINGS)                                \
+#define PARSE_ARRAY_BODY(PARSEFUN, MAXDINGS)                                \
 {                                                                           \
     *n_ret = tit->size;                                                     \
-    printf("   "#PARSEFUN"s into array we have %d array tokens\n", *n_ret); \
+    printf(#PARSEFUN"s into array we have %d array tokens\n", *n_ret); \
     tit++;                                                                  \
     if (*n_ret > MAXDINGS) err_exit("\ntoo many #PARSEFUN\n");              \
     for (int n = *n_ret;n--;) {                                             \
-        PARSEFUN(tit, jstring, &ret[n]);                                    \
+        tit = PARSEFUN(tit, jstring, &ret[n]);                              \
     }                                                                       \
     return tit;                                                             \
 }                                                                           \
+        //// fuck! this is right. whey does it not work: tit = PARSEFUN(tit, jstring, &ret[n]);                              \ 
 
 /// the token iterator, tit, is supposed to point at the token
 /// corresponding to the start of an attribute json object
 jsmntok_t *parse_primitives( jsmntok_t *tit, const char *jstring,
                              int *n_ret, Primitive *ret )
 {
-   parse_array_body(parse_primitive, MAX_PRIMITIVES)
+    PARSE_ARRAY_BODY(parse_primitive, MAX_PRIMITIVES)
 }
 
 typedef struct {
@@ -224,11 +221,11 @@ typedef struct {
     Primitive primitives[MAX_PRIMITIVES];
 } Mesh;
 
-void parse_mesh( jsmntok_t *tit, const char *jstring,
-                 Mesh *mesh) 
+jsmntok_t *parse_mesh( jsmntok_t *tit, const char *jstring,
+                       Mesh *mesh )
 {
     int n = tit->size;
-    printf("   parse_mesh, there are %d mesh tokens\n", n);
+    printf("parse_mesh, there are %d mesh tokens\n", n);
     tit++;  //unpack the object
 
     for(;n--;) {
@@ -246,14 +243,11 @@ void parse_mesh( jsmntok_t *tit, const char *jstring,
             tit++;
         }
         else if (!strncmp(key, "primitives", len)) {
-            // fuck not called
-//             printf(".. in primitives");
-//             printok(*tit, jstring);
-
-            parse_primitives(tit, jstring,
-                             &mesh->n_primitives, mesh->primitives);
+            tit = parse_primitives(tit, jstring,
+                                   &mesh->n_primitives, mesh->primitives);
         }
     }
+    return tit;
 }
 
 /// the tok iterartor, tit, is advanced throughout these functions
@@ -262,33 +256,152 @@ void parse_mesh( jsmntok_t *tit, const char *jstring,
 jsmntok_t *parse_meshes( jsmntok_t *tit, const char *jstring,
                          int *n_ret, Mesh *ret )
 {
-    parse_array_body(parse_mesh, MAX_MESHES)   
+    PARSE_ARRAY_BODY(parse_mesh, MAX_MESHES)
 }
   
+typedef float float3[3];
+enum Dingstype { SCALAR=1, VEC2=2, VEC3=3 };
+
+jsmntok_t *parse_type( jsmntok_t *tit, const char *jstring,
+                       enum Dingstype *ret )
+{
+    char c = jstring[tit->end-1];
+    printf("parse_type %c ", c);
+    switch(c) {
+    case '2':
+        *ret = VEC2; break;
+    case '3':
+        *ret = VEC3; break;
+    case 'R':
+        *ret = SCALAR; break;
+    default:
+        err_exit("lsajdlfjas;ofjwae;ofijaewf");
+//         *ret = SCALAR;
+    }
+    return ++tit;
+}
+
 
 typedef struct {
+    int bufferView;
+    int componentType;
+    int count;
+    float3 max;
+    float3 min;
+    enum Dingstype type;
 } Accessor;
+
+jsmntok_t *parse_accessor( jsmntok_t *tit, const char *jstring,
+                           Accessor *ret )
+{
+    int n = tit->size;
+    printf("parse_accessor there are %d attribute tokens\n", n);
+    tit++;  //unpack the object
+    int titparent = tit->parent; //remember the parent
+
+    for(;n--;) {
+        const char *key = &jstring[tit->start];
+        size_t len = tit->end - tit->start;
+        tit++;
+
+        printf("n %d key %.*s :", n, (int)len, key);
+        printok(*tit, jstring);
+
+        if (!strncmp(key, "bufferView", len)) {
+            ret->bufferView = jsontoi(*tit, jstring);
+            tit++;
+        }
+        else if (!strncmp(key, "componentType", len)) {
+            ret->componentType = jsontoi(*tit, jstring);
+            tit++;
+        }
+        else if (!strncmp(key, "count", len)) {
+            ret->count = jsontoi(*tit, jstring);
+            tit++;
+        }
+        else if (!strncmp(key, "type", len)) {
+            printf("          - type -   ");
+            tit = parse_type(tit, jstring, &ret->type);
+            printf("\n");
+        }
+        else {
+            while(tit->parent != titparent) {printf(".");tit++;};
+            printf("\n");
+        }
+    }
+    return tit;
+}
+
+
+
+jsmntok_t *parse_accessors(jsmntok_t *tit, const char *jstring,
+                           int *n_ret, Accessor *ret)
+{
+    PARSE_ARRAY_BODY(parse_accessor, MAX_ACCESSORS);
+}
+
+
 typedef struct {
+    int buffer;
+    int byteLength;
+    int byteOffset;
 } BufferView;
 
-typedef struct {
-    int byteLength;
-} Buffer;
-
-void parse_buffer(jsmntok_t *tit, const char *jstring,
-                  Buffer *ret)
+jsmntok_t *parse_bufferView( jsmntok_t *tit, const char *jstring,
+                             BufferView *ret )
 {
-    printf("parse_buffer\n");
-    // we assume validity and parse directly just the value of 1st key
-    tit++;
+    int n = tit->size;
+    tit++;  //unpack the object
+
+    for(;n--;) {
+        const char *key = &jstring[tit->start];
+        size_t len = tit->end - tit->start;
+        tit++;
+
+        if (!strncmp(key, "buffer", len)) {
+            ret->buffer = jsontoi(*tit, jstring);
+            tit++;
+        }
+        else if (!strncmp(key, "byteLength", len)) {
+            ret->byteLength = jsontoi(*tit, jstring);
+            tit++;
+        }
+        else if (!strncmp(key, "byteOffset", len)) {
+            ret->byteOffset = jsontoi(*tit, jstring);
+            tit++;
+        }
+        else {
+            err_exit("fuck else");
+            /// fuck make sure we return from within the object
+        }
+    }
+    return tit;
+}
+
+jsmntok_t *parse_bufferViews( jsmntok_t *tit, const char *jstring,
+                              int *n_ret, BufferView *ret )
+{
+    PARSE_ARRAY_BODY(parse_bufferView, MAX_BUFFERVIEWS);
+}
+
+
+
+typedef struct { int byteLength; } Buffer;
+
+jsmntok_t *parse_buffer( jsmntok_t *tit, const char *jstring,
+                         Buffer *ret )
+{
+    tit++; // unpack object
+    tit++; // skip key. we assume validity and parse directly just the value of 1st key
     ret->byteLength = jsontoi(*tit, jstring);
     tit++;
+    return tit;
 }
 
 jsmntok_t *parse_buffers( jsmntok_t *tit, const char *jstring,
                           int *n_ret, Buffer *ret )
 {
-    parse_array_body(parse_buffer, MAX_BUFFERS)
+    PARSE_ARRAY_BODY(parse_buffer, MAX_BUFFERS)
 }
 
 typedef struct {
@@ -304,16 +417,6 @@ typedef struct {
     int n_bufferViews; BufferView bufferViews[MAX_BUFFERVIEWS];
     int n_buffers;     Buffer buffers[MAX_BUFFERS];
 } Gltf;
-
-void parse_bufferViews(jsmntok_t *tit, const char *jstring,
-                       int *n_ret, BufferView *ret)
-{
-}
-
-void parse_accessors(jsmntok_t *tit, const char *jstring,
-                     int *n_ret, Accessor *ret)
-{
-}
 
 void parse_gltf( jsmntok_t *tit, const char *jstring,
                  Gltf *gltf )
@@ -332,27 +435,23 @@ void parse_gltf( jsmntok_t *tit, const char *jstring,
         tit++;
 
         if      (!strncmp(key, "meshes", len)) {
-            parse_meshes(tit, jstring, &(gltf->n_meshes), gltf->meshes);
+            tit = parse_meshes(tit, jstring, &(gltf->n_meshes), gltf->meshes);
         }
         else if (!strncmp(key, "buffers", len)) {
-            parse_buffers(tit, jstring, &(gltf->n_buffers), gltf->buffers);
+            tit = parse_buffers(tit, jstring, &(gltf->n_buffers), gltf->buffers);
         }
-//         else if (!strncmp(key, "bufferViews", len)) {
-//             parse_bufferViews(tit, jstring, &(gltf->n_bufferViews), gltf->bufferViews);
-//         }
-//         else if (!strncmp(key, "accessors", len)) {
-//             parse_accessors(tit, jstring, &(gltf->n_accessors), gltf->accessors);
-//         }
-//         else {
-            tit++; // advance from the current key
-
+        else if (!strncmp(key, "bufferViews", len)) {
+            tit = parse_bufferViews(tit, jstring, &(gltf->n_bufferViews), gltf->bufferViews);
+        }
+        else if (!strncmp(key, "accessors", len)) {
+            tit = parse_accessors(tit, jstring, &(gltf->n_accessors), gltf->accessors);
+        }
+        else {
+            /// fuck is that right?
             /// fast forward to next key, recognized by being direct child of 0th token
             while(tit->parent != 0) {printf(".");tit++;};
-            //// after last line we point at next key. 
-            /// outer for loop will advance 1 further so we are too far -> hence the --
-//             tit--; //fuck repair this uglyness:w
             printf("\n");
-//         }
+        }
     }
 }
 
