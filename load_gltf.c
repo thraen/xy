@@ -7,15 +7,18 @@
 
 #include <stdio.h>   // FILE etc in read_file 
 #include <stdint.h>
-// #include <string.h>
+#include <string.h>
 
-#include <math.h> // pow <- fuck we can do without1
 // #include <stdlib.h>
 
+#define MAX_NAME_LENGHT 20
+#define MAX_PRIMITIVES 1
+#define MAX_MESHES 1
 
 /// fuck all structs unitiialized!
 /// fuck we read the whole file. we don't have to read all the binary parts 
 
+/// fuck that one could be shared
 void read_file(const char *fn, size_t *sze, char **ret) {
     FILE *f     = fopen(fn, "rb");
 
@@ -95,8 +98,8 @@ void print_attributes(Attributes a) {
 
 /// the token iterator, tit, is supposed to point at the token
 /// corresponding to the start of an attribute json object
-jsmntok_t *parse_attributes( const jsmntok_t *tit, const char *jstring,
-                             Attributes *ret )
+void *parse_attributes( jsmntok_t *tit, const char *jstring,
+                        Attributes *ret )
 {
     int n = tit->size;
     printf("       parse_attributes there are %d attribute tokens\n", n);
@@ -144,8 +147,8 @@ void print_primitive(Primitive p) {
     print_attributes(p.attributes);
 }
 
-jsmntok_t *parse_primitive( const jsmntok_t *tit, const char *jstring,
-                            Primitive *ret )
+void parse_primitive( jsmntok_t *tit, const char *jstring,
+                      Primitive *ret )
 {
     printf("   parse_primitive, ");
     int n = tit->size;
@@ -174,93 +177,89 @@ jsmntok_t *parse_primitive( const jsmntok_t *tit, const char *jstring,
             tit++;
         }
     }
-
-    return tit;
 }
 
-// #define parse_array(tit, jstring, parsefun, retp) {}
 
 /// the token iterator, tit, is supposed to point at the token
 /// corresponding to the start of an attribute json object
-jsmntok_t *parse_primitives( const jsmntok_t *tit, const char *jstring,
-                             int *n_ret, Primitive *ret ) {
-    printf("  parse_primitives, ");
-    /// it's an array of att
-    int n = tit->size;
+void parse_primitives( jsmntok_t *tit, const char *jstring,
+                       int *n_ret, Primitive *ret )
+{
+    *n_ret = tit->size;
 
-    printf("   there are %d primitives array tokens\n", n);
-    /// unpack the array
-    tit++;
+    printf("   parse_primitives we have %d primitives array tokens\n", *n_ret);
 
-    for (;n--;) {
-        Primitive p;
-        jsmntok_t *newtit = parse_primitive(tit, jstring, &p);
+    tit++; /// unpack the array
+
+    if (*n_ret > MAX_PRIMITIVES) err_exit("\ntoo many primitives\n");
+
+    for (int n = *n_ret;n--;) {
+        parse_primitive(tit, jstring, &ret[n]);
     }
-
-    return tit;
 }
 
-
-const size_t MAX_NAME_LENGHT = 20;
-const size_t MAX_PRIMITIVES = 1;
+// #define parse_array(titp, jstringp, parsefp, retp) \
 
 typedef struct {
     char name[MAX_NAME_LENGHT];
+    int n_primitives;
     Primitive primitives[MAX_PRIMITIVES];
 } Mesh;
+
+
+void parse_mesh( jsmntok_t *tit, const char *jstring,
+                 Mesh *mesh) 
+{
+    printf("   parse_mesh, ");
+    int n = tit->size;
+    printf("   there are %d mesh tokens\n", n);
+    tit++;  //unpack the object
+
+    for(;n--;) {
+        const char *key = &jstring[tit->start];
+        size_t len = tit->end - tit->start;
+        tit++;
+
+        if (!strncmp(key, "name", len)) {
+            const char* mesh_name = &jstring[tit->start];
+            int len = tit->end - tit->start;
+
+            if(len>MAX_NAME_LENGHT) err_exit("ooh nooo");
+            memcpy(&mesh->name, mesh_name, len);
+
+            tit++;
+        }
+        else if (!strncmp(key, "primitives", len)) {
+            printf(".. in primitives");
+            printok(*tit, jstring);
+
+            parse_primitives(tit, jstring,
+                             &mesh->n_primitives, mesh->primitives);
+        }
+    }
+}
+
+
+typedef struct {
+    int n_meshes;
+    Mesh meshes[MAX_MESHES];
+} Gltf;
 
 /// the tok iterartor, tit, is advanced throughout these functions
 /// it is supposed to point to the token that corresponds to the 
 /// array of meshes.
 void parse_meshes( jsmntok_t *tit, const char *jstring,
-                   Mesh *ret )
+                   int *n_ret, Mesh *ret )
 {
-    char *mesh_name;
-    /// meshes entry is an array of mesh dicts
-    int n_meshes = tit->size;
-    int c=0;
-    printf("parse meshes: we have %dmeshes\n", tit->size);
+    *n_ret = tit->size;
+    printf("parse meshes: we have %dmeshes\n", *n_ret);
 
-    /// tit is supposed to point to the array token. unpack the array
-    /// we now point to the first elemnt of the array, a dict (aka object)
-    tit++;
+    tit++; /// unpack the array
 
-    printok(*tit, jstring);
+    if (*n_ret > MAX_MESHES) err_exit("\ntoo many meshes\n");
 
-    for (int c=n_meshes; c--; tit++)  { // advance tit through the mesh dict object
-
-        int n_mesh_toks = tit->size;
-        printf(" there are %d mesh object tokens\n", n_mesh_toks);
-        tit++;  //unpack the object
-
-        for (int mesh_tokc = n_mesh_toks; mesh_tokc--;) {
-//             printf("arsch mesh_tokc %d\n", mesh_tokc);
-//             printok(*tit, jstring);
-
-            /// there are only 2 choices for keys here: 
-            const char *key = &jstring[tit->start];
-            size_t len = tit->end - tit->start;
-            tit++;
-
-            if (!strncmp(key, "name", len)) {
-                const char* mesh_name = &jstring[tit->start];
-                int len = tit->end - tit->start;
-                if(len>MAX_NAME_LENGHT) err_exit("ooh nooo");
-                memcpy(&ret->mesh_name, mesh_name, len);
-                printf(" great success. the mesh name is %.*s\n", len, mesh_name);
-                tit++;
-            }
-            else if (!strncmp(key, "primitives", len)) {
-                printf(".. in primitives");
-                printok(*tit, jstring);
-                
-                int n_primitives;
-                Primitive *p;
-                parse_primitives(tit, jstring, &n_primitives, p);
-            }
-
-        }
-
+    for (int n = *n_ret;n--;) {
+        parse_mesh(tit, jstring, &ret[n]); // fuck segfault?
     }
 }
 
@@ -309,9 +308,10 @@ int main(void) {
 //     printok(*tit, jstring);
     tit++; // skip the 0-parent 
 
+    Gltf gltf; /// fuck this is return val
+
     for(int c=n_tokens;c--;tit++)  {
 
-//         printok(*tit, jstring);
         if (tit->type == JSMN_STRING && tit->parent == 0 ) {
 
             /// this is not necessarily a key. it could be also a value at this point
@@ -322,10 +322,8 @@ int main(void) {
 
             if      (!strncmp(key, "meshes", len)) {
                 meshes_tok = tit+1;
-                Meshes mesh_dat; /// fuck this should be array
-                parse_meshes(meshes_tok, jstring, &mesh_dat);
-//                 printok(*tit, jstring);
-//                 printok(*(tit+1), jstring);
+
+                parse_meshes(meshes_tok, jstring, &(gltf.n_meshes), gltf.meshes);
             }
             else if (!strncmp(key, "buffers", len)) {
                 buffer_tok = tit+1;
@@ -334,13 +332,9 @@ int main(void) {
             }
             else if (!strncmp(key, "bufferViews", len)) {
                 bufferViews_tok = tit+1;
-//                 printok(*tit, jstring);
-//                 printok(*(tit+1), jstring);
             }
             else if (!strncmp(key, "accessors", len)) {
                 accessors_tok = tit+1;
-//                 printok(*tit, jstring);
-//                 printok(*(tit+1), jstring);
             }
 
 //             printf("\n");
