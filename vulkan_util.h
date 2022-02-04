@@ -22,6 +22,8 @@ uint32_t find_memtype( VkPhysicalDevice pdev, uint32_t type_flags,
     return -1;
 }
 
+//// fuck this is shit! we don't need to decide every time on the right memory
+//// types, do we?
 void make_buf( VkPhysicalDevice pdev, VkDevice dev,
                VkBufferUsageFlags usage, VkMemoryPropertyFlags props,
                uint32_t size,

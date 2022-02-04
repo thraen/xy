@@ -32,8 +32,15 @@
 // #endif
 
 #define twopi     6.283185307179586
-// #define pi        3.141592653589793
+// #define pi        3.141592653589793 //fuck some other ass library defines it also
 #define halfpi    1.5707963267948966
 #define quarterpi 0.7853981633974483
+
+/// fuck use it
+// int _____thrallocs = 0;    //  NOLINT
+// void* thralloc(size_t n) { // NOLINT
+//     ++_____thrallocs;
+//     return malloc(n);
+// }
 
 #endif
