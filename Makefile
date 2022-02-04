@@ -2,17 +2,17 @@
 
 ## fuck perhaps -fomit-frame-pointer
 ifeq ($(CXX),g++)
-	com_cflags = -std=c++2a -fno-stack-protector -Wall -Wno-sign-compare
+	common_cflags   = -Wall -fno-stack-protector
+	common_cxxflags = -std=c++2a -fno-stack-protector -Wall -Wno-sign-compare
 else ifeq ($(CXX),clang)
-	com_cflags = -std=c++2a -fno-stack-protector -Wall -Wno-c99-designator 
+	common_cflags   = -Wall -fno-stack-protector
+	common_cxxflags = -std=c++2a -fno-stack-protector -Wall -Wno-c99-designator 
 endif
 
 ### fuck what about -flto
 
-# com_cflags  = -std=c++2a -Wall -fno-stack-protector 
-# com_cflags  = -std=gnu++20 -Wall -Werror -fno-stack-protector 
-dbg_cflags  = -g -O0 -DDEBUG
-ndgb_cflags = -O3
+dbg_flags  = -g -O0 -DDEBUG
+ndgb_flags = -O3
 
 # LDFLAGS = -lglfw -lvulkan -ldl -lpthread -lX11 -lXxf86vm -lXrandr -lXi
 # LDFLAGS = -lm -lvulkan -lglfw #-lpthread 
@@ -23,6 +23,8 @@ HEADERS = $(wildcard *.h)
 ## http://www.microhowto.info/howto/automatically_generate_makefile_dependencies.html
 #### do it!
 OBJ := $(patsubst %.cpp, %.o, $(wildcard *.cpp))
+
+COBJ := load_gltf.o
 
 SHADERSRC := $(wildcard *.vert *.frag)
 SHADEROBJ := $(patsubst %.frag, %.spv, $(patsubst %.vert, %.spv, $(SHADERSRC)))
@@ -35,20 +37,23 @@ all: release $(SHADEROBJ)
 %.spv: %.vert
 	glslc $^ -o $@
 
-release: CFLAGS   = $(com_cflags) $(ndbg_cflags)
-release: CXXFLAGS = $(com_cflags) $(ndbg_cflags)
+release: CFLAGS   = $(common_cflags) $(ndbg_cflags)
+release: CXXFLAGS = $(common_cxxflags) $(ndbg_cflags)
 release: xy 
 
-debug: CFLAGS   = $(com_cflags) $(dbg_cflags)
-debug: CXXFLAGS = $(com_cflags) $(dbg_cflags)
+debug: CFLAGS   = $(common_cflags) $(dbg_flags)
+debug: CXXFLAGS = $(common_cxxflags) $(dbg_flags)
 debug: xy
 
 ## braucht man hier die CFLAGS ueberhaupt?
-xy: $(OBJ)
-	g++ -o xy $(CFLAGS) $(OBJ) $(LDFLAGS)
+xy: $(OBJ) $(COBJ)
+	g++ -o xy $(CXXFLAGS) $(OBJ) $(COBJ) $(LDFLAGS)
 
 ## I don't get why I do not have to put any source files here. but it works
 $(OBJ): $(HEADERS) Makefile
+
+load_gltf.o: load_gltf.h load_gltf.c
+	gcc $(CFLAGS) -c -o load_gltf.o load_gltf.c
 
 clean:
 	rm -f *gch *.o *.spv xy a.out

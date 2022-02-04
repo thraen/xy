@@ -9,13 +9,11 @@
 #include <stdint.h>
 #include <string.h>
 
-// #include <stdlib.h>
-
 #define MAX_NAME_LENGHT 20
 #define MAX_PRIMITIVES 1
 #define MAX_MESHES 1
 
-#define MAX_ACCESSORS 4
+#define MAX_ACCESSORS 4 // fuck there are as many accessors as buffer views, no?
 #define MAX_BUFFERVIEWS 4
 #define MAX_BUFFERS 1
 
@@ -23,7 +21,7 @@
 /// fuck we read the whole file. we don't have to read all the binary parts 
 
 /// fuck that one could be shared
-void read_file(const char *fn, size_t *sze, char **ret) {
+static void read_file(const char *fn, size_t *sze, char **ret) {
     FILE *f     = fopen(fn, "rb");
 
     fseek(f, 0, SEEK_END);
@@ -39,7 +37,7 @@ void read_file(const char *fn, size_t *sze, char **ret) {
     fclose(f);
 }
 
-void printtype(jsmntype_t typ) {
+static void printoktyp(jsmntype_t typ) {
     switch (typ) {
     case JSMN_OBJECT:
         printf(" OBJECT "); break;
@@ -85,10 +83,8 @@ static int mojsontoi(jsmntok_t tok, const char *str) {
 };
 
 static void printok(jsmntok_t tok, const char *jstring) {
-    printtype(tok.type);
-
+    printoktyp(tok.type);
     printf("start %d, end %d, children %d ", tok.start, tok.end, tok.size);
-
     printf(" parent %d ", tok.parent);
     printf("  %.*s \n", tok.end - tok.start, jstring +tok.start);
 }
@@ -103,7 +99,7 @@ typedef struct {
     int WEIGHTS_n;
 } Attributes;
 
-void print_attributes(Attributes a) {
+static void print_attributes(Attributes a) {
     printf(" Attributes: ");
     printf(" POSITION %d, NORMAL %d, TANGENT %d, TEXCOORD_n %d, COLOR_n %d, JOINTS_n %d, WEIGHTS_n %d",
              a.POSITION, a.NORMAL, a.TANGENT, a.TEXCOORD_n, a.COLOR_n, a.JOINTS_n, a.WEIGHTS_n);
@@ -111,6 +107,7 @@ void print_attributes(Attributes a) {
 
 /// the token iterator, tit, is supposed to point at the token
 /// corresponding to the start of an attribute json object
+static
 jsmntok_t *parse_attributes( jsmntok_t *tit, const char *jstring,
                              Attributes *ret )
 {
@@ -154,12 +151,13 @@ typedef struct {
     int mode;     // we don't use it
 } Primitive;
 
-void print_primitive(Primitive p) {
+static void print_primitive(Primitive p) {
     printf("Primitives\n");
     printf("indices %d ", p.indices);
     print_attributes(p.attributes);
 }
 
+static
 jsmntok_t *parse_primitive( jsmntok_t *tit, const char *jstring,
                             Primitive *ret )
 {
@@ -197,18 +195,18 @@ jsmntok_t *parse_primitive( jsmntok_t *tit, const char *jstring,
 #define PARSE_ARRAY_BODY(PARSEFUN, MAXDINGS)                                \
 {                                                                           \
     *n_ret = tit->size;                                                     \
-    printf(#PARSEFUN"s into array we have %d array tokens\n", *n_ret); \
+    printf(#PARSEFUN"s into array we have %d array tokens\n", *n_ret);      \
     tit++;                                                                  \
     if (*n_ret > MAXDINGS) err_exit("\ntoo many #PARSEFUN\n");              \
-    for (int n = *n_ret;n--;) {                                             \
-        tit = PARSEFUN(tit, jstring, &ret[n]);                              \
+    for (int n=*n_ret; n--;ret++) {                                         \
+        tit = PARSEFUN(tit, jstring, ret);                                  \
     }                                                                       \
     return tit;                                                             \
 }                                                                           \
-        //// fuck! this is right. whey does it not work: tit = PARSEFUN(tit, jstring, &ret[n]);                              \ 
 
 /// the token iterator, tit, is supposed to point at the token
 /// corresponding to the start of an attribute json object
+static
 jsmntok_t *parse_primitives( jsmntok_t *tit, const char *jstring,
                              int *n_ret, Primitive *ret )
 {
@@ -221,6 +219,7 @@ typedef struct {
     Primitive primitives[MAX_PRIMITIVES];
 } Mesh;
 
+static
 jsmntok_t *parse_mesh( jsmntok_t *tit, const char *jstring,
                        Mesh *mesh )
 {
@@ -253,6 +252,7 @@ jsmntok_t *parse_mesh( jsmntok_t *tit, const char *jstring,
 /// the tok iterartor, tit, is advanced throughout these functions
 /// it is supposed to point to the token that corresponds to the 
 /// array of meshes.
+static
 jsmntok_t *parse_meshes( jsmntok_t *tit, const char *jstring,
                          int *n_ret, Mesh *ret )
 {
@@ -260,13 +260,17 @@ jsmntok_t *parse_meshes( jsmntok_t *tit, const char *jstring,
 }
   
 typedef float float3[3];
-enum Dingstype { SCALAR=1, VEC2=2, VEC3=3 };
+enum Type { SCALAR=1, VEC2=2, VEC3=3 };
 
+static const char *type2str(enum Type t) {
+    if (t==1) return "SCALAR"; else if (t==2) return "Vec2"; else return "Vec3";
+}
+
+static
 jsmntok_t *parse_type( jsmntok_t *tit, const char *jstring,
-                       enum Dingstype *ret )
+                       enum Type *ret )
 {
     char c = jstring[tit->end-1];
-    printf("parse_type %c ", c);
     switch(c) {
     case '2':
         *ret = VEC2; break;
@@ -276,11 +280,16 @@ jsmntok_t *parse_type( jsmntok_t *tit, const char *jstring,
         *ret = SCALAR; break;
     default:
         err_exit("lsajdlfjas;ofjwae;ofijaewf");
-//         *ret = SCALAR;
     }
     return ++tit;
 }
 
+#define _type5120  int8_t
+#define _type5121  uint8_t
+#define _type5122  int16_t
+#define _type5123  uint16_t
+#define _type5125  uint32_t
+#define _type5126  float      //float           //32
 
 typedef struct {
     int bufferView;
@@ -288,9 +297,16 @@ typedef struct {
     int count;
     float3 max;
     float3 min;
-    enum Dingstype type;
+    enum Type type;
 } Accessor;
 
+static
+void print_accessor(Accessor a) {
+    printf("bufferView %d, componentType %d , count %d, type %s ",
+            a.bufferView, a.componentType, a.count, type2str(a.type));
+}
+
+static
 jsmntok_t *parse_accessor( jsmntok_t *tit, const char *jstring,
                            Accessor *ret )
 {
@@ -304,8 +320,8 @@ jsmntok_t *parse_accessor( jsmntok_t *tit, const char *jstring,
         size_t len = tit->end - tit->start;
         tit++;
 
-        printf("n %d key %.*s :", n, (int)len, key);
-        printok(*tit, jstring);
+//         printf("n %d key %.*s :", n, (int)len, key);
+//         printok(*tit, jstring);
 
         if (!strncmp(key, "bufferView", len)) {
             ret->bufferView = jsontoi(*tit, jstring);
@@ -320,9 +336,7 @@ jsmntok_t *parse_accessor( jsmntok_t *tit, const char *jstring,
             tit++;
         }
         else if (!strncmp(key, "type", len)) {
-            printf("          - type -   ");
             tit = parse_type(tit, jstring, &ret->type);
-            printf("\n");
         }
         else {
             while(tit->parent != titparent) {printf(".");tit++;};
@@ -332,14 +346,12 @@ jsmntok_t *parse_accessor( jsmntok_t *tit, const char *jstring,
     return tit;
 }
 
-
-
+static
 jsmntok_t *parse_accessors(jsmntok_t *tit, const char *jstring,
                            int *n_ret, Accessor *ret)
 {
     PARSE_ARRAY_BODY(parse_accessor, MAX_ACCESSORS);
 }
-
 
 typedef struct {
     int buffer;
@@ -347,6 +359,13 @@ typedef struct {
     int byteOffset;
 } BufferView;
 
+static
+void print_bufferView(BufferView bv) {
+    printf("buffer %d, bufferLength %d, byteOffset %d",
+            bv.buffer, bv.byteLength, bv.byteOffset);
+}
+
+static
 jsmntok_t *parse_bufferView( jsmntok_t *tit, const char *jstring,
                              BufferView *ret )
 {
@@ -388,6 +407,7 @@ jsmntok_t *parse_bufferViews( jsmntok_t *tit, const char *jstring,
 
 typedef struct { int byteLength; } Buffer;
 
+static
 jsmntok_t *parse_buffer( jsmntok_t *tit, const char *jstring,
                          Buffer *ret )
 {
@@ -398,6 +418,7 @@ jsmntok_t *parse_buffer( jsmntok_t *tit, const char *jstring,
     return tit;
 }
 
+static
 jsmntok_t *parse_buffers( jsmntok_t *tit, const char *jstring,
                           int *n_ret, Buffer *ret )
 {
@@ -418,6 +439,7 @@ typedef struct {
     int n_buffers;     Buffer buffers[MAX_BUFFERS];
 } Gltf;
 
+static
 void parse_gltf( jsmntok_t *tit, const char *jstring,
                  Gltf *gltf )
 {
@@ -455,9 +477,111 @@ void parse_gltf( jsmntok_t *tit, const char *jstring,
     }
 }
 
+void load_model( const char *fn,
+                 char **vertex_buf,
+                 char **vertex_idx_buf,
+                 char **dat ) 
+{
+    char *raw; size_t rawsize;
+    read_file(fn, &rawsize, &raw);
+
+    uint32_t *json_header = ((uint32_t *) raw) +3;
+    uint32_t json_sze  = json_header[0];
+
+    char *jstring = raw + (5*sizeof(uint32_t));
+    *dat = jstring + json_sze + 2*sizeof(uint32_t);
+
+    jsmn_parser p;
+    int N = 500;
+    jsmntok_t tokens[N]; /* fuck?! We expect no more than N JSON tokens */
+    jsmn_init(&p);
+
+    exit_if( jsmn_parse(&p, jstring, json_sze, tokens, N) < N );
+
+    jsmntok_t *tit = tokens;
+    jsmn_init(&p);
+
+    Gltf gltf;
+
+    parse_gltf(tit, jstring, &gltf);
+
+    Mesh m = gltf.meshes[0];
+
+    //// temp variables for retrieving data access info
+    int ai; Accessor acc; BufferView bv;
+
+    //// vertex indices
+    ai = m.primitives[0].indices;
+    acc = gltf.accessors[ai];
+    bv = gltf.bufferViews[acc.bufferView];
+
+    *vertex_idx_buf = *dat + bv.byteOffset;
+
+    //// vertex buffer
+    ai = m.primitives[0].attributes.POSITION;
+    acc = gltf.accessors[ai];
+    bv = gltf.bufferViews[acc.bufferView];
+
+    *vertex_buf = *dat + bv.byteOffset;
+}
+
+void show_chunck(Gltf gltf, char *dat) {
+    printf("\nread_chunk\n");
+
+    for (int mi=0; mi<1; ++mi) {
+        printf("mesh # %d \n", mi);
+        Mesh m = gltf.meshes[mi];
+        for (int pi=0; pi<1; ++pi) {
+            print_primitive(m.primitives[pi]);
+        }
+    }
+
+    for (int ai=0; ai<gltf.n_accessors; ai++) {
+        Accessor acc = gltf.accessors[ai];
+
+        int bvi = acc.bufferView;
+        BufferView bv = gltf.bufferViews[bvi];
+
+        /// why don't we need it?
+        //         int bi = bv.buffer;
+        //         Buffer buffer = gltf.buffers[bi];
+
+        printf("\n ai %d: ", ai);
+
+        print_accessor(acc);
+        printf("\n");
+
+        printf("\t");print_bufferView(bv);
+        printf("\n");
+        int boff = bv.byteOffset;
+        printf("byteOffset %d |", boff);
+        if (acc.componentType == 5126) { // float
+
+            float *poo = (float *) &( dat[boff]);
+            for (int i=0; i< acc.count; i++, poo++) {
+                printf(" %f ", *poo);
+
+            }
+            printf("\n");
+            //         acc.type;
+        }
+        else if(acc.componentType == 5123) {
+
+            _type5123 *poo = (_type5123 *) &( dat[boff]);
+            for (int i=0; i< acc.count; i++, poo++) {
+                printf(" %hu ", *poo);
+            }
+            printf("\n");
+        }
+        else err_exit("lksjflksjfsflsdfl");
+    }
+}
+
+/*
+
 int main(void) {
     char *raw; size_t rawsize;
-    read_file("models/untitled.glb", &rawsize, &raw);
+    read_file("models/a.glb", &rawsize, &raw);
 
     //     uint32_t *header = (uint32_t *) raw;
     //     uint32_t version = header[1];
@@ -471,19 +595,18 @@ int main(void) {
     printf("json_sze %u, json type %.*s \n\n", json_sze, 4, (char *) &json_type);
 
     char *jstring = raw + (5*sizeof(uint32_t)); // 3 ints header + 2 ints json header
-//     printf("%.*s", json_sze, jstring);
+    printf("%.*s", json_sze, jstring);
 
     /// fuck we generally have more than one chunk
     uint32_t *bin_header = (uint32_t *) (jstring + json_sze);
     uint32_t bin_sze  = bin_header[0];
     uint32_t bin_type = bin_header[1];
-    char *dat = 2*sizeof(uint32_t) + jstring + json_sze ;
+    char *dat = 2*sizeof(uint32_t) + jstring + json_sze ; /// 2 uints chunk header after json part 
     printf("bin_sze %u, bin type %.*s \n\n", bin_sze, 4, (char *) &bin_type);
-//     printf("%.*s", json_sze, jstring);
 
     jsmn_parser p;
     int N = 500;
-    jsmntok_t tokens[N]; /* We expect no more than N JSON tokens */
+    jsmntok_t tokens[N]; // We expect no more than N JSON tokens 
 
     jsmn_init(&p);
 
@@ -491,16 +614,13 @@ int main(void) {
     dbg(" n_tokens %d\n", n_tokens);
 //     err_exit(n_tokens<N);
 
-    jsmntok_t *meshes_tok;
-    jsmntok_t *buffer_tok;
-    jsmntok_t *bufferViews_tok;
-    jsmntok_t *accessors_tok;
-
     jsmntok_t *tit = tokens;
 
     Gltf gltf; /// fuck this is return val
 
     parse_gltf(tit, jstring, &gltf);
+
+    show_chunck(gltf, dat);
 
     switch (n_tokens) {
     case JSMN_ERROR_INVAL:
@@ -519,3 +639,4 @@ int main(void) {
     return 0;
 }
 
+*/
