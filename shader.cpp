@@ -37,6 +37,7 @@ VkShaderModule load_shader(VkDevice dev, const char *fn) {
     };
 
     vkCreateShaderModule(dev, &create_info, NULL, &module);
+    free(code);
 
     return module;
 }
