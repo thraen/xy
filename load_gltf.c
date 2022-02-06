@@ -1,6 +1,5 @@
 #define JSMN_STATIC
-#define CGLTF_IMPLEMENTATION
-#define JSMN_PARENT_LINKS //fuck need?
+#define JSMN_PARENT_LINKS
 #include "jsmn.h"
 
 #include "globals.h"
@@ -22,7 +21,9 @@
 
 /// fuck that one could be shared
 static void read_file(const char *fn, size_t *sze, char **ret) {
-    FILE *f     = fopen(fn, "rb");
+    FILE *f;
+    dbg("read_file %s\n", fn);
+    exit_if(! (f = fopen(fn, "rb")) );
 
     fseek(f, 0, SEEK_END);
     *sze = ftell(f);
@@ -235,6 +236,7 @@ jsmntok_t *parse_mesh( jsmntok_t *tit, const char *jstring,
         if (!strncmp(key, "name", len)) {
             const char* mesh_name = &jstring[tit->start];
             int len = tit->end - tit->start;
+            dbg("\nfuck name %d fuck this should not contain crap: %.*s\n", len, len, jstring+tit->start);
 
             if(len>MAX_NAME_LENGHT) err_exit("ooh nooo");
             memcpy(&mesh->name, mesh_name, len);
@@ -260,7 +262,7 @@ jsmntok_t *parse_meshes( jsmntok_t *tit, const char *jstring,
 }
   
 typedef float float3[3];
-enum Type { SCALAR=1, VEC2=2, VEC3=3 };
+enum Type { SCALAR=1, VEC2=2, VEC3=3 }; /// enum index encodes dimension
 
 static const char *type2str(enum Type t) {
     if (t==1) return "SCALAR"; else if (t==2) return "Vec2"; else return "Vec3";
@@ -403,8 +405,6 @@ jsmntok_t *parse_bufferViews( jsmntok_t *tit, const char *jstring,
     PARSE_ARRAY_BODY(parse_bufferView, MAX_BUFFERVIEWS);
 }
 
-
-
 typedef struct { int byteLength; } Buffer;
 
 static
@@ -477,54 +477,6 @@ void parse_gltf( jsmntok_t *tit, const char *jstring,
     }
 }
 
-void load_model( const char *fn,
-                 char **vertex_buf,
-                 char **vertex_idx_buf,
-                 char **dat ) 
-{
-    char *raw; size_t rawsize;
-    read_file(fn, &rawsize, &raw);
-
-    uint32_t *json_header = ((uint32_t *) raw) +3;
-    uint32_t json_sze  = json_header[0];
-
-    char *jstring = raw + (5*sizeof(uint32_t));
-    *dat = jstring + json_sze + 2*sizeof(uint32_t);
-
-    jsmn_parser p;
-    int N = 500;
-    jsmntok_t tokens[N]; /* fuck?! We expect no more than N JSON tokens */
-    jsmn_init(&p);
-
-    exit_if( jsmn_parse(&p, jstring, json_sze, tokens, N) < N );
-
-    jsmntok_t *tit = tokens;
-    jsmn_init(&p);
-
-    Gltf gltf;
-
-    parse_gltf(tit, jstring, &gltf);
-
-    Mesh m = gltf.meshes[0];
-
-    //// temp variables for retrieving data access info
-    int ai; Accessor acc; BufferView bv;
-
-    //// vertex indices
-    ai = m.primitives[0].indices;
-    acc = gltf.accessors[ai];
-    bv = gltf.bufferViews[acc.bufferView];
-
-    *vertex_idx_buf = *dat + bv.byteOffset;
-
-    //// vertex buffer
-    ai = m.primitives[0].attributes.POSITION;
-    acc = gltf.accessors[ai];
-    bv = gltf.bufferViews[acc.bufferView];
-
-    *vertex_buf = *dat + bv.byteOffset;
-}
-
 void show_chunck(Gltf gltf, char *dat) {
     printf("\nread_chunk\n");
 
@@ -554,16 +506,18 @@ void show_chunck(Gltf gltf, char *dat) {
         printf("\t");print_bufferView(bv);
         printf("\n");
         int boff = bv.byteOffset;
-        printf("byteOffset %d |", boff);
+        printf("byteOffset %d \n", boff);
         if (acc.componentType == 5126) { // float
 
             float *poo = (float *) &( dat[boff]);
-            for (int i=0; i< acc.count; i++, poo++) {
-                printf(" %f ", *poo);
-
+            for (int i=0; i< acc.count; i++) {
+                printf(" ( ");
+                for (int j=0; j< acc.type; j++){
+                    printf("% 2.3f ", *poo++);
+                }
+                printf(") \n");
             }
             printf("\n");
-            //         acc.type;
         }
         else if(acc.componentType == 5123) {
 
@@ -575,6 +529,59 @@ void show_chunck(Gltf gltf, char *dat) {
         }
         else err_exit("lksjflksjfsflsdfl");
     }
+}
+
+
+void load_model( const char *fn,
+                 int *n_vertices, char **vertices,
+                 int *n_vertex_idxs, char **vertex_idxs,
+                 char **dat ) 
+{
+    char *raw; size_t rawsize;
+    read_file(fn, &rawsize, &raw);
+
+    uint32_t *json_header = ((uint32_t *) raw) +3;
+    uint32_t json_sze  = json_header[0];
+
+    char *jstring = raw + (5*sizeof(uint32_t));
+    *dat = jstring + json_sze + 2*sizeof(uint32_t);
+
+    jsmn_parser p;
+    int N = 500;
+    jsmntok_t tokens[N]; /* fuck?! We expect no more than N JSON tokens */
+    jsmn_init(&p);
+
+    exit_if( jsmn_parse(&p, jstring, json_sze, tokens, N) < 0 );
+
+    jsmntok_t *tit = tokens;
+    jsmn_init(&p);
+
+    Gltf gltf;
+
+    parse_gltf(tit, jstring, &gltf);
+
+    show_chunck(gltf, *dat);
+
+    Mesh m = gltf.meshes[0];
+
+    //// temp variables for retrieving data access info
+    int ai; Accessor acc; BufferView bv;
+
+    //// vertex indices
+    ai = m.primitives[0].indices;
+    acc = gltf.accessors[ai];
+    bv = gltf.bufferViews[acc.bufferView];
+
+    *n_vertex_idxs = acc.count;
+    *vertex_idxs   = *dat + bv.byteOffset;
+
+    //// vertex buffer
+    ai = m.primitives[0].attributes.POSITION;
+    acc = gltf.accessors[ai];
+    bv = gltf.bufferViews[acc.bufferView];
+
+    *n_vertices = acc.count;
+    *vertices   = *dat + bv.byteOffset;
 }
 
 /*
@@ -612,7 +619,6 @@ int main(void) {
 
     int n_tokens = jsmn_parse(&p, jstring, json_sze, tokens, N); // "s" is the char array holding the json c
     dbg(" n_tokens %d\n", n_tokens);
-//     err_exit(n_tokens<N);
 
     jsmntok_t *tit = tokens;
 

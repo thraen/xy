@@ -29,7 +29,8 @@ COBJ := load_gltf.o
 SHADERSRC := $(wildcard *.vert *.frag)
 SHADEROBJ := $(patsubst %.frag, %.spv, $(patsubst %.vert, %.spv, $(SHADERSRC)))
 
-all: release
+all: release  $(SHADEROBJ) 
+d: debug  $(SHADEROBJ) 
 
 %.spv: %.frag
 	glslc $^ -o $@
@@ -39,11 +40,11 @@ all: release
 
 release: CFLAGS   = $(common_cflags) $(ndbg_cflags)
 release: CXXFLAGS = $(common_cxxflags) $(ndbg_cflags)
-release: xy  $(SHADEROBJ) 
+release: xy
 
 debug: CFLAGS   = $(common_cflags) $(dbg_flags)
 debug: CXXFLAGS = $(common_cxxflags) $(dbg_flags)
-debug: xy $(SHADEROBJ) 
+debug: xy
 
 ## braucht man hier die CFLAGS ueberhaupt?
 xy: $(OBJ) $(COBJ)

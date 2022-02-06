@@ -47,6 +47,7 @@ void main() {
     vec4 tmp = vec4(in_pos, 1.0);
 
     gl_Position = ubo.M*tmp;
+//     gl_Position = ubo.P*ubo.V*ubo.M*tmp;
 
 //     printvec4(gl_Position);
 //     debugPrintfEXT("% 1.2f  ", gl_Position.z);

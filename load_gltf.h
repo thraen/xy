@@ -1,4 +1,4 @@
-#ifdef LOAD_GLTF_H
+#ifndef LOAD_GLTF_H
 #define LOAD_GLTF_H
 
 #ifdef __cplusplus
@@ -11,8 +11,10 @@ extern "C" {
 // etc
 void
 load_model( const char *fn,
-            char **vertex_offset,
-            char **vertex_idx_offset,
+            int   *n_vertices,
+            char **vertices,
+            int   *n_vertex_idxs,
+            char **vertex_idxs,
             char **dat );
 
 #ifdef __cplusplus

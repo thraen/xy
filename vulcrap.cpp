@@ -1,6 +1,8 @@
 #include "globals.h"
+
 #include "matrix.h"
 #include "shader.h"
+#include "load_gltf.h"
 
 #include "vulkan_init.h"
 #include "vulkan_util.h"
@@ -15,15 +17,15 @@
 #include <string.h> // memcopy
 
 /// fuck fuckfuck FUCK
-#define GLM_FORCE_RADIANS
-#define GLM_FORCE_DEPTH_ZERO_TO_ONE
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-struct UniformBufferObject {   
-    alignas(16) glm::mat4 model;
-    alignas(16) glm::mat4 view;
-    alignas(16) glm::mat4 proj;
-};
+// #define GLM_FORCE_RADIANS
+// #define GLM_FORCE_DEPTH_ZERO_TO_ONE
+// #include <glm/glm.hpp>
+// #include <glm/gtc/matrix_transform.hpp>
+// struct UniformBufferObject {   
+//     alignas(16) glm::mat4 model;
+//     alignas(16) glm::mat4 view;
+//     alignas(16) glm::mat4 proj;
+// };
 
 
 ////
@@ -179,21 +181,13 @@ const VkVertexInputAttributeDescription attribute_description[3] = {
     }, 
 };
 
-// const float zn__ = -0.25f;
-// const float z0__ = -0.5f;
-// const float zf__ = -0.75f;
-
-const float zn__ = 0.4f;
-const float z0__ = 0.5f;
-const float zf__ = 0.6f;
-
-// const float zn__ = -0.091;
-// const float z0__ =  0.0f;
-// const float zf__ = +0.1;
+const float zn__ = -0.1 + 0.5;
+const float z0__ =  0.0 + 0.5;
+const float zf__ =  0.1 + 0.5;
 
 //// fuck turn on face culling! again and sort that shit out
 // const Vertex vertices_[] = {
-Vertex vertices_[] = {
+Vertex vertices__[] = {
     { {-0.2 -0.3, -0.1, zn__ }, { 1.0,  0.0,  0.0 }, {1.0, 0.0} },
     { { 0.2 -0.3, -0.1, zn__ }, { 1.0,  0.0,  0.0 }, {0.0, 0.0} },
     { { 0.2 -0.3,  0.1, zn__ }, { 1.0,  0.0,  0.0 }, {0.0, 1.0} },
@@ -210,11 +204,42 @@ Vertex vertices_[] = {
     { {-0.2 +0.3,  0.1, zf__ }, { 0.0,  0.0,  1.0 }, {1.0, 1.0} },
 };
 
-const uint16_t vertex_indices_[] = {
+uint16_t vertex_indices__[] = {
     0, 1, 2, 2, 3, 0,
     4, 5, 6, 6, 7, 4,
     8, 9,10,10,11, 8,
 };
+
+int n_vertices_; Vertex *vertices_; // fuck struct
+int n_vertex_idxs_; uint16_t *vertex_indices_;
+
+void fuck_model( int *nv,  Vertex   **vertices,
+                 int *nvi, uint16_t **vertex_indices )
+{
+    *nv=arrlen(vertices__);
+    *vertices = vertices__;
+    *nvi = arrlen(vertex_indices__);
+    *vertex_indices = vertex_indices__;
+
+    /*
+
+    char *_vertices;
+    char *_vertex_indices;
+
+    char *dat;
+//     load_model("models/cube.glb",
+    load_model("models/square.glb",
+                nv,  &_vertices,
+                nvi, &_vertex_indices,
+                &dat );
+    *vertices       = (Vertex *)   _vertices;
+    *vertex_indices = (uint16_t *) _vertex_indices;
+//     brk
+
+    */
+}
+
+
 
 /// fuck globals camel
 /// fuck move to util
@@ -528,8 +553,8 @@ void init_pipeline( VkDevice dev,
         .depthClampEnable         = VK_FALSE,
         .rasterizerDiscardEnable  = VK_FALSE,
         .polygonMode              = VK_POLYGON_MODE_FILL, //  here
-        .cullMode                 = VK_CULL_MODE_BACK_BIT,
-//         .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
+//         .cullMode                 = VK_CULL_MODE_BACK_BIT,
+        .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
 //         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE,
         .depthBiasEnable          = VK_FALSE,
@@ -741,7 +766,7 @@ void record_cmdbuffers(
 
             //         vkCmdDraw(cmdbufs[i], 3, 1, 0, 0);
             //         // fuck global
-            vkCmdDrawIndexed(cmdbufs[i], arrlen(vertex_indices_), 1, 0, 0, 0);
+            vkCmdDrawIndexed(cmdbufs[i], n_vertex_idxs_, 1, 0, 0, 0);
 
         vkCmdEndRenderPass(cmdbufs[i]);
 
@@ -1256,37 +1281,41 @@ void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) 
     exit_if( vkCreateDescriptorSetLayout(device_, &layout_info, nullptr, descriptor_set_layout) );
 }
 
+void init_vertex_buffer( VkPhysicalDevice pdev, VkDevice dev,
+                         int nv, const Vertex *vertices,
+                         VkBuffer *vertex_buf, VkDeviceMemory *vertex_buf_mem )
+{
+    VkDeviceSize size = nv*sizeof(Vertex);
 
-/// fuck uses globals 
-void init_vertex_buffer(VkPhysicalDevice pdev, VkDevice dev) {
-    uint32_t size = sizeof(vertices_);
     /// fuck only works with shared memory 
-
     make_buf(pdev, dev, 
              VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
-             size,  &vertex_buf_, &vertex_buf_mem_);
+             size,  vertex_buf, vertex_buf_mem);
 
     void *data;
-    vkMapMemory(dev, vertex_buf_mem_, 0, size, 0, &data);
-    memcpy(data, vertices_, size);
-    vkUnmapMemory(dev, vertex_buf_mem_);
+    vkMapMemory(dev, *vertex_buf_mem, 0, size, 0, &data);
+    memcpy(data, vertices, size);
+    vkUnmapMemory(dev, *vertex_buf_mem);
 }
 
-void init_vertex_index_buffer() {
-    VkDeviceSize size = sizeof(vertex_indices_);
-
+void init_vertex_index_buffer( VkPhysicalDevice pdev, VkDevice dev,
+                               int ni, const uint16_t *vertex_indices,
+                               VkBuffer       *vertex_idx_buf, 
+                               VkDeviceMemory *vertex_idx_buf_mem )
+{
     VkBufferUsageFlags usage =   VK_BUFFER_USAGE_TRANSFER_DST_BIT // fuck? why transfer
                                | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
 
-    make_buf(physical_device_, device_, usage, SHARED_MEM_PROPS,
-             size, &vertex_idx_buf_, &vertex_idx_buf_mem_);
+    VkDeviceSize size = ni*sizeof(uint16_t);
+
+    make_buf(pdev, dev, usage, SHARED_MEM_PROPS,
+             size, vertex_idx_buf, vertex_idx_buf_mem);
 
     void *data;
-    vkMapMemory(device_, vertex_idx_buf_mem_, 0, size, 0, &data);
-    memcpy(data, vertex_indices_, size);
-    vkUnmapMemory(device_, vertex_idx_buf_mem_);
+    vkMapMemory(dev, *vertex_idx_buf_mem, 0, size, 0, &data);
+    memcpy(data, vertex_indices, size);
+    vkUnmapMemory(dev, *vertex_idx_buf_mem);
 }
-
 
 void init_graphics(bool enable_validation) {
     dbg("init_graphics\n");
@@ -1296,6 +1325,7 @@ void init_graphics(bool enable_validation) {
     uint32_t n_ext = 0;
     const char** exts;
     exts = glfwGetRequiredInstanceExtensions(&n_ext);
+
     if (!exts)
         err_exit("glfwGetRequiredInstanceExtensions failed");
 
@@ -1317,10 +1347,16 @@ void init_graphics(bool enable_validation) {
 
     init_renderpass(device_);
 
-    // fuck args and return vals
-    init_vertex_buffer(physical_device_, device_);
-    // fuck args and return vals
-    init_vertex_index_buffer();
+    /// fuck what shall we do with the bufmem
+    fuck_model(&n_vertices_, &vertices_, &n_vertex_idxs_, &vertex_indices_);
+
+    init_vertex_buffer( physical_device_, device_,
+                        n_vertices_, vertices_,
+                        &vertex_buf_, &vertex_buf_mem_ );
+
+    init_vertex_index_buffer( physical_device_, device_,
+                              n_vertex_idxs_, vertex_indices_,
+                              &vertex_idx_buf_, &vertex_idx_buf_mem_ );
 
     init_descriptor_set_layout(&descriptor_set_layout_);
 
@@ -1338,7 +1374,7 @@ void init_graphics(bool enable_validation) {
 void updateUniformBuffer(uint32_t currentImage) {
     UBO ubo;
 //     double t = glfwGetTime();
-    float t = glfwGetTime();
+    float t_ =  -sin(glfwGetTime());
     float aspect_ratio = extent_.width/(float) extent_.height;
 //     float clipnear = 0.09f; /// fuck, what is good?
 //     float clipfar  = 10.0f;
@@ -1346,14 +1382,15 @@ void updateUniformBuffer(uint32_t currentImage) {
 //     /// 
 
 //     load_perspective(aspect_ratio*(1+sin(0.01*t)), ubo.M, 3*sin(0.01*t)); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
-    load_perspective(aspect_ratio, ubo.M, 1*sin(0.25*t)); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
-    dbg("% f\n", 1*sin(0.25*t));
+    load_perspective(aspect_ratio, ubo.M, t_); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
+    dbg("% f\n", t_);
 
-    UniformBufferObject fubo{};
-    fubo.model = glm::rotate(glm::mat4(1.0f), t * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    fubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    fubo.proj = glm::perspective((float) halfpi, 1.0f, 0.1f, 10.0f);
-    fubo.proj[1][1] *= -1;
+//     UniformBufferObject fubo{};
+//     fubo.model = rotate(glm::mat4(1.0f), t * radians(90.0f), vec3(0.0f, 0.0f, 1.0f));
+///     fubo.model = translate(glm::mat4(1.0f),glm::vec3(0.0f, 0.0f, 0.55));
+//     fubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+//     fubo.proj = glm::perspective((float) halfpi, 1.0f, 0.1f, 10.0f);
+//     fubo.proj[1][1] *= -1;
 
     void *data;
     vkMapMemory(device_, uniform_bufs_mem_[currentImage], 0, sizeof(UBO), 0, &data);
