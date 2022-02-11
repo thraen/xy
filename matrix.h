@@ -4,8 +4,15 @@
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
 
+#include <math.h>
+
+/// fuck ifdef the print messages
+#include "globals.h"
+
+#include <string.h> /// memcpy
+
 //// COLUMN MAJOR memory layout
-//// COLUMN first indexing A[j] is the j-column
+//// COLUMN first indexing, A[j] is the j-column
 //// HOWEVER: * we print row wise
 ////          * we use macros to define the matrices row wise
 ////  matrix multiplication order shall be defined by f ° g = M_f * M_g
@@ -19,18 +26,7 @@ typedef vec4 mat4[4];
 
 typedef vec4 quaternion;
 
-
-static inline
-void mul_quat(quaternion q, quaternion p, quaternion dst) {
-    
-}
-
-#include <string.h> /// memcpy
-
-
-/// fuck ifdef the print messages
-/// 
-#include "globals.h"
+# define printvec4(v) {fprintf(stderr, "% 2.3f\n% 2.3f\n% 2.3f\n% 2.3f\n", v[0], v[1], v[2], v[3]);}
 
 # define print4vec4(v0, v1, v2, v3)  \
     fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[0], v1[0], v2[0], v3[0]);\
@@ -39,6 +35,8 @@ void mul_quat(quaternion q, quaternion p, quaternion dst) {
     fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[3], v1[3], v2[3], v3[3]);
 
 # define printmat4(m) print4vec4(m[0], m[1], m[2], m[3])
+
+# define printquat(q) fprintf(stderr, "% 1.2f + % 1.2f i + % 1.2f j + % 1.2f k", q[0], q[1], q[2], q[3]);
 
 #include <stdio.h>
 // void printvec4s(int n, vec4 v0, ...) {
@@ -66,7 +64,144 @@ void printm4(mat4 m) {
     }
 }
 
-void printv4(vec4 v) {fprintf(stderr, "% 2.3f\n% 2.3f\n% 2.3f\n% 2.3f\n", v[0], v[1], v[2], v[3]);}
+
+
+
+static inline 
+void eulerquat(float phi, float x, float y, float z,
+               quaternion dst)
+{
+    float sh = sin(phi*0.5f);
+    dst[0] = cos(phi*0.5f);
+    dst[1] = x*sh;
+    dst[2] = y*sh;
+    dst[3] = z*sh;
+}
+
+static inline 
+void mul_quat(const quaternion q, const quaternion p, quaternion dst) {
+    float a = q[0], b = q[1], c = q[2], d = q[3],
+          w = p[0], x = p[1], y = p[2], z = p[3];
+          
+    /* we have (a + bi + cj + dk) * (w + xi + yj + zk)
+    =     aw +  axi  +  ayj  +  azk
+       + biw + bixi  + biyj  + bizk
+       + cjw + cjxi  + cjyj  + cjzk
+       + dkw + dkxi  + dkyj  + dkzk   
+
+    =    aw  + bixi + cjyj + dkzk
+       + axi +  biw + cjzk + dkyj  
+       + ayj + bizk +  cjw + dkxi  
+       + azk + biyj + cjxi +  dkw    
+
+    =     aw -  bx  -   cy -   dz
+       + axi +  bwi + czjk + dykj  
+       + ayj + bzik +  cjw + dxki  
+       + azk + byij + cxji +  dwk     
+
+  with i² = j² = k² =-1 , ij = -ji = k, jk=-kj=i, ik=-ki=-j
+
+    =      aw - bx - cy - dz
+       + ( ax + bw + cz - dy )i
+       + ( ay - bz + cw + dx )j  
+       + ( az + by - cx + dw )k   
+     */
+
+    dst[0] = a*w - b*x - c*y - d*z;
+    dst[1] = a*x + b*w + c*z - d*y;
+    dst[2] = a*y + c*w - b*z + d*x;
+    dst[3] = a*z + d*w + b*y - c*x;
+}
+
+// void mul_quat(quaternion q, quaternion p, quaternion dst)
+// {
+//  float p0 = p[0];
+//  float p1 = p[1];
+//  float p2 = p[2];
+//  float p3 = p[3];
+//  float q0 = q[0];
+//  float q1 = q[1];
+//  float q2 = q[2];
+//  float q3 = q[3];
+//   dst[0] = p0*q0 - p1*q1 - p2*q2 - p3*q3;
+//   dst[1] = p1*q0 + p0*q1 + p2*q3 - p3*q2;
+//   dst[2] = p2*q0 + p0*q2 + p3*q1 - p1*q3;
+//   dst[3] = p3*q0 + p0*q3 + p1*q2 - p2*q1;
+// }
+
+
+
+static inline
+void invert_quat(quaternion q, quaternion dst) {
+    float a = q[0], b = q[1], c = q[2], d = q[3];
+    float norm = 1/(a*a + b*b + c*c + d*d);
+    dst[0] =  a * norm;
+    dst[1] = -b * norm;
+    dst[2] = -c * norm;
+    dst[3] = -d * norm;
+}
+
+
+static inline
+void conjugate_quat(const quaternion q, quaternion dst) {
+    float a = q[0], b = q[1], c = q[2], d = q[3];
+    dst[0] =  a;
+    dst[1] = -b;
+    dst[2] = -c;
+    dst[3] = -d;
+}
+
+static inline
+void conjugate_by(const quaternion q, const quaternion p, quaternion dst) {
+    ///q p q⁻¹ 
+    mul_quat(q, p, dst);
+//     invert_quat(q, q);
+
+    quaternion tmp; /// fuck fuck  no need for tmp!
+    conjugate_quat(q, tmp); /// fuck! only for unit quats
+    mul_quat(dst, tmp, dst);
+}
+
+static inline
+void quatrot_mat4(const quaternion unit_q, mat4 m, mat4 dst) {
+    ///q p q⁻¹ 
+    quaternion tmp;
+    quaternion tmp2; /// fuck need the tmp?
+    for (int j=0; j<3; ++j) {
+        printquat(unit_q);
+        tmp[0] = 0;
+        tmp[1] = m[j][0];
+        tmp[2] = m[j][1];
+        tmp[3] = m[j][2];
+//         {printf("\nfuck>>\n");asm("int $3");}
+        conjugate_by(unit_q, tmp, tmp2);
+//         conjugate_by(tmp, unit_q, tmp2);
+        dst[j][0] = tmp2[1];
+        dst[j][1] = tmp2[2];
+        dst[j][2] = tmp2[3];
+
+        dbg("j %d\n", j);
+        printvec4(tmp);
+        dbg("\n");
+        printquat(tmp);
+        dbg("\n\n");
+        printvec4(tmp2);
+        dbg("\n");
+        printquat(tmp2);
+        dbg("\n\n");
+        printvec4(dst[j]);
+        dbg("---\n");
+
+//         tmp[1] = m[0][j];
+//         tmp[2] = m[1][j];
+//         tmp[3] = m[2][j];
+//         conjugate_by(unit_q, tmp, tmp2);
+//         dst[0] [j]= tmp2[1];
+//         dst[1] [j]= tmp2[2];
+//         dst[2] [j]= tmp2[3];
+    }
+}
+
 
 static inline void cpmat4(mat4 s, mat4 d)  {
     memcpy(d, s, 16*sizeof(float)); /// fuck optimize
@@ -350,7 +485,8 @@ void mul44__(mat4 m, mat4 n, mat4 dst)
     + m33 * n33;
 }
 
-/// define a matrix in normal math-like row-wise manner. 
+/// we like to define a matrix in normal math-like row-wise manner.
+/// the macro transposes into column machine representation
 #define _mat4( a00, a01, a02, a03,      \
                a10, a11, a12, a13,      \
                a20, a21, a22, a23,      \
@@ -362,22 +498,51 @@ void mul44__(mat4 m, mat4 n, mat4 dst)
              { a03, a13, a23, a33 }, }
 
 
-void load_perspective(float aspect, mat4 dst, float p) {
-    float dxx = aspect;
-    float dyy = 1.0f;
+void load_translation(vec3 v, mat4 dst) { //NOLINT
+    mat4 m = _mat4(                                         \
+                       1.0f,    0.0f,    0.0f,    v[0],     \
+                       0.0f,    1.0f,    0.0f,    v[1],     \
+                       0.0f,    0.0f,    1.0f,    v[2],     \
+                       0.0f,    0.0f,    0.0f,    1.0f      \
+                  );
 
-//     mat4 m = _mat4(                            \
-//                     dxx ,  0.0f,  0.0f,  0.0f, \
-//                     0.0f,  dyy ,  0.0f,  0.0f, \
-//                     0.0f,  0.0f,  1.0f,  0.0f, \
-//                     0.0f,  0.0f,  1.0f,  0.0f  );
+    cpmat4(m, dst);
+}
 
-    mat4 m = _mat4(                            \
-                    dxx ,  0.0f,  0.0f,  0.0f, \
-                    0.0f,  dyy ,  0.0f,  0.0f, \
-                    0.0f,  0.0f,  1.0f,     p, \
-                    0.0f,  0.0f,  1.0f,  0.0f  );
+void load_perspective( float aspect_ratio,
+                       float clip_near, float clip_far,
+                       mat4 dst )
+{
+    float f = clip_far; float n = clip_near;
 
+    float xx   = 1.0f;
+    float yy   = aspect_ratio;
+    float _dfn = 1/(f-n);
+
+    mat4 m = _mat4(                                         \
+                        xx ,    0.0f,    0.0f,    0.0f,     \
+                       0.0f,     yy ,    0.0f,    0.0f,     \
+                       0.0f,    0.0f,    0.03f,   -0.01f,     \
+                       0.0f,    0.0f,    1.0f,    0.0f      \
+                  );
+    /*
+    mat4 m = _mat4(                                         \
+                        xx ,    0.0f,    0.0f,    0.0f,     \
+                       0.0f,     yy ,    0.0f,    0.0f,     \
+                       0.0f,    0.0f,    _dfn,  -n*_dfn,    \
+                       0.0f,    0.0f,    1.0f,    0.0f      \
+                  );
+
+    */
+    /*
+    mat4 m = _mat4(                                         \
+                       n* xx ,    0.0f,    0.0f,    0.0f,     \
+                       0.0f,    n* yy ,    0.0f,    0.0f,     \
+                       0.0f,    0.0f,   n* _dfn,   f*n*_dfn,    \
+                       0.0f,    0.0f,    1.0f,    0.0f      \
+                  );
+
+*/
     cpmat4(m, dst);
 }
 

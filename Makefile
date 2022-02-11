@@ -1,6 +1,6 @@
 ## fuck it links on an empty build. it should not 
 
-## fuck perhaps -fomit-frame-pointer
+## fuck -fomit-frame-pointer? march=asdf?
 ifeq ($(CXX),g++)
 	common_cflags   = -Wall -fno-stack-protector
 	common_cxxflags = -std=c++2a -fno-stack-protector -Wall -Wno-sign-compare

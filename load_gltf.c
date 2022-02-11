@@ -372,6 +372,7 @@ jsmntok_t *parse_bufferView( jsmntok_t *tit, const char *jstring,
                              BufferView *ret )
 {
     int n = tit->size;
+    int titparent = tit->parent; //remember the parent
     tit++;  //unpack the object
 
     for(;n--;) {
@@ -392,7 +393,8 @@ jsmntok_t *parse_bufferView( jsmntok_t *tit, const char *jstring,
             tit++;
         }
         else {
-            err_exit("fuck else");
+//             err_exit("fuck else");
+            while(tit->parent != titparent) {printf(".");tit++;};
             /// fuck make sure we return from within the object
         }
     }
@@ -531,9 +533,16 @@ void show_chunck(Gltf gltf, char *dat) {
     }
 }
 
+void get_ptr(const Gltf *g, char *dat, int accessor_idx, int *n, char **ptr)
+{
+    Accessor  acc = g->accessors[accessor_idx];
+    BufferView bv = g->bufferViews[acc.bufferView];
+    *n = acc.count;
+    *ptr = dat + bv.byteOffset; // fuck?
+}
 
 void load_model( const char *fn,
-                 int *n_vertices, char **vertices,
+                 int *n_vertices, char **vertices, char **colours, char **uvs,
                  int *n_vertex_idxs, char **vertex_idxs,
                  char **dat ) 
 {
@@ -565,24 +574,39 @@ void load_model( const char *fn,
     Mesh m = gltf.meshes[0];
 
     //// temp variables for retrieving data access info
-    int ai; Accessor acc; BufferView bv;
+//     int ai; Accessor acc; BufferView bv;
 
     //// vertex indices
-    ai = m.primitives[0].indices;
-    acc = gltf.accessors[ai];
-    bv = gltf.bufferViews[acc.bufferView];
+//     ai = m.primitives[0].indices;
+//     acc = gltf.accessors[ai];
+//     bv = gltf.bufferViews[acc.bufferView];
 
-    *n_vertex_idxs = acc.count;
-    *vertex_idxs   = *dat + bv.byteOffset;
+//     *n_vertex_idxs = acc.count;
+//     *vertex_idxs   = *dat + bv.byteOffset;
+
+    get_ptr(&gltf, *dat, m.primitives[0].indices,
+            n_vertex_idxs, vertex_idxs);
 
     //// vertex buffer
-    ai = m.primitives[0].attributes.POSITION;
-    acc = gltf.accessors[ai];
-    bv = gltf.bufferViews[acc.bufferView];
+//     ai = m.primitives[0].attributes.POSITION;
+//     acc = gltf.accessors[ai];
+//     bv = gltf.bufferViews[acc.bufferView];
 
-    *n_vertices = acc.count;
-    *vertices   = *dat + bv.byteOffset;
+//     *n_vertices = acc.count;
+//     *vertices   = *dat + bv.byteOffset;
+//     GET_PTR(m.primitives[0].attributes.POSITION,
+//             n_vertices, vertices)
+
+    get_ptr(&gltf, *dat, m.primitives[0].attributes.POSITION,
+            n_vertices, vertices);
+
+//     get_ptr(&gltf, *dat, m.primitives[0].attributes.NORMAL,
+//             n_vertices, colours); // fuck öm
+
+    get_ptr(&gltf, *dat, m.primitives[0].attributes.TEXCOORD_n,
+            n_vertices, uvs);
 }
+
 
 /*
 

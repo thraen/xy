@@ -13,6 +13,8 @@ void
 load_model( const char *fn,
             int   *n_vertices,
             char **vertices,
+            char **colours, 
+            char **uvs,
             int   *n_vertex_idxs,
             char **vertex_idxs,
             char **dat );

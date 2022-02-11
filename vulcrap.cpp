@@ -17,15 +17,15 @@
 #include <string.h> // memcopy
 
 /// fuck fuckfuck FUCK
-#define GLM_FORCE_RADIANS
-#define GLM_FORCE_DEPTH_ZERO_TO_ONE
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
-struct UniformBufferObject {   
-    alignas(16) glm::mat4 model;
-    alignas(16) glm::mat4 view;
-    alignas(16) glm::mat4 proj;
-};
+// #define GLM_FORCE_RADIANS
+// #define GLM_FORCE_DEPTH_ZERO_TO_ONE
+// #include <glm/glm.hpp>
+// #include <glm/gtc/matrix_transform.hpp>
+// struct UniformBufferObject {   
+//     alignas(16) glm::mat4 model;
+//     alignas(16) glm::mat4 view;
+//     alignas(16) glm::mat4 proj;
+// };
 
 
 ////
@@ -202,10 +202,6 @@ const VkVertexInputAttributeDescription attribute_description[3] = {
     }, 
 };
 
-const float zn__ = -0.1 + 0.5;
-const float z0__ =  0.0 + 0.5;
-const float zf__ =  0.1 + 0.5;
-
 vec3 vertex_colours__[] = {
     { 1.0,  0.0,  0.0 }, 
     { 1.0,  0.0,  0.0 }, 
@@ -239,6 +235,10 @@ vec2 vertex_uvs__[] = {
      {0.0, 1.0} ,
      {1.0, 1.0} ,
 };
+
+const float zn__ = -0.1 + 0.0;
+const float z0__ =  0.0 + 0.0;
+const float zf__ =  0.1 + 0.0;
 
 vec3 vertices__[] = {
     {-0.2 -0.3, -0.1, zn__ },
@@ -282,23 +282,24 @@ void fuck_model( int *nv,  vec3 **vertices,
     *colours = vertex_colours__;
     *uvs = vertex_uvs__;
 
-    /*
 
-    char *_vertices;
-    char *_vertex_indices;
+    /*
+    char *_vertices; char *_vertex_indices; char *_colours; char *_uvs;
 
     char *dat;
     load_model("models/iko.glb",
+//     load_model("models/BoxTextured.glb",
 //     load_model("models/cube.glb",
 //     load_model("models/square.glb",
-                nv,  &_vertices,
+                nv,  &_vertices, &_colours, &_uvs,
                 nvi, &_vertex_indices,
                 &dat );
-    *vertices       = (vec3 *)   _vertices;
+    *vertices = (vec3  *)  _vertices;
+//     *colours  = (vec3  *)  _colours;
+    *uvs      = (vec2  *)  _uvs;
     *vertex_indices = (uint16_t *) _vertex_indices;
 //     brk
-
-*/
+    */
 }
 
 
@@ -593,7 +594,7 @@ void init_pipeline( VkDevice dev,
         .y = 0.0f,
         .width  = (float)  extent.width,
 //         .height = (float) -extent.height, //// fuck so that y goes up.
-        .height = (float) extent.height, //// fuck so that y goes up.
+        .height = (float)  extent.height,
 //         .minDepth = -1.0f, /// fuck! this has to be reflected in perspective matrix
         .minDepth = 0.0f, /// fuck! this has to be reflected in perspective matrix
         ////////////// fuck for some reason 0-1 is better than -1, 1
@@ -1228,6 +1229,12 @@ void cleanup() {
     vkDestroyBuffer(device_, vertex_idx_buf_, nullptr);
     vkFreeMemory(device_, vertex_idx_buf_mem_, nullptr);
 
+    vkDestroyBuffer(device_, colour_buf_, nullptr);
+    vkFreeMemory(device_, colour_buf_mem_, nullptr);
+
+    vkDestroyBuffer(device_, uv_buf_, nullptr);
+    vkFreeMemory(device_, uv_buf_mem_, nullptr);
+
     for (size_t i = 0; i < n_chain_images_; ++i) {
         vkDestroyBuffer(device_, uniform_bufs_[i], nullptr);
         vkFreeMemory(device_, uniform_bufs_mem_[i], nullptr);
@@ -1472,30 +1479,81 @@ void init_graphics(bool enable_validation) {
 /// fuck this all is wasteful
 void updateUniformBuffer(uint32_t currentImage) {
     UBO ubo;
-//     double t = glfwGetTime();
-    float t_ =  -sin(glfwGetTime());
+    double t = glfwGetTime();
+    float t_ =  sin(t);
+    float t2_ =  sin(2*glfwGetTime());
+    float t7_ =  sin(7*glfwGetTime());
     float aspect_ratio = extent_.width/(float) extent_.height;
 //     float clipnear = 0.09f; /// fuck, what is good?
 //     float clipfar  = 10.0f;
 //     float fov = halfpi;
 //     /// 
 
-//     load_perspective(aspect_ratio*(1+sin(0.01*t)), ubo.M, 3*sin(0.01*t)); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
-    load_perspective(aspect_ratio, ubo.M, t_); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
-    dbg("% f\n", t_);
+    load_id4(ubo.M);
 
-    UniformBufferObject fubo{};
-    fubo.model = rotate(glm::mat4(1.0f), t_ * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-///     fubo.model = translate(glm::mat4(1.0f),glm::vec3(0.0f, 0.0f, 0.55));
-    fubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    fubo.proj = glm::perspective((float) halfpi, 1.0f, 0.1f, 10.0f);
-    fubo.proj[1][1] *= -1;
+    mat4 rotx, roty, rotz;
+    load_id4(rotx);
+    load_id4(roty);
+    load_id4(rotz);
+//     ubo.M[1][1] = 0.5;
+//     ubo.M[2][2] = 0.5;
+//     ubo.M[3][3] = 0.5;
+
+    quaternion qrotx;
+    quaternion qroty;
+    quaternion qrotz;
+    eulerquat(0.5*t, 1.0, 0.0, 0.0, qrotx);
+    eulerquat(0.5*t, 0.0, 1.0, 0.0, qroty);
+    eulerquat(0.5*t, 0.0, 0.0, 1.0, qrotz);
+
+    quatrot_mat4(qrotx, rotx, rotx);
+    quatrot_mat4(qroty, roty, roty);
+    quatrot_mat4(qrotz, rotz, rotz);
+
+//     printquat(qrotx);
+//     printquat(qroty);
+//     printquat(qrotz);
+
+    dbg("% f\n", 0.5*t);
+    printf("\n");
+    printmat4(rotx);
+    printf("\n");
+    printmat4(roty);
+    printf("\n");
+    printmat4(rotz);
+    printf("\n");
+
+    cpmat4(rotz, ubo.M);
+
+//     quatrot_mat4(qrotx, ubo.M, ubo.M);
+//     ubo.M[1][0] *= -1;
+//     ubo.M[1][2] *= -1;
+//     printmat4(ubo.M);
+
+//     vec3 t {2*t2_,3*t7_,5.f+5.f*t_};
+//     float z = 1.0f+0.95f*t_;
+    float z = 0.5f+0.35f*t_;
+    vec3 v {0.0,0.0,z};
+    load_translation(v, ubo.V);
+//     load_id4(ubo.V);
+//     dbg("% f\n", z);
+
+    /// wrong !
+//     load_perspective(aspect_ratio, 10.0f, 0.1f, ubo.P); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
+    load_perspective(aspect_ratio, 0.1f, 10.9f, ubo.P); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
+
+//     UniformBufferObject fubo{};
+//     fubo.model = rotate(glm::mat4(1.0f), t_ * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+//     fubo.view = glm::translate(glm::mat4(1.0f),glm::vec3(0.0f, 0.0f,-2.0));
+// ///     fubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+//     fubo.proj = glm::perspective((float) halfpi, aspect_ratio, 0.1f, 10.0f);
+//     fubo.proj[1][1] *= -1;
 
     void *data;
     vkMapMemory(device_, uniform_bufs_mem_[currentImage], 0, sizeof(UBO), 0, &data);
 
-    memcpy(data, &fubo, sizeof(UBO));
-//     memcpy(data, &ubo, sizeof(UBO));
+//     memcpy(data, &fubo, sizeof(UBO));
+    memcpy(data, &ubo, sizeof(UBO));
 
     vkUnmapMemory(device_, uniform_bufs_mem_[currentImage]);
 }
