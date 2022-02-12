@@ -24,23 +24,23 @@ function write_target() {
     echo $outs
 }
 
+# -fno-stack-protector
 common_cxx_flags="
 -std=c++2a
--fno-stack-protector
 -Wall
 -Wno-sign-compare
 -fdiagnostics-color
 "
 
+# -fno-stack-protector
 common_c_flags="
--fno-stack-protector
 -Wall
 -Wno-sign-compare
 -fdiagnostics-color
 "
 
 dbg_flags=" -g -O0 -DDEBUG "
-Ndbg_flags=" -O3 "
+Ndbg_flags=" -O1 " ## fuck: everything > O1 crashes when validation layers are used!
 
 # ld_flags = -lglfw -lvulkan -ldl -lpthread -lX11 -lXxf86vm -lXrandr -lXi
 ld_flags=" -lm -lvulkan -lglfw "

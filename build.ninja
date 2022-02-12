@@ -1,12 +1,12 @@
 rule cc
     depfile = $out.d
     deps = gcc
-    command = gcc -MMD $c_flags -c $in -o $out
+    command = gcc -MMD $c_flags -c -o $out $in 
 
 rule cxx
     depfile = $out.d
     deps = gcc
-    command = g++ -MMD $cxx_flags -c $in -o $out
+    command = g++ -MMD $cxx_flags -c -o $out $in
 
 rule cshader
     command = glslc $in -o $out
@@ -16,8 +16,8 @@ rule link
 
 ### thrgenerated
 ld_flags  =  -lm -lvulkan -lglfw  
-cxx_flags =  -O3   -std=c++2a -fno-stack-protector -Wall -Wno-sign-compare -fdiagnostics-color  
-c_flags   =  -O3   -fno-stack-protector -Wall -Wno-sign-compare -fdiagnostics-color  
+cxx_flags =  -O2   -std=c++2a -Wall -Wno-sign-compare -fdiagnostics-color  
+c_flags   =  -O2   -Wall -Wno-sign-compare -fdiagnostics-color  
 build frag.spv: cshader frag.frag
 build vert.spv: cshader vert.vert
 

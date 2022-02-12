@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
 //     dbg("main\n");
 
     // fuck parse args for enable-validation
-    init_graphics(true);
+    init_graphics(false);
 
     while (!should_quit()) {
         poll_input();
