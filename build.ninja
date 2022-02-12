@@ -4,9 +4,9 @@ cflags = -fno-stack-protector -Wall -Wno-sign-compare -fdiagnostics-color
 dbg_flags  = -g -O0 -DDEBUG
 ndgb_flags = -O3
 
-# LDFLAGS = -lglfw -lvulkan -ldl -lpthread -lX11 -lXxf86vm -lXrandr -lXi
-# LDFLAGS = -lm -lvulkan -lglfw #-lpthread 
-ld_flags = -lvulkan -lglfw
+# ldflags = -lglfw -lvulkan -ldl -lpthread -lX11 -lXxf86vm -lXrandr -lXi
+# ldflags = -lm -lvulkan -lglfw #-lpthread 
+ldflags = -lvulkan -lglfw
 
 rule cc
     depfile = $out.d
@@ -21,14 +21,18 @@ rule cxx
 rule cshader
     command = glslc $in -o $out
 
+rule link
+    command = g++ -o $out $in $cxxflags $ldflags
+
 ### thrgenerated
+build frag.spv: cshader frag.frag
+build vert.spv: cshader vert.vert
+
 build main.o: cxx main.cpp
 build shader.o: cxx shader.cpp
 build vulcrap.o: cxx vulcrap.cpp
 build vulkan_init.o: cxx vulkan_init.cpp
 
 build load_gltf.o: cc load_gltf.c
-build matrix_test.o: cc matrix_test.c
 
-build frag.spv: cshader frag.frag
-
+build xy: link main.o shader.o vulcrap.o vulkan_init.o load_gltf.o

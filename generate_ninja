@@ -1,34 +1,93 @@
 #!/bin/bash
 
-# ccrule="
-# rule cc
-#     depfile = \$out.d
-#     deps = gcc
-#     command = $compiler -MD -MF \$out.d \$cflags -c \$in -o \$out
-# "
-
-# rm -f build.ninja
-# cp build0.ninja build.ninja
-
 sed '/thrgenerated/q' build.ninja > build0.ninja
 
-for fn in *.cpp; do
-    objfn=${fn/.cpp/.o}
-    echo build $objfn: cxx $fn >> build0.ninja
-done
-echo  >> build0.ninja
+function write_target() {
+    rule=$1; shift
+    extension=$1; shift
+    files=$@
 
-for fn in *.c; do
-    objfn=${fn/.c/.o}
-    echo build $objfn: cc $fn >> build0.ninja
-done
-echo  >> build0.ninja
+    outs=""
+    for fn in $files; do
+        objfn=${fn/%.*/$extension}
+        echo build $objfn: $rule $fn >> /dev/stderr
+        echo build $objfn: $rule $fn >> build0.ninja
+        outs="$outs $objfn"
+    done
+    echo >> build0.ninja
+    echo $outs
+}
 
-for fn in *.frag; do
-    objfn=${fn/.frag/.spv}
-    echo build $objfn: cshader $fn >> build0.ninja
-done
-echo  >> build0.ninja
+function write_shader_target() {
+    rule=$1; shift
+    files=$@
+
+    outs=""
+    for fn in $files; do
+        objfn=${fn/%.*/.spv}
+        echo make $rule rule for $objfn $fn  >> /dev/stderr
+        echo build $objfn: $rule $fn >> build0.ninja
+        outs="$outs $objfn"
+    done
+    echo >> build0.ninja
+    echo $outs
+}
+
+xy_cxx_src="
+main.cpp
+shader.cpp
+vul*.cpp
+"
+
+xy_c_src="
+load_gltf.c
+"
+
+shader_src="
+*.frag
+*.vert
+"
+
+# shader_obs=$(write_target cshader .spv .vert $shader_src)
+shader_obs=$(write_target cshader .spv $shader_src)
+
+xy_obs="$xy_obs $(write_target cxx .o $xy_cxx_src)"
+xy_obs="$xy_obs $(write_target cc .o $xy_c_src)"
+
+echo build xy: link $xy_obs >> build0.ninja
+
+# for fn in $xy_cxx_src; do
+#     objfn=${fn/.cpp/.o}
+#     xy_obs="$xy_obs $objfn"
+#     echo build $objfn: cxx $fn >> build0.ninja
+# done
+# echo  >> build0.ninja
+
+# for fn in $xy_c_src; do
+#     objfn=${fn/.c/.o}
+#     xy_obs="$xy_obs $objfn"
+#     echo build $objfn: cc $fn >> build0.ninja
+# done
+# echo  >> build0.ninja
+
+# for fn in *.frag; do
+#     objfn=${fn/.frag/.spv}
+#     echo build $objfn: cshader $fn >> build0.ninja
+# done
+# echo  >> build0.ninja
+
+# for fn in *.vert; do
+#     objfn=${fn/.vert/.spv}
+#     echo build $objfn: cshader $fn >> build0.ninja
+# done
+# echo  >> build0.ninja
+
+
+
+# matrix_test_src="
+# matrix.c
+# "
+
 
 mv build.ninja last.build.ninja
 mv build0.ninja build.ninja
