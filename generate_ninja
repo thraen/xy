@@ -1,0 +1,35 @@
+#!/bin/bash
+
+# ccrule="
+# rule cc
+#     depfile = \$out.d
+#     deps = gcc
+#     command = $compiler -MD -MF \$out.d \$cflags -c \$in -o \$out
+# "
+
+# rm -f build.ninja
+# cp build0.ninja build.ninja
+
+sed '/thrgenerated/q' build.ninja > build0.ninja
+
+for fn in *.cpp; do
+    objfn=${fn/.cpp/.o}
+    echo build $objfn: cxx $fn >> build0.ninja
+done
+echo  >> build0.ninja
+
+for fn in *.c; do
+    objfn=${fn/.c/.o}
+    echo build $objfn: cc $fn >> build0.ninja
+done
+echo  >> build0.ninja
+
+for fn in *.frag; do
+    objfn=${fn/.frag/.spv}
+    echo build $objfn: cshader $fn >> build0.ninja
+done
+echo  >> build0.ninja
+
+mv build.ninja last.build.ninja
+mv build0.ninja build.ninja
+

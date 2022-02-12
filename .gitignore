@@ -7,5 +7,9 @@ compile_commands.json
 tmp
 a.out
 
+last.build.ninja
+.ninja_deps
+.ninja_log
+
 models/*
 .cache

@@ -1,0 +1,34 @@
+cxxflags = -std=c++2a -fno-stack-protector -Wall -Wno-sign-compare  -fdiagnostics-color
+cflags = -fno-stack-protector -Wall -Wno-sign-compare -fdiagnostics-color
+
+dbg_flags  = -g -O0 -DDEBUG
+ndgb_flags = -O3
+
+# LDFLAGS = -lglfw -lvulkan -ldl -lpthread -lX11 -lXxf86vm -lXrandr -lXi
+# LDFLAGS = -lm -lvulkan -lglfw #-lpthread 
+ld_flags = -lvulkan -lglfw
+
+rule cc
+    depfile = $out.d
+    deps = gcc
+    command = gcc -MMD $cflags -c $in -o $out
+
+rule cxx
+    depfile = $out.d
+    deps = gcc
+    command = g++ -MMD $cxxflags -c $in -o $out
+
+rule cshader
+    command = glslc $in -o $out
+
+### thrgenerated
+build main.o: cxx main.cpp
+build shader.o: cxx shader.cpp
+build vulcrap.o: cxx vulcrap.cpp
+build vulkan_init.o: cxx vulkan_init.cpp
+
+build load_gltf.o: cc load_gltf.c
+build matrix_test.o: cc matrix_test.c
+
+build frag.spv: cshader frag.frag
+
