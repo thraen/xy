@@ -1,5 +1,6 @@
 __archiv
 *.o
+*.d
 *.swp
 *.spv
 xy
