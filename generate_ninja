@@ -1,5 +1,11 @@
 #!/bin/bash
+set -e
 
+[[ "$1" == d ]] \
+    && configure_debug=true \
+    || configure_debug=false
+
+### take rules from last build.ninja file, we specify them there manually
 sed '/thrgenerated/q' build.ninja > build0.ninja
 
 function write_target() {
@@ -18,6 +24,26 @@ function write_target() {
     echo $outs
 }
 
+common_cxx_flags="
+-std=c++2a
+-fno-stack-protector
+-Wall
+-Wno-sign-compare
+-fdiagnostics-color
+"
+
+common_c_flags="
+-fno-stack-protector
+-Wall
+-Wno-sign-compare
+-fdiagnostics-color
+"
+
+dbg_flags=" -g -O0 -DDEBUG "
+Ndbg_flags=" -O3 "
+
+# ld_flags = -lglfw -lvulkan -ldl -lpthread -lX11 -lXxf86vm -lXrandr -lXi
+ld_flags=" -lm -lvulkan -lglfw "
 
 xy_cxx_src="
 main.cpp
@@ -33,6 +59,24 @@ shader_src="
 *.frag
 *.vert
 "
+
+#### write to temporary file build0.ninja
+
+{
+echo "ld_flags  = $ld_flags" | tr '\n' ' '
+echo
+
+if [[ "$configure_debug" == true ]]; then
+    echo "cxx_flags = $dbg_flags $common_cxx_flags"  | tr '\n' ' '
+    echo
+    echo "c_flags   = $dbg_flags $common_c_flags"    | tr '\n' ' '
+else
+    echo "cxx_flags = $Ndbg_flags $common_cxx_flags" | tr '\n' ' '
+    echo
+    echo "c_flags   = $Ndbg_flags $common_c_flags"   | tr '\n' ' '
+fi
+echo
+} 2>&1 | tee -a build0.ninja
 
 shader_obs=$(write_target cshader .spv $shader_src)
 
