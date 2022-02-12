@@ -18,20 +18,6 @@ function write_target() {
     echo $outs
 }
 
-function write_shader_target() {
-    rule=$1; shift
-    files=$@
-
-    outs=""
-    for fn in $files; do
-        objfn=${fn/%.*/.spv}
-        echo make $rule rule for $objfn $fn  >> /dev/stderr
-        echo build $objfn: $rule $fn >> build0.ninja
-        outs="$outs $objfn"
-    done
-    echo >> build0.ninja
-    echo $outs
-}
 
 xy_cxx_src="
 main.cpp
@@ -48,46 +34,12 @@ shader_src="
 *.vert
 "
 
-# shader_obs=$(write_target cshader .spv .vert $shader_src)
 shader_obs=$(write_target cshader .spv $shader_src)
 
 xy_obs="$xy_obs $(write_target cxx .o $xy_cxx_src)"
 xy_obs="$xy_obs $(write_target cc .o $xy_c_src)"
 
 echo build xy: link $xy_obs >> build0.ninja
-
-# for fn in $xy_cxx_src; do
-#     objfn=${fn/.cpp/.o}
-#     xy_obs="$xy_obs $objfn"
-#     echo build $objfn: cxx $fn >> build0.ninja
-# done
-# echo  >> build0.ninja
-
-# for fn in $xy_c_src; do
-#     objfn=${fn/.c/.o}
-#     xy_obs="$xy_obs $objfn"
-#     echo build $objfn: cc $fn >> build0.ninja
-# done
-# echo  >> build0.ninja
-
-# for fn in *.frag; do
-#     objfn=${fn/.frag/.spv}
-#     echo build $objfn: cshader $fn >> build0.ninja
-# done
-# echo  >> build0.ninja
-
-# for fn in *.vert; do
-#     objfn=${fn/.vert/.spv}
-#     echo build $objfn: cshader $fn >> build0.ninja
-# done
-# echo  >> build0.ninja
-
-
-
-# matrix_test_src="
-# matrix.c
-# "
-
 
 mv build.ninja last.build.ninja
 mv build0.ninja build.ninja
