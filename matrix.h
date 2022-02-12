@@ -64,9 +64,6 @@ void printm4(mat4 m) {
     }
 }
 
-
-
-
 static inline 
 void eulerquat(float phi, float x, float y, float z,
                quaternion dst)
@@ -112,24 +109,6 @@ void mul_quat(const quaternion q, const quaternion p, quaternion dst) {
     dst[2] = a*y + c*w - b*z + d*x;
     dst[3] = a*z + d*w + b*y - c*x;
 }
-
-// void mul_quat(quaternion q, quaternion p, quaternion dst)
-// {
-//  float p0 = p[0];
-//  float p1 = p[1];
-//  float p2 = p[2];
-//  float p3 = p[3];
-//  float q0 = q[0];
-//  float q1 = q[1];
-//  float q2 = q[2];
-//  float q3 = q[3];
-//   dst[0] = p0*q0 - p1*q1 - p2*q2 - p3*q3;
-//   dst[1] = p1*q0 + p0*q1 + p2*q3 - p3*q2;
-//   dst[2] = p2*q0 + p0*q2 + p3*q1 - p1*q3;
-//   dst[3] = p3*q0 + p0*q3 + p1*q2 - p2*q1;
-// }
-
-
 
 static inline
 void invert_quat(quaternion q, quaternion dst) {
