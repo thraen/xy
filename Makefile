@@ -22,9 +22,9 @@ HEADERS = $(wildcard *.h)
 #### fuck:
 ## http://www.microhowto.info/howto/automatically_generate_makefile_dependencies.html
 #### do it!
-OBJ := $(patsubst %.cpp, %.o, $(wildcard *.cpp))
+CPPOBJ := $(patsubst %.cpp, %.o, $(wildcard *.cpp))
 
-COBJ := load_gltf.o
+COBJ = load_gltf.o
 
 SHADERSRC := $(wildcard *.vert *.frag)
 SHADEROBJ := $(patsubst %.frag, %.spv, $(patsubst %.vert, %.spv, $(SHADERSRC)))
@@ -47,11 +47,11 @@ debug: CXXFLAGS = $(common_cxxflags) $(dbg_flags)
 debug: xy
 
 ## braucht man hier die CFLAGS ueberhaupt?
-xy: $(OBJ) $(COBJ)
-	g++ -o xy $(CXXFLAGS) $(OBJ) $(COBJ) $(LDFLAGS)
+xy: $(CPPOBJ) $(COBJ)
+	g++ -o xy $(CXXFLAGS) $(CPPOBJ) $(COBJ) $(LDFLAGS)
 
 ## I don't get why I do not have to put any source files here. but it works
-$(OBJ): $(HEADERS) Makefile
+$(CPPOBJ): $(HEADERS) Makefile
 
 load_gltf.o: load_gltf.h load_gltf.c
 	gcc $(CFLAGS) -c -o load_gltf.o load_gltf.c
