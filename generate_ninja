@@ -21,6 +21,7 @@ function write_target() {
         outs="$outs $objfn"
     done
     echo >> build0.ninja
+    ##return values
     echo $outs
 }
 
