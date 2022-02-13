@@ -55,7 +55,7 @@ typedef vec4 quaternion;
 // }
 
 /// fuck do this with escape sequences. 
-void printm4(mat4 m) {
+void printm4(const mat4 m) {
     for (int i=0; i<4; ++i) {
         for (int j=0; j<4; ++j) {
             fprintf(stderr, "% 2.3f ", m[j][i]);
@@ -111,7 +111,7 @@ void mul_quat(const quaternion q, const quaternion p, quaternion dst) {
 }
 
 static inline
-void invert_quat(quaternion q, quaternion dst) {
+void invert_quat(const quaternion q, quaternion dst) {
     float a = q[0], b = q[1], c = q[2], d = q[3];
     float norm = 1/(a*a + b*b + c*c + d*d);
     dst[0] =  a * norm;
@@ -119,7 +119,6 @@ void invert_quat(quaternion q, quaternion dst) {
     dst[2] = -c * norm;
     dst[3] = -d * norm;
 }
-
 
 static inline
 void conjugate_quat(const quaternion q, quaternion dst) {
@@ -147,37 +146,14 @@ void quatrot_mat4(const quaternion unit_q, mat4 m, mat4 dst) {
     quaternion tmp;
     quaternion tmp2; /// fuck need the tmp?
     for (int j=0; j<3; ++j) {
-        printquat(unit_q);
         tmp[0] = 0;
         tmp[1] = m[j][0];
         tmp[2] = m[j][1];
         tmp[3] = m[j][2];
-//         {printf("\nfuck>>\n");asm("int $3");}
         conjugate_by(unit_q, tmp, tmp2);
-//         conjugate_by(tmp, unit_q, tmp2);
         dst[j][0] = tmp2[1];
         dst[j][1] = tmp2[2];
         dst[j][2] = tmp2[3];
-
-        dbg("j %d\n", j);
-        printvec4(tmp);
-        dbg("\n");
-        printquat(tmp);
-        dbg("\n\n");
-        printvec4(tmp2);
-        dbg("\n");
-        printquat(tmp2);
-        dbg("\n\n");
-        printvec4(dst[j]);
-        dbg("---\n");
-
-//         tmp[1] = m[0][j];
-//         tmp[2] = m[1][j];
-//         tmp[3] = m[2][j];
-//         conjugate_by(unit_q, tmp, tmp2);
-//         dst[0] [j]= tmp2[1];
-//         dst[1] [j]= tmp2[2];
-//         dst[2] [j]= tmp2[3];
     }
 }
 
@@ -193,7 +169,7 @@ void load_id4(mat4 m) {
 
 __attribute__((optimize("unroll-loops"))) /// fuck does that even help?
 static inline
-void mul_v4(vec4 v, float s, vec4 dst) {
+void mul_v4(const vec4 v, float s, vec4 dst) {
     /// al the same.
 //     float d0 = v[0]*s;
 //     float d1 = v[1]*s;
@@ -213,7 +189,7 @@ void mul_v4(vec4 v, float s, vec4 dst) {
 }
 
 static inline
-void mulgleich_v4_in(float s, vec4 dst) {
+void mulgleich_v4_in(const float s, vec4 dst) {
     dst[0] *= s; 
     dst[1] *= s; 
     dst[2] *= s; 
@@ -229,7 +205,7 @@ void mulgleich_v4_in(float s, vec4 dst) {
 
 __attribute__((optimize("unroll-loops"))) /// fuck does that even help?
 static inline
-void add_v4(vec4 v, vec4 w, vec4 dst) {
+void add_v4(const vec4 v, const vec4 w, vec4 dst) {
 //     for (int i=4; i--;) {
 //         dst[i] = v[i] + w[i];
 //     }
@@ -252,7 +228,7 @@ void add_v4(vec4 v, vec4 w, vec4 dst) {
 
 //// fuck wrong transposed! just for measurements here
 static inline
-void mul44_(mat4 m, mat4 n, mat4 dst)
+void mul44_(const mat4 m, const mat4 n, mat4 dst)
 {
     dst[0][0] = 
       m[0][0] * n[0][0] 

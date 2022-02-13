@@ -7,6 +7,8 @@
 #include "vulkan_init.h"
 #include "vulkan_util.h"
 
+#include "input.h"
+
 #define VK_USE_PLATFORM_LINUX_KHR    //// #define VK_USE_PLATFORM_WIN32_KHR
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
@@ -469,6 +471,10 @@ void init_glfw_window() {
     //     glfwSetFramebufferSizeCallback(window_, resize_window);
 
     window_ = glfwCreateWindow(600, 600, "Vulkan", nullptr, nullptr);
+
+    glfwSetKeyCallback(window_, on_key);
+    glfwSetMouseButtonCallback(window_, on_mouse_button);
+    glfwSetCursorPosCallback(window_, on_mouse_move);
 }
 
 void init_renderpass(VkDevice dev) {
@@ -1436,8 +1442,7 @@ void init_graphics(bool enable_validation) {
     if (enable_validation) init_debug_msgs(instance_, &debug_messenger_);
 
     dbg("glfwCreateWindowSurface\n");
-    if (glfwCreateWindowSurface(instance_, window_, NULL, &surface_) != VK_SUCCESS)
-        err_exit("glfwCreateWindowSurface(instance_, window_, NULL, &surface_) != VK_SUCCESS");
+    exit_if( glfwCreateWindowSurface(instance_, window_, NULL, &surface_) );
 
     select_physical_device(surface_, instance_,
                            q_family_indices_, &present_mode_, &physical_device_);
@@ -1514,14 +1519,14 @@ void updateUniformBuffer(uint32_t currentImage) {
 //     printquat(qroty);
 //     printquat(qrotz);
 
-    dbg("% f\n", 0.5*t);
-    printf("\n");
-    printmat4(rotx);
-    printf("\n");
-    printmat4(roty);
-    printf("\n");
-    printmat4(rotz);
-    printf("\n");
+//     dbg("% f\n", 0.5*t);
+//     printf("\n");
+//     printmat4(rotx);
+//     printf("\n");
+//     printmat4(roty);
+//     printf("\n");
+//     printmat4(rotz);
+//     printf("\n");
 
     cpmat4(rotz, ubo.M);
 
@@ -1532,6 +1537,7 @@ void updateUniformBuffer(uint32_t currentImage) {
 
 //     vec3 t {2*t2_,3*t7_,5.f+5.f*t_};
 //     float z = 1.0f+0.95f*t_;
+//
     float z = 0.5f+0.35f*t_;
     vec3 v {0.0,0.0,z};
     load_translation(v, ubo.V);
