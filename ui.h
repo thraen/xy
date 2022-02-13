@@ -1,0 +1,68 @@
+#pragma once
+
+//// fuck not in header
+#include "globals.h"
+#include <GLFW/glfw3.h>
+
+typedef struct Ui_State {
+    int w;
+    int h;
+    int should_quit;
+    int mouse_mode; /// fuck make a enum
+    double dx;
+    double dy;
+} Ui_State;
+
+static
+void on_mouse_move( GLFWwindow* window,
+                    double x, double y )
+{
+    Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
+
+static double last_x = -1;
+static double last_y = -1;
+
+    dbg("%4.1f, %4.1f  ", last_x, last_y);
+    dbg("%4.1f, %4.1f\n", x, y);
+
+    if (ui->mouse_mode == 1) {
+        ui->dx = (last_x - x); // / (float) ui->w;
+        ui->dy = (last_y - y); // / (float) ui->h;
+        dbg("%f, %f\n", ui->dx, ui->dy);
+    }
+
+    last_x = x;
+    last_y = y;
+
+//     double cursor_x, cursor_y;
+//     glfwGetCursorPos(window, &cursor_x, &cursor_y);
+//     dbg("cursor_x %f, cursor_y %f", cursor_x, cursor_y);
+}
+
+static
+void on_mouse_button( GLFWwindow* window,
+                      int button, int action, int mods )
+{
+    Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
+    if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS) {
+        /// fuck make an enum
+        ui->mouse_mode = 1;
+
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+        //         if (glfwRawMouseMotionSupported())
+        glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+    }
+    else {
+        ui->mouse_mode = 0;
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+    }
+        
+}
+
+static void on_key( GLFWwindow* window,
+                    int key, int scancode, int action, int mods )
+{
+    Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
+    if (key == GLFW_KEY_Q && action == GLFW_PRESS)
+        ui->should_quit = true;
+}

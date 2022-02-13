@@ -1,15 +1,17 @@
-#ifndef VULCRAP_H
-#define VULCRAP_H
+#pragma once
 
 // void create_instance();
 void init_glfw_window();
-void init_graphics(bool enable_validation);
 
-bool should_quit();
 
-void poll_input();
+typedef struct GLFWwindow GLFWwindow;
+struct Ui_State;
+
+void init_rendering( GLFWwindow  *window,
+                     bool enable_validation,
+                     Ui_State *ui_state );
 
 void draw();
 
-void cleanup();
-#endif
+void vulkan_cleanup();
+

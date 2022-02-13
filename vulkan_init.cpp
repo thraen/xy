@@ -179,16 +179,6 @@ void init_instance( bool enable_validation,
 //         validationFeatures.pNext = instance_info.pNext;
 //         instance_info.pNext = &validationFeatures;
 
-
-
-
-
-
-
-
-
-
-
     }
     else
         instance_info.enabledLayerCount = 0;
@@ -203,7 +193,6 @@ VkResult CreateDebugUtilsMessengerEXT( VkInstance instance,
                                        VkDebugUtilsMessengerEXT *pDebugMessenger )
 {
     auto func = (PFN_vkCreateDebugUtilsMessengerEXT) vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT");
-//     brk
     if (func != nullptr) {
         return func(instance, pCreateInfo, pAllocator, pDebugMessenger);
     } else {

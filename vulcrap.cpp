@@ -7,12 +7,13 @@
 #include "vulkan_init.h"
 #include "vulkan_util.h"
 
-#include "input.h"
+#include "ui.h"
+static Ui_State *ui_state_;
 
+///// fuck which of these we really need? some is in main
 #define VK_USE_PLATFORM_LINUX_KHR    //// #define VK_USE_PLATFORM_WIN32_KHR
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
-
 #define GLFW_EXPOSE_NATIVE_LINUX     //// #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
 
@@ -50,8 +51,6 @@
 /// * Allocating and freeing the space for your staging buffer on every upload. Create enough staging memory and buffer space at the start of your application and just keep it around.
 /// * Unmapping the memory; there's pretty much no point to that in Vulkan unless you're about to delete said memory. Which again is not something you ought to be doing.
 /// * Submitting a transfer operation the moment you finish building it. I don't see your CB/queue work, so I imagine that transitionImageLayout and copyBufferToImage are not merely building CB information but also submitting it. That's killing performance (especially if transitionImageLayout also submits work). You want to have as few submits per-frame as possible, ideally only one per queue that you actually use.
-
-static GLFWwindow* window_ = NULL;
 
 static VkInstance instance_;
 
@@ -367,9 +366,9 @@ void make_2d_img_view( VkDevice dev,
 
 
 void init_swap_chain( VkPhysicalDevice physical_device,
-                      VkSurfaceKHR surface,
-                      GLFWwindow  *window, // fuck why is this a ptr
                       VkDevice     device,
+                      VkSurfaceKHR surface,
+                      int w, int h,
                       VkExtent2D  *extent )
 {
     dbg("init_swap_chain\n");
@@ -381,9 +380,7 @@ void init_swap_chain( VkPhysicalDevice physical_device,
     if (cap.maxImageCount > 0 && min_images > cap.maxImageCount)
         min_images = cap.maxImageCount;
 
-    int realw, realh;
-    glfwGetFramebufferSize(window, &realw, &realh);
-    *extent = clamp_extent(cap, realw, realh);
+    *extent = clamp_extent(cap, w, h);
 
     VkSwapchainCreateInfoKHR create_info {
         .sType            = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
@@ -443,43 +440,8 @@ void init_chain_views( VkDevice dev,
     }
 }
 
-/// fuck we wrap just for not having to include glfw in main. 
-/// perhaps this is shit
-void poll_input()  { glfwPollEvents(); }
-bool should_quit() { return glfwWindowShouldClose(window_); }
-
-void on_glfw_error(int error, const char* description) {
-    nfo("GLFW error: %s\n", description);
-}
-
-// fuck perhaps not here?
-void init_glfw_window() {
-    dbg("init_glfw_window()\n");
-    if (!glfwInit())
-        err_exit("Cannot initialize GLFW.");
-    if (!glfwVulkanSupported())
-        err_exit("GLFW failed to find the Vulkan loader.");
-
-    glfwSetErrorCallback(on_glfw_error);
-    glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-
-    glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE); /// forbid resizing, see below
-    /// fuck: this is not implemented since we are notified by vulkan through 
-    ///    vkAcquireNextImageKHR() == VK_ERROR_OUT_OF_DATE_KHR
-    /// or vkQueuePresentKHR();    == VK_ERROR_OUT_OF_DATE_KHR
-    /// return codes. we should implement this also since above is not guaranteed
-    //     glfwSetFramebufferSizeCallback(window_, resize_window);
-
-    window_ = glfwCreateWindow(600, 600, "Vulkan", nullptr, nullptr);
-
-    glfwSetKeyCallback(window_, on_key);
-    glfwSetMouseButtonCallback(window_, on_mouse_button);
-    glfwSetCursorPosCallback(window_, on_mouse_move);
-}
-
 void init_renderpass(VkDevice dev) {
     dbg("init_renderpass\n");
-
 
     VkAttachmentDescription color_attachment {
         .format         = IMG_FORMAT,
@@ -496,7 +458,6 @@ void init_renderpass(VkDevice dev) {
         .attachment    = 0,
         .layout        = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
     };
-
 
     VkAttachmentDescription depth_attachment {
         .format         = DEPTH_IMG_FORMAT,
@@ -521,7 +482,6 @@ void init_renderpass(VkDevice dev) {
         .pDepthStencilAttachment = &depthAttachmentRef,
     };
 
-
     /// fuck the subpass dependency is probably not needed. see
     /// https://www.reddit.com/r/vulkan/comments/701qqz/vk_subpass_external_presentation_question/
     VkSubpassDependency dependency {
@@ -537,7 +497,6 @@ void init_renderpass(VkDevice dev) {
     };
 
     VkAttachmentDescription attachments[2] = {color_attachment, depth_attachment};
-
 
     VkRenderPassCreateInfo pass_info{
         .sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
@@ -1207,7 +1166,8 @@ void clean_swapchain() {
     vkDestroySwapchainKHR(device_, chain_, nullptr);
 }
 
-void cleanup() {
+void vulkan_cleanup() {
+    nfo("vulkan cleanup\n");
     vkDeviceWaitIdle(device_);
 
     for (size_t i = 0; i < N_FLYING_FRAMES; ++i) {
@@ -1249,7 +1209,6 @@ void cleanup() {
 
     vkDestroyRenderPass(device_, render_pass_, nullptr);
 
-    nfo("graphics cleanup\n");
     // fuck where does that go?
     //     vkDestroyPipelineCache(__device, pipe_cache_, NULL);
 
@@ -1261,8 +1220,6 @@ void cleanup() {
     if (f != nullptr) f(instance_, debug_messenger_, nullptr);
 
     vkDestroyInstance(instance_, nullptr);
-    glfwDestroyWindow(window_);
-    glfwTerminate();
 }
 
 /// creates swap chain images, views and everything that depends 
@@ -1271,13 +1228,13 @@ void cleanup() {
 //
 /// fuck make dependencies explicit
 /// fuck make return values explicit!
-void reinit_chain_and_dependencies() {
+void reinit_chain_and_dependencies(int width, int height) {
     bool first_run = chain_ == nullptr;
     dbg("reinit_chain_and_dependencies()\n first_run %d", first_run);
 
     if (!first_run) clean_swapchain();
 
-    init_swap_chain(physical_device_, surface_, window_, device_, &extent_);
+    init_swap_chain(physical_device_, device_, surface_, width, height, &extent_);
 
     init_chain_views(device_, n_chain_images_, chain_images_, chain_views_);
 
@@ -1425,27 +1382,27 @@ void init_vertex_index_buffer( VkPhysicalDevice pdev, VkDevice dev,
     vkUnmapMemory(dev, *vertex_idx_buf_mem);
 }
 
-void init_graphics(bool enable_validation) {
-    dbg("init_graphics\n");
+void init_rendering( GLFWwindow* window,
+        //// fuck the ui_state should at least be const
+                     bool enable_validation, Ui_State *ui_state )
+{
+    dbg("init_rendering(..) ");
+    ui_state_ = ui_state;
 
-    init_glfw_window(); /// fuck does this have to come first?
+    uint32_t n_exts = 0; const char **exts;
+    exit_if(! (exts = glfwGetRequiredInstanceExtensions(&n_exts) ) );
 
-    uint32_t n_ext = 0;
-    const char** exts;
-    exts = glfwGetRequiredInstanceExtensions(&n_ext);
+    init_instance(enable_validation, n_exts, exts, &instance_);
 
-    if (!exts)
-        err_exit("glfwGetRequiredInstanceExtensions failed");
+    static VkDebugUtilsMessengerEXT debug_messenger = NULL;
+    if (enable_validation) init_debug_msgs(instance_, &debug_messenger);
 
-    init_instance(enable_validation, n_ext, exts, &instance_);
-
-    if (enable_validation) init_debug_msgs(instance_, &debug_messenger_);
-
-    dbg("glfwCreateWindowSurface\n");
-    exit_if( glfwCreateWindowSurface(instance_, window_, NULL, &surface_) );
+    exit_if( glfwCreateWindowSurface(instance_, window, NULL, &surface_) );
 
     select_physical_device(surface_, instance_,
                            q_family_indices_, &present_mode_, &physical_device_);
+
+    //// until here can go to main? this can all be removed
 
     /// a logical device is a collection of activated features from a physical device:
     ///  i.e. queue_families, device extensions
@@ -1471,10 +1428,8 @@ void init_graphics(bool enable_validation) {
 
     init_descriptor_set_layout(&descriptor_set_layout_);
 
-
     // fuck args and return vals
-    reinit_chain_and_dependencies();
-
+    reinit_chain_and_dependencies(ui_state_->w, ui_state_->h);
 
     init_semaphores(device_);
 }
@@ -1486,8 +1441,8 @@ void updateUniformBuffer(uint32_t currentImage) {
     UBO ubo;
     double t = glfwGetTime();
     float t_ =  sin(t);
-    float t2_ =  sin(2*glfwGetTime());
-    float t7_ =  sin(7*glfwGetTime());
+    float t2_ =  sin(2*t);
+    float t7_ =  sin(7*t);
     float aspect_ratio = extent_.width/(float) extent_.height;
 //     float clipnear = 0.09f; /// fuck, what is good?
 //     float clipfar  = 10.0f;
@@ -1507,8 +1462,10 @@ void updateUniformBuffer(uint32_t currentImage) {
     quaternion qrotx;
     quaternion qroty;
     quaternion qrotz;
+
     eulerquat(0.5*t, 1.0, 0.0, 0.0, qrotx);
     eulerquat(0.5*t, 0.0, 1.0, 0.0, qroty);
+//     eulerquat(0.001*ui_state_->dx, 0.0, 1.0, 0.0, qroty);
     eulerquat(0.5*t, 0.0, 0.0, 1.0, qrotz);
 
     quatrot_mat4(qrotx, rotx, rotx);
@@ -1516,17 +1473,7 @@ void updateUniformBuffer(uint32_t currentImage) {
     quatrot_mat4(qrotz, rotz, rotz);
 
 //     printquat(qrotx);
-//     printquat(qroty);
-//     printquat(qrotz);
-
-//     dbg("% f\n", 0.5*t);
-//     printf("\n");
 //     printmat4(rotx);
-//     printf("\n");
-//     printmat4(roty);
-//     printf("\n");
-//     printmat4(rotz);
-//     printf("\n");
 
     cpmat4(rotz, ubo.M);
 
@@ -1575,8 +1522,9 @@ void draw() {
                                 &idx);
 
     if (res == VK_ERROR_OUT_OF_DATE_KHR) {
-        dbg("out of draw() at vkAcquireNextImageKHR\n");
-        reinit_chain_and_dependencies();
+        /// fuck this can as well happen in the glfw callback
+        dbg("draw() VK_ERROR_OUT_OF_DATE_KHR early out\n");
+        reinit_chain_and_dependencies(ui_state_->w, ui_state_->h);
         return;
     }
     else 
@@ -1633,7 +1581,8 @@ void draw() {
 
     if (res == VK_ERROR_OUT_OF_DATE_KHR || res == VK_SUBOPTIMAL_KHR) {
         dbg("out of draw() at vkQueuePresentKHR\n");
-        reinit_chain_and_dependencies();
+        reinit_chain_and_dependencies(ui_state_->w, ui_state_->h);
+        //// fuck no return from here?
     }
     else if (res != VK_SUCCESS)
         err_exit("vkQueuePresentKHR() != VK_SUCCESS");
