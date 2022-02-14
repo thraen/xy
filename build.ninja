@@ -1,7 +1,7 @@
 rule cc
     depfile = $out.d
     deps = gcc
-    command = gcc -MMD -MF $out.d $cxx_flags -c -o $out $in
+    command = gcc -MMD -MF $out.d $c_flags -c -o $out $in
 
 rule cxx
     depfile = $out.d
@@ -16,7 +16,7 @@ rule link
 
 ### thrgenerated
 ld_flags  = -lvulkan -lglfw  
-cxx_flags =  -O1   -std=c++2a -Wall -Wno-sign-compare -fdiagnostics-color  
+cxx_flags =  -O1   -Wno-unused-function -Wno-unused-variable -std=c++2a -Wall -Wno-sign-compare -fdiagnostics-color  
 c_flags   =  -O1   -Wall -Wno-sign-compare -fdiagnostics-color  
 build frag.spv: cshader frag.frag
 build vert.spv: cshader vert.vert

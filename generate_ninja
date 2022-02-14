@@ -26,7 +26,10 @@ function write_target() {
 }
 
 # -fno-stack-protector
+### fuck try some time with no Wno-unused
 common_cxx_flags="
+-Wno-unused-function
+-Wno-unused-variable
 -std=c++2a
 -Wall
 -Wno-sign-compare
@@ -44,7 +47,8 @@ dbg_flags=" -g -O0 -DDEBUG "
 Ndbg_flags=" -O1 " ## fuck: everything > O1 crashes when validation layers are used!
 
 # ld_flags = -lglfw -lvulkan -ldl -lpthread -lX11 -lXxf86vm -lXrandr -lXi
-ld_flags=" -lm -lvulkan -lglfw "
+# -lm  
+ld_flags="-lvulkan -lglfw "
 
 xy_cxx_src="
 main.cpp
