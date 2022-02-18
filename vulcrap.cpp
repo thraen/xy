@@ -270,7 +270,7 @@ vec3 *vertex_colours_; // fuck struct
 vec2 *uvs_; // fuck struct
 int n_vertex_idxs_; uint16_t *vertex_indices_;
 
-void fuck_model( int *nv,  vec3 **vertices,
+void init_model( int *nv,  vec3 **vertices,
                            vec3 **colours,
                            vec2 **uvs,
                  int *nvi, uint16_t **vertex_indices )
@@ -283,8 +283,6 @@ void fuck_model( int *nv,  vec3 **vertices,
     *colours = vertex_colours__;
     *uvs = vertex_uvs__;
 
-
-    /*
     char *_vertices; char *_vertex_indices; char *_colours; char *_uvs;
 
     char *dat;
@@ -292,14 +290,16 @@ void fuck_model( int *nv,  vec3 **vertices,
 //     load_model("models/BoxTextured.glb",
 //     load_model("models/cube.glb",
 //     load_model("models/square.glb",
+            //// fuck colors are normals
                 nv,  &_vertices, &_colours, &_uvs,
                 nvi, &_vertex_indices,
                 &dat );
     *vertices = (vec3  *)  _vertices;
-//     *colours  = (vec3  *)  _colours;
+    *colours  = (vec3  *)  _colours;
     *uvs      = (vec2  *)  _uvs;
     *vertex_indices = (uint16_t *) _vertex_indices;
-//     brk
+
+    /*
     */
 }
 
@@ -585,8 +585,8 @@ void init_pipeline( VkDevice dev,
         .rasterizerDiscardEnable  = VK_FALSE,
         .polygonMode              = VK_POLYGON_MODE_FILL, //  here
 //         .polygonMode              = VK_POLYGON_MODE_LINE, //  here
-//         .cullMode                 = VK_CULL_MODE_BACK_BIT,
-        .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
+        .cullMode                 = VK_CULL_MODE_BACK_BIT,
+//         .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
 //         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE,
         .depthBiasEnable          = VK_FALSE,
@@ -1412,7 +1412,7 @@ void init_rendering( GLFWwindow* window,
     init_renderpass(device_);
 
     /// fuck what shall we do with the bufmem
-    fuck_model(&n_vertices_, &vertices_, &vertex_colours_, &uvs_, 
+    init_model(&n_vertices_, &vertices_, &vertex_colours_, &uvs_, 
                &n_vertex_idxs_, &vertex_indices_);
 
     init_vertex_buffer( physical_device_, device_,
@@ -1441,23 +1441,18 @@ void updateUniformBuffer(uint32_t currentImage) {
     UBO ubo;
     double t = glfwGetTime();
     float t_ =  sin(t);
-    float t2_ =  sin(2*t);
-    float t7_ =  sin(7*t);
+//     float t2_ =  sin(2*t);
+//     float t7_ =  sin(7*t);
     float aspect_ratio = extent_.width/(float) extent_.height;
 //     float clipnear = 0.09f; /// fuck, what is good?
 //     float clipfar  = 10.0f;
 //     float fov = halfpi;
 //     /// 
 
-    load_id4(ubo.M);
-
     mat4 rotx, roty, rotz;
     load_id4(rotx);
     load_id4(roty);
     load_id4(rotz);
-//     ubo.M[1][1] = 0.5;
-//     ubo.M[2][2] = 0.5;
-//     ubo.M[3][3] = 0.5;
 
     quaternion qrotx;
     quaternion qroty;
@@ -1475,25 +1470,43 @@ void updateUniformBuffer(uint32_t currentImage) {
 //     printquat(qrotx);
 //     printmat4(rotx);
 
-    cpmat4(rotz, ubo.M);
+    load_id4(ubo.M);
+    ubo.M[0][0] = 0.25;
+    ubo.M[1][1] = 0.25;
+    ubo.M[2][2] = 0.25;
+//     cpmat4(rotz, ubo.M);
 
-//     quatrot_mat4(qrotx, ubo.M, ubo.M);
+    quatrot_mat4(qrotx, ubo.M, ubo.M);
 //     ubo.M[1][0] *= -1;
 //     ubo.M[1][2] *= -1;
 //     printmat4(ubo.M);
 
+
+//     dbg("\n");
+//     printmat4(ubo.V);
+//     quatrot_mat4(ui_state_->camera_ori, ubo.V, ubo.V);
+//     quatrot_mat4(qrotx, ubo.V, ubo.V);
+//     printmat4(ubo.V);
+//     dbg("\n");
+
+
 //     vec3 t {2*t2_,3*t7_,5.f+5.f*t_};
 //     float z = 1.0f+0.95f*t_;
 //
-    float z = 0.5f+0.35f*t_;
+
+    float z = 5.0f+5.11f*t_;
+//     float z = ui_state_->camera_pos[2];
     vec3 v {0.0,0.0,z};
     load_translation(v, ubo.V);
-//     load_id4(ubo.V);
-//     dbg("% f\n", z);
+    dbg("% f\n", z);
 
     /// wrong !
-//     load_perspective(aspect_ratio, 10.0f, 0.1f, ubo.P); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
-    load_perspective(aspect_ratio, 0.1f, 10.9f, ubo.P); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
+    load_perspective(aspect_ratio, 0.01f, 100.0f, ubo.P); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
+
+    mat4 PVM;  load_zero4(PVM);
+    mul_m44__(ubo.P, ubo.V, PVM);
+    mul_m44__(PVM, ubo.M, PVM);
+    cpmat4(PVM, ubo.M);
 
 //     UniformBufferObject fubo{};
 //     fubo.model = rotate(glm::mat4(1.0f), t_ * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));

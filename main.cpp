@@ -34,6 +34,7 @@ void on_framebuffer_resize(GLFWwindow* window, int width, int height) {
     up->w = width; up->h = height;
 }
 
+/// fuck input output globals
 void init_glfw_window() {
     dbg("init_glfw_window()\n");
     if (!glfwInit())
@@ -53,12 +54,19 @@ void init_glfw_window() {
     glfwSetKeyCallback(window_, on_key);
     glfwSetMouseButtonCallback(window_, on_mouse_button);
     glfwSetCursorPosCallback(window_, on_mouse_move);
+    glfwSetScrollCallback(window_, on_mouse_scroll);
 }
 
 int main(int argc, char** argv) {
     ///fuck rename
     // fuck parse args for enable-validation
     int enable_validation = true;
+
+    ui_state_ = { .should_quit=false,
+                  .mouse_mode = 0,
+                  .camera_pos = {0, 0, 0},
+                  .camera_ori = {1.0, 0.0, 0.0, 0.0},
+    };
 
     init_glfw_window(); /// fuck does this have to come first?
 

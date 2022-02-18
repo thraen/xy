@@ -1,5 +1,4 @@
-#ifndef THRAEN_MATRIX_O__H
-#define THRAEN_MATRIX_O__H
+#pragma once
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
@@ -55,6 +54,7 @@ typedef vec4 quaternion;
 // }
 
 /// fuck do this with escape sequences. 
+static 
 void printm4(const mat4 m) {
     for (int i=0; i<4; ++i) {
         for (int j=0; j<4; ++j) {
@@ -162,6 +162,7 @@ static inline void cpmat4(mat4 s, mat4 d)  {
     memcpy(d, s, 16*sizeof(float)); /// fuck optimize
 }
 
+static
 void load_id4(mat4 m) {
     mat4 tmp = { { 1, 0, 0, 0 }, { 0, 1, 0, 0 }, { 0, 0, 1, 0 }, { 0, 0, 0, 1 }, };
     cpmat4(tmp, m);
@@ -169,7 +170,7 @@ void load_id4(mat4 m) {
 
 __attribute__((optimize("unroll-loops"))) /// fuck does that even help?
 static inline
-void mul_v4(const vec4 v, float s, vec4 dst) {
+void mul_v4s(const vec4 v, float s, vec4 dst) {
     /// al the same.
 //     float d0 = v[0]*s;
 //     float d1 = v[1]*s;
@@ -206,131 +207,15 @@ void mulgleich_v4_in(const float s, vec4 dst) {
 __attribute__((optimize("unroll-loops"))) /// fuck does that even help?
 static inline
 void add_v4(const vec4 v, const vec4 w, vec4 dst) {
-//     for (int i=4; i--;) {
-//         dst[i] = v[i] + w[i];
-//     }
-
-    for (int i=0; i<4;++i) {
+    for (int i=0; i<4;++i)
         dst[i] = v[i] + w[i];
-    }
-
-//     dst[0] = v[0];
-//     dst[1] = v[1];
-//     dst[2] = v[2];
-//     dst[3] = v[3];
-
-//     dst[0]+=w[0];
-//     dst[1]+=w[1];
-//     dst[2]+=w[2];
-//     dst[3]+=w[3];
-
 }
 
-//// fuck wrong transposed! just for measurements here
+//// attention: this was written in row-first index notation.
+//// To account for column-first convention here, function arguments
+//// are switched
 static inline
-void mul44_(const mat4 m, const mat4 n, mat4 dst)
-{
-    dst[0][0] = 
-      m[0][0] * n[0][0] 
-    + m[0][1] * n[1][0]
-    + m[0][2] * n[2][0]
-    + m[0][3] * n[3][0];
-
-    dst[0][1] = 
-      m[0][0] * n[0][1] 
-    + m[0][1] * n[1][1]
-    + m[0][2] * n[2][1]
-    + m[0][3] * n[3][1];
-
-    dst[0][2] = 
-      m[0][0] * n[0][2] 
-    + m[0][1] * n[1][2]
-    + m[0][2] * n[2][2]
-    + m[0][3] * n[3][2];
-
-    dst[0][3] = 
-      m[0][0] * n[0][3] 
-    + m[0][1] * n[1][3]
-    + m[0][2] * n[2][3]
-    + m[0][3] * n[3][3];
-
-    dst[1][0] = 
-      m[1][0] * n[0][0] 
-    + m[1][1] * n[1][0]
-    + m[1][2] * n[2][0]
-    + m[1][3] * n[3][0];
-
-    dst[1][1] = 
-      m[1][0] * n[0][1] 
-    + m[1][1] * n[1][1]
-    + m[1][2] * n[2][1]
-    + m[1][3] * n[3][1];
-
-    dst[1][2] = 
-      m[1][0] * n[0][2] 
-    + m[1][1] * n[1][2]
-    + m[1][2] * n[2][2]
-    + m[1][3] * n[3][2];
-
-    dst[1][3] = 
-      m[1][0] * n[0][3] 
-    + m[1][1] * n[1][3]
-    + m[1][2] * n[2][3]
-    + m[1][3] * n[3][3];
-
-    dst[2][0] = 
-      m[2][0] * n[0][0] 
-    + m[2][1] * n[1][0]
-    + m[2][2] * n[2][0]
-    + m[2][3] * n[3][0];
-
-    dst[2][1] = 
-      m[2][0] * n[0][1] 
-    + m[2][1] * n[1][1]
-    + m[2][2] * n[2][1]
-    + m[2][3] * n[3][1];
-
-    dst[2][2] = 
-      m[2][0] * n[0][2] 
-    + m[2][1] * n[1][2]
-    + m[2][2] * n[2][2]
-    + m[2][3] * n[3][2];
-
-    dst[2][3] = 
-      m[2][0] * n[0][3] 
-    + m[2][1] * n[1][3]
-    + m[2][2] * n[2][3]
-    + m[2][3] * n[3][3];
-
-    dst[3][0] = 
-      m[3][0] * n[0][0] 
-    + m[3][1] * n[1][0]
-    + m[3][2] * n[2][0]
-    + m[3][3] * n[3][0];
-
-    dst[3][1] = 
-      m[3][0] * n[0][1] 
-    + m[3][1] * n[1][1]
-    + m[3][2] * n[2][1]
-    + m[3][3] * n[3][1];
-
-    dst[3][2] = 
-      m[3][0] * n[0][2] 
-    + m[3][1] * n[1][2]
-    + m[3][2] * n[2][2]
-    + m[3][3] * n[3][2];
-
-    dst[3][3] = 
-      m[3][0] * n[0][3] 
-    + m[3][1] * n[1][3]
-    + m[3][2] * n[2][3]
-    + m[3][3] * n[3][3];
-}
-
-///// fuck this one is transposed! it's written in row-first indexing notatoin
-/////  but fast
-static inline
-void mul44__(mat4 m, mat4 n, mat4 dst)
+void mul_m44__(mat4 n, mat4 m, mat4 dst)
 {
     float 
         m00 = m[0][0] , m01 = m[0][1] , m02 = m[0][2] , m03 = m[0][3] ,
@@ -453,6 +338,7 @@ void mul44__(mat4 m, mat4 n, mat4 dst)
              { a03, a13, a23, a33 }, }
 
 
+static
 void load_translation(vec3 v, mat4 dst) { //NOLINT
     mat4 m = _mat4(                                         \
                        1.0f,    0.0f,    0.0f,    v[0],     \
@@ -464,67 +350,39 @@ void load_translation(vec3 v, mat4 dst) { //NOLINT
     cpmat4(m, dst);
 }
 
+static
 void load_perspective( float aspect_ratio,
                        float clip_near, float clip_far,
                        mat4 dst )
 {
-    float f = clip_far; float n = clip_near;
+    float fov = quarterpi;
+    float xx  = 1/tanf(fov * 0.5f)* 1.0f;
+    float yy  = 1/tanf(fov * 0.5f)* aspect_ratio;
 
-    float xx   = 1.0f;
-    float yy   = aspect_ratio;
+    const float f = clip_far; const float n = clip_near;
     float _dfn = 1/(f-n);
 
-    mat4 m = _mat4(                                         \
-                        xx ,    0.0f,    0.0f,    0.0f,     \
-                       0.0f,     yy ,    0.0f,    0.0f,     \
-                       0.0f,    0.0f,    0.03f,   -0.01f,     \
-                       0.0f,    0.0f,    1.0f,    0.0f      \
+    mat4 m = _mat4(                                             \
+                         xx ,     0.0f,     0.0f,     0.0f,     \
+                        0.0f,      yy ,     0.0f,     0.0f,     \
+                        0.0f,     0.0f,    f*_dfn ,-f*n*_dfn,   \
+                        0.0f,     0.0f,     1.0f,     0.0f      \
                   );
-    /*
-    mat4 m = _mat4(                                         \
-                        xx ,    0.0f,    0.0f,    0.0f,     \
-                       0.0f,     yy ,    0.0f,    0.0f,     \
-                       0.0f,    0.0f,    _dfn,  -n*_dfn,    \
-                       0.0f,    0.0f,    1.0f,    0.0f      \
-                  );
-
-    */
-    /*
-    mat4 m = _mat4(                                         \
-                       n* xx ,    0.0f,    0.0f,    0.0f,     \
-                       0.0f,    n* yy ,    0.0f,    0.0f,     \
-                       0.0f,    0.0f,   n* _dfn,   f*n*_dfn,    \
-                       0.0f,    0.0f,    1.0f,    0.0f      \
-                  );
-
-*/
     cpmat4(m, dst);
 }
 
-
-/// fuck optimize
+/// fuck optimize, fuck unsafe for mul(a, b, a)
 __attribute__((optimize("unroll-loops"))) /// fuck does that even help? - yes, it does. 
 static inline
-void mul44(mat4 m, mat4 n, mat4 dst) {
+void mul_m44(const mat4 m, const mat4 n, mat4 dst) {
     //// with index column first, we have:
     /// (A⋅B)₀ = (A⋅B)⋅e₀ =  A⋅(B⋅e₀) = A⋅B₀ =  A₀b₀₀ + A₁b₀₁ + A₂b₀₂ + A₃b₀₃  
-
-//     vec4 tmp;
-//     for (int j=4;j--;) {
-//         int i=3;
-//         mul_v4(m[i], n[j][i], dst[j]);
-//         for (;i--;) {
-//             mul_v4(m[i], n[j][i], tmp);
-//             add_v4(dst[j], tmp , dst[j]);
-//         }
-//     }
-
     vec4 tmp;
     for (int j=0;j<4;++j) {
         int i=0;
-        mul_v4(m[i], n[j][i], dst[j]);
+        mul_v4s(m[i], n[j][i], dst[j]);
         for (i=1;i<4;++i) {
-            mul_v4(m[i], n[j][i], tmp);
+            mul_v4s(m[i], n[j][i], tmp);
             add_v4(dst[j], tmp , dst[j]);
         }
     }
@@ -535,4 +393,3 @@ static void load_zero4(mat4 m) {
 }
 
 #pragma GCC diagnostic pop
-#endif

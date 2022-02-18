@@ -542,7 +542,7 @@ void get_ptr(const Gltf *g, char *dat, int accessor_idx, int *n, char **ptr)
 }
 
 void load_model( const char *fn,
-                 int *n_vertices, char **vertices, char **colours, char **uvs,
+                 int *n_vertices, char **vertices, char **normal, char **uvs,
                  int *n_vertex_idxs, char **vertex_idxs,
                  char **dat ) 
 {
@@ -600,8 +600,8 @@ void load_model( const char *fn,
     get_ptr(&gltf, *dat, m.primitives[0].attributes.POSITION,
             n_vertices, vertices);
 
-//     get_ptr(&gltf, *dat, m.primitives[0].attributes.NORMAL,
-//             n_vertices, colours); // fuck öm
+    get_ptr(&gltf, *dat, m.primitives[0].attributes.NORMAL,
+            n_vertices, normal);
 
     get_ptr(&gltf, *dat, m.primitives[0].attributes.TEXCOORD_n,
             n_vertices, uvs);

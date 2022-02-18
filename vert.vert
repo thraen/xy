@@ -43,10 +43,11 @@ void main() {
 
     vec4 tmp = vec4(in_pos, 1.0);
 
-//     gl_Position = ubo.M*tmp;
+    gl_Position = ubo.M*tmp;
+
 //     gl_Position = ubo.V*tmp;
 
-    gl_Position = ubo.V* ubo.M *tmp;
+//     gl_Position = ubo.V* ubo.M *tmp;
 
 //     gl_Position = ubo.P*ubo.M*tmp;
 

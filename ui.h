@@ -2,15 +2,19 @@
 
 //// fuck not in header
 #include "globals.h"
+#include "matrix.h"
+
 #include <GLFW/glfw3.h>
+
 
 typedef struct Ui_State {
     int w;
     int h;
     int should_quit;
     int mouse_mode; /// fuck make a enum
-    double dx;
-    double dy;
+
+    vec3 camera_pos;
+    quaternion camera_ori; 
 } Ui_State;
 
 static
@@ -19,16 +23,31 @@ void on_mouse_move( GLFWwindow* window,
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
 
+    /// fuck out of window, etc
 static double last_x = -1;
 static double last_y = -1;
 
     dbg("%4.1f, %4.1f  ", last_x, last_y);
     dbg("%4.1f, %4.1f\n", x, y);
 
-    if (ui->mouse_mode == 1) {
-        ui->dx = (last_x - x); // / (float) ui->w;
-        ui->dy = (last_y - y); // / (float) ui->h;
-        dbg("%f, %f\n", ui->dx, ui->dy);
+    if (ui->mouse_mode == 0) {
+        double dx = (last_x - x); // / (float) ui->w;
+        double dy = (last_y - y); // / (float) ui->h;
+
+        //// fuck not recreate
+        quaternion qrotx;
+        eulerquat(0.01*dx, 0.0, 1.0, 0.0, qrotx);
+
+        quaternion qroty;
+        eulerquat(0.01*dy, 1.0, 0.0, 0.0, qroty);
+
+        mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
+//         mul_quat(qroty, ui->camera_ori, ui->camera_ori);
+
+//         quatrot_mat4(qrotx, 
+//         ui->dx = (last_x - x); // / (float) ui->w;
+//         ui->dy = (last_y - y); // / (float) ui->h;
+//         dbg("%f, %f\n", ui->dx, ui->dy);
     }
 
     last_x = x;
@@ -37,6 +56,15 @@ static double last_y = -1;
 //     double cursor_x, cursor_y;
 //     glfwGetCursorPos(window, &cursor_x, &cursor_y);
 //     dbg("cursor_x %f, cursor_y %f", cursor_x, cursor_y);
+}
+
+static
+void on_mouse_scroll( GLFWwindow* window,
+                      double xoffset, double yoffset)
+{
+    Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
+//     dbg("on_mouse_scroll %f %f", xoffset, yoffset);
+    ui->camera_pos[2] += yoffset*0.01;
 }
 
 static
