@@ -19,17 +19,6 @@ static Ui_State *ui_;
 
 #include <string.h> // memcopy
 
-/// fuck fuckfuck FUCK
-// #define GLM_FORCE_RADIANS
-// #define GLM_FORCE_DEPTH_ZERO_TO_ONE
-// #include <glm/glm.hpp>
-// #include <glm/gtc/matrix_transform.hpp>
-// struct UniformBufferObject {   
-//     alignas(16) glm::mat4 model;
-//     alignas(16) glm::mat4 view;
-//     alignas(16) glm::mat4 proj;
-// };
-
 
 ////
 //// Conventions:  fuck fill this. 
@@ -1482,17 +1471,9 @@ void updateUniformBuffer(uint32_t currentImage) {
     mul_m44__(PVM, ubo.M, PVM);
     cpmat4(PVM, ubo.M);
 
-//     UniformBufferObject fubo{};
-//     fubo.model = rotate(glm::mat4(1.0f), t_ * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-//     fubo.view = glm::translate(glm::mat4(1.0f),glm::vec3(0.0f, 0.0f,-2.0));
-// ///     fubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-//     fubo.proj = glm::perspective((float) halfpi, aspect_ratio, 0.1f, 10.0f);
-//     fubo.proj[1][1] *= -1;
-
     void *data;
     vkMapMemory(device_, uniform_bufs_mem_[currentImage], 0, sizeof(UBO), 0, &data);
 
-//     memcpy(data, &fubo, sizeof(UBO));
     memcpy(data, &ubo, sizeof(UBO));
 
     vkUnmapMemory(device_, uniform_bufs_mem_[currentImage]);
