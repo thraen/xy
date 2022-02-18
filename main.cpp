@@ -62,11 +62,7 @@ int main(int argc, char** argv) {
     // fuck parse args for enable-validation
     int enable_validation = true;
 
-    ui_state_ = { .should_quit=false,
-                  .mouse_mode = 0,
-                  .camera_pos = {0, 0, 0},
-                  .camera_ori = {1.0, 0.0, 0.0, 0.0},
-    };
+    init_ui_state(&ui_state_);
 
     init_glfw_window(); /// fuck does this have to come first?
 

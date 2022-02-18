@@ -1146,7 +1146,6 @@ void createTextureSampler(VkDevice dev, VkSampler *sampler) {
     exit_if( vkCreateSampler(dev, &samplerInfo, nullptr, sampler) );
 }
 
-
 void clean_swapchain() {
     vkDeviceWaitIdle(device_);
 

@@ -6,7 +6,6 @@
 
 #include <GLFW/glfw3.h>
 
-
 typedef struct Ui_State {
     int w;
     int h;
@@ -16,6 +15,16 @@ typedef struct Ui_State {
     vec3 camera_pos;
     quaternion camera_ori; 
 } Ui_State;
+
+static
+void init_ui_state(Ui_State *ui) {
+    *ui = {
+        .should_quit = false,
+        .mouse_mode  = 0,
+        .camera_pos  = {0, 0, 0},
+        .camera_ori  = {1.0, 0.0, 0.0, 0.0},
+    };
+}
 
 static
 void on_mouse_move( GLFWwindow* window,
