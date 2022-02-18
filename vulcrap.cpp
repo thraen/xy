@@ -78,7 +78,7 @@ static VkFramebuffer    framebuffers_[BUFSIZE_CHAIN]; // one framebuffer per ima
 static VkCommandBuffer  cmdbuffers_[BUFSIZE_CHAIN]; /// one cmd buffer per frame buffer in chain
 
 static uint32_t q_family_indices_[2] = {
-    /// enum {graphics, presenting};
+    /// there's an enum {graphics, presenting};
     [graphics]   = UINT32_MAX,
     [presenting] = UINT32_MAX
 };
@@ -108,19 +108,6 @@ static VkFence chain_fence_[BUFSIZE_CHAIN]; /// fence chain images against being
 
 static int frame_ = 0; /// the frame of the N_FLYING_FRAMES we are currently operating on
 
-/// fuck make these structs?
-static VkBuffer vertex_buf_;
-static VkDeviceMemory vertex_buf_mem_; ////fuck make one big memory block large enough
-
-static VkBuffer colour_buf_;
-static VkDeviceMemory colour_buf_mem_;
-
-static VkBuffer uv_buf_;
-static VkDeviceMemory uv_buf_mem_;
-
-static VkBuffer vertex_idx_buf_;
-static VkDeviceMemory vertex_idx_buf_mem_;
-
 /// fuck array of above structs?
 static VkBuffer uniform_bufs_[BUFSIZE_CHAIN]; // fuck why per image?
 static VkDeviceMemory uniform_bufs_mem_[BUFSIZE_CHAIN]; /// fuck we should probably allocate once for all
@@ -140,13 +127,6 @@ struct UBO {
     mat4 M;
     mat4 V;
     mat4 P;
-};
-
-// fuck
-struct Vertex {
-    vec3 pos; // fuck should the attributes be interleaved like this? I think not
-    vec3 col;
-    vec2 uv;
 };
 
 enum BindingN { VERTEX_BINDING = 0, COLOUR_BINDING = 1, UV_BINDING = 2 };
@@ -192,87 +172,48 @@ const VkVertexInputAttributeDescription attribute_description[3] = {
     }, 
 };
 
-vec3 vertex_colours__[] = {
-    { 1.0,  0.0,  0.0 }, 
-    { 1.0,  0.0,  0.0 }, 
-    { 1.0,  0.0,  0.0 }, 
-    { 1.0,  0.0,  0.0 }, 
-
-    { 0.0,  1.0,  0.0 }, 
-    { 0.0,  1.0,  0.0 }, 
-    { 0.0,  1.0,  0.0 }, 
-    { 0.0,  1.0,  0.0 }, 
-
-    { 0.0,  0.0,  1.0 }, 
-    { 0.0,  0.0,  1.0 }, 
-    { 0.0,  0.0,  1.0 }, 
-    { 0.0,  0.0,  1.0 }, 
-};
-
-vec2 vertex_uvs__[] = {
-     {1.0, 0.0} ,
-     {0.0, 0.0} ,
-     {0.0, 1.0} ,
-     {1.0, 1.0} ,
-
-     {1.0, 0.0} ,
-     {0.0, 0.0} ,
-     {0.0, 1.0} ,
-     {1.0, 1.0} ,
-
-     {1.0, 0.0} ,
-     {0.0, 0.0} ,
-     {0.0, 1.0} ,
-     {1.0, 1.0} ,
-};
-
-const float zn__ = -0.1 + 0.0;
-const float z0__ =  0.0 + 0.0;
-const float zf__ =  0.1 + 0.0;
-
-vec3 vertices__[] = {
-    {-0.2 -0.3, -0.1, zn__ },
-    { 0.2 -0.3, -0.1, zn__ },
-    { 0.2 -0.3,  0.1, zn__ },
-    {-0.2 -0.3,  0.1, zn__ },
-
-    {-0.2 +0.0, -0.2, z0__ },
-    { 0.2 +0.0, -0.2, z0__ },
-    { 0.2 +0.0,  0.0, z0__ },
-    {-0.2 +0.0,  0.0, z0__ },
-
-    {-0.2 +0.3, -0.1, zf__ },
-    { 0.2 +0.3, -0.1, zf__ },
-    { 0.2 +0.3,  0.1, zf__ },
-    {-0.2 +0.3,  0.1, zf__ },
-};
-
-uint16_t vertex_indices__[] = {
-    0, 1, 2, 2, 3, 0,
-    4, 5, 6, 6, 7, 4,
-    8, 9,10,10,11, 8,
-};
-
 int n_vertices_;
 vec3 *vertices_; // fuck struct
-vec3 *vertex_colours_; // fuck struct
+vec3 *normals_; // fuck struct
 vec2 *uvs_; // fuck struct
+
 int n_vertex_idxs_; uint16_t *vertex_indices_;
 
+/// fuck make these structs?
+static VkBuffer vertex_buf_;
+static VkDeviceMemory vertex_buf_mem_; ////fuck make one big memory block large enough
+
+static VkBuffer normal_buf_;
+static VkDeviceMemory normal_buf_mem_;
+
+static VkBuffer uv_buf_;
+static VkDeviceMemory uv_buf_mem_;
+
+static VkBuffer vertex_idx_buf_;
+static VkDeviceMemory vertex_idx_buf_mem_;
+
+// struct model {
+//     int *nv;
+//     vec3 *vertices;
+//     vec3 *normals;
+//     vec2 *uvs;
+//     void *memory_fuck;
+// }
+
 void init_model( int *nv,  vec3 **vertices,
-                           vec3 **colours,
+                           vec3 **normals,
                            vec2 **uvs,
                  int *nvi, uint16_t **vertex_indices )
 {
-    *nv=arrlen(vertices__);
-    *vertices = vertices__;
-    *nvi = arrlen(vertex_indices__);
-    *vertex_indices = vertex_indices__;
+// #include "testvertices.h"
+//     *nv=arrlen(vertices__);
+//     *vertices = vertices__;
+//     *nvi = arrlen(vertex_indices__);
+//     *vertex_indices = vertex_indices__;
+//     *normals = vertex_colours__;
+//     *uvs = vertex_uvs__;
 
-    *colours = vertex_colours__;
-    *uvs = vertex_uvs__;
-
-    char *_vertices; char *_vertex_indices; char *_colours; char *_uvs;
+    char *_vertices; char *_vertex_indices; char *_normals; char *_uvs;
 
     char *dat;
     load_model("models/iko.glb",
@@ -280,11 +221,11 @@ void init_model( int *nv,  vec3 **vertices,
 //     load_model("models/cube.glb",
 //     load_model("models/square.glb",
             //// fuck colors are normals
-                nv,  &_vertices, &_colours, &_uvs,
+                nv,  &_vertices, &_normals, &_uvs,
                 nvi, &_vertex_indices,
                 &dat );
     *vertices = (vec3  *)  _vertices;
-    *colours  = (vec3  *)  _colours;
+    *normals  = (vec3  *)  _normals;
     *uvs      = (vec2  *)  _uvs;
     *vertex_indices = (uint16_t *) _vertex_indices;
 
@@ -292,15 +233,13 @@ void init_model( int *nv,  vec3 **vertices,
     */
 }
 
-
-
 /// fuck globals camel
 /// fuck move to util
 void createImage(uint32_t w, uint32_t h, VkFormat fmt, VkImageTiling tiling,
                  VkImageUsageFlags  usage, VkMemoryPropertyFlags  props,
                  VkImage           *image, VkDeviceMemory        *imageMemory)
 {
-    VkImageCreateInfo imageInfo{
+    VkImageCreateInfo imageInfo {
         .sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
         .imageType     = VK_IMAGE_TYPE_2D,
         .format        = fmt,
@@ -351,8 +290,6 @@ void make_2d_img_view( VkDevice dev,
     };
     exit_if( vkCreateImageView(dev, &info, nullptr, ret) );
 }
-
-
 
 void init_swap_chain( VkPhysicalDevice physical_device,
                       VkDevice     device,
@@ -543,15 +480,15 @@ void init_pipeline( VkDevice dev,
         .primitiveRestartEnable = VK_FALSE,
     };
 
+    /// all this has to be reflected in perspective matrix
     VkViewport viewport{
         .x = 0.0f,
         .y = 0.0f,
         .width  = (float)  extent.width,
-//         .height = (float) -extent.height, //// fuck so that y goes up.
         .height = (float)  extent.height,
-//         .minDepth = -1.0f, /// fuck! this has to be reflected in perspective matrix
-        .minDepth = 0.0f, /// fuck! this has to be reflected in perspective matrix
-        ////////////// fuck for some reason 0-1 is better than -1, 1
+        .minDepth = 0.0f,
+        ////////////// for some reason 0-1 is better than -1, 1
+        //// fuck, and for some reason, -1, 0 is even better. we should do that
         .maxDepth = 1.0f,
     };
 
@@ -577,7 +514,6 @@ void init_pipeline( VkDevice dev,
         .cullMode                 = VK_CULL_MODE_BACK_BIT,
 //         .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
-//         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE,
         .depthBiasEnable          = VK_FALSE,
         .depthBiasConstantFactor  = 0.0f, //  Optional
         .depthBiasClamp           = 0.0f, //  Optional
@@ -636,12 +572,6 @@ void init_pipeline( VkDevice dev,
         .depthTestEnable       = VK_TRUE,
         .depthWriteEnable      = VK_TRUE,
         .depthCompareOp        = VK_COMPARE_OP_LESS,
-//         .depthCompareOp        = VK_COMPARE_OP_LESS_OR_EQUAL,
-//         .depthCompareOp        = VK_COMPARE_OP_NEVER,
-//         .depthCompareOp        = VK_COMPARE_OP_ALWAYS,
-//         .depthCompareOp        = VK_COMPARE_OP_GREATER,
-//         .depthCompareOp        = VK_COMPARE_OP_GREATER_OR_EQUAL,
-//         .depthCompareOp        = VK_COMPARE_OP_EQUAL,
         .depthBoundsTestEnable = VK_FALSE,
         .stencilTestEnable     = VK_FALSE,
     };
@@ -776,10 +706,8 @@ void record_cmdbuffers(
         {
             vkCmdBindPipeline(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
 
-            /// fuck it doens't work
-            VkBuffer bufs[] = {vertex_buf, colour_buf_, uv_buf_}; /// fuck globals
-//             brk
-//             VkDeviceSize offsets[] = {0, 1, 2};
+            //// fuck globals!
+            VkBuffer bufs[] = {vertex_buf, normal_buf_, uv_buf_}; /// fuck globals
             VkDeviceSize offsets[] = {0, 0, 0};
             vkCmdBindVertexBuffers(cmdbufs[i], 0, arrlen(offsets), bufs, offsets);
 
@@ -1183,8 +1111,8 @@ void vulkan_cleanup() {
     vkDestroyBuffer(device_, vertex_idx_buf_, nullptr);
     vkFreeMemory(device_, vertex_idx_buf_mem_, nullptr);
 
-    vkDestroyBuffer(device_, colour_buf_, nullptr);
-    vkFreeMemory(device_, colour_buf_mem_, nullptr);
+    vkDestroyBuffer(device_, normal_buf_, nullptr);
+    vkFreeMemory(device_, normal_buf_mem_, nullptr);
 
     vkDestroyBuffer(device_, uv_buf_, nullptr);
     vkFreeMemory(device_, uv_buf_mem_, nullptr);
@@ -1309,20 +1237,18 @@ void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) 
     exit_if( vkCreateDescriptorSetLayout(device_, &layout_info, nullptr, descriptor_set_layout) );
 }
 
-//// fuck! init and bind color, uv, tangent, normal buffers
 void init_vertex_buffer( VkPhysicalDevice pdev, VkDevice dev,
                          int nv, const vec3 *vertices,
-                         const vec3 *colours,
-                         const vec2 *uvs,
+                                 const vec3 *normals,
+                                 const vec2 *uvs,
                          VkBuffer *vertex_buf, VkDeviceMemory *vertex_buf_mem,
-                         VkBuffer *colour_buf, VkDeviceMemory *colour_buf_mem,
+                         VkBuffer *normal_buf, VkDeviceMemory *normal_buf_mem,
                          VkBuffer *uv_buf,     VkDeviceMemory *uv_buf_mem
                          )
 {
     VkDeviceSize vertex_size = nv*sizeof(vec3);
-    VkDeviceSize colour_size = nv*sizeof(vec3);
+    VkDeviceSize normal_size = nv*sizeof(vec3);
     VkDeviceSize uv_size     = nv*sizeof(vec2);
-
 
     /// fuck only works with shared memory 
     make_buf(pdev, dev, 
@@ -1331,7 +1257,7 @@ void init_vertex_buffer( VkPhysicalDevice pdev, VkDevice dev,
 
     make_buf(pdev, dev, 
              VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
-             colour_size,  colour_buf, colour_buf_mem);
+             normal_size,  normal_buf, normal_buf_mem);
 
     make_buf(pdev, dev, 
              VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
@@ -1342,9 +1268,9 @@ void init_vertex_buffer( VkPhysicalDevice pdev, VkDevice dev,
     memcpy(data, vertices, vertex_size);
     vkUnmapMemory(dev, *vertex_buf_mem);
 
-    vkMapMemory(dev, *colour_buf_mem, 0, colour_size, 0, &data);
-    memcpy(data, colours, colour_size);
-    vkUnmapMemory(dev, *colour_buf_mem);
+    vkMapMemory(dev, *normal_buf_mem, 0, normal_size, 0, &data);
+    memcpy(data, normals, normal_size);
+    vkUnmapMemory(dev, *normal_buf_mem);
 
     vkMapMemory(dev, *uv_buf_mem, 0, uv_size, 0, &data);
     memcpy(data, uvs, uv_size);
@@ -1400,13 +1326,13 @@ void init_rendering( GLFWwindow* window,
     init_renderpass(device_);
 
     /// fuck what shall we do with the bufmem
-    init_model(&n_vertices_, &vertices_, &vertex_colours_, &uvs_, 
+    init_model(&n_vertices_, &vertices_, &normals_, &uvs_, 
                &n_vertex_idxs_, &vertex_indices_);
 
     init_vertex_buffer( physical_device_, device_,
-                        n_vertices_, vertices_, vertex_colours_, uvs_,
+                        n_vertices_, vertices_, normals_, uvs_,
                         &vertex_buf_, &vertex_buf_mem_,
-                        &colour_buf_, &colour_buf_mem_,
+                        &normal_buf_, &normal_buf_mem_,
                         &uv_buf_, &uv_buf_mem_
                         );
 

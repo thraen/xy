@@ -8,6 +8,8 @@
 /// fuck perhaps make a compilation unit
 
 /// fuck do we need that function? is it one time use
+///// fuck is this like the one described there?
+//// -> https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceMemoryProperties.html
 uint32_t find_memtype( VkPhysicalDevice pdev, uint32_t type_flags,
                        VkMemoryPropertyFlags flags )
 {
@@ -44,8 +46,7 @@ void make_buf( VkPhysicalDevice pdev, VkDevice dev,
     /// fuck, this will only work with shared graphics memory
     int idx = find_memtype(pdev, requirements.memoryTypeBits, props);
 
-    if (idx < 0)
-        err_exit("find_memtype() .. failed");
+    if (idx < 0) err_exit("find_memtype() .. failed");
     
     VkMemoryAllocateInfo alloc_info {
         .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
