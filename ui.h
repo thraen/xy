@@ -39,24 +39,20 @@ static double last_y = -1;
     dbg("%4.1f, %4.1f  ", last_x, last_y);
     dbg("%4.1f, %4.1f\n", x, y);
 
-    if (ui->mouse_mode == 0) {
+    if (ui->mouse_mode == 1) {
         double dx = (last_x - x); // / (float) ui->w;
         double dy = (last_y - y); // / (float) ui->h;
 
         //// fuck not recreate
         quaternion qrotx;
-        eulerquat(0.01*dx, 0.0, 1.0, 0.0, qrotx);
+        eulerquat(0.001*dx, 0.0, 1.0, 0.0, qrotx);
 
         quaternion qroty;
-        eulerquat(0.01*dy, 1.0, 0.0, 0.0, qroty);
+        eulerquat(0.001*-dy, 1.0, 0.0, 0.0, qroty);
 
         mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
-//         mul_quat(qroty, ui->camera_ori, ui->camera_ori);
+        mul_quat(qroty, ui->camera_ori, ui->camera_ori);
 
-//         quatrot_mat4(qrotx, 
-//         ui->dx = (last_x - x); // / (float) ui->w;
-//         ui->dy = (last_y - y); // / (float) ui->h;
-//         dbg("%f, %f\n", ui->dx, ui->dy);
     }
 
     last_x = x;
@@ -73,7 +69,7 @@ void on_mouse_scroll( GLFWwindow* window,
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
 //     dbg("on_mouse_scroll %f %f", xoffset, yoffset);
-    ui->camera_pos[2] += yoffset*0.01;
+    ui->camera_pos[2] += yoffset*0.04;
 }
 
 static

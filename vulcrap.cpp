@@ -8,7 +8,7 @@
 #include "vulkan_util.h"
 
 #include "ui.h"
-static Ui_State *ui_state_;
+static Ui_State *ui_;
 
 ///// fuck which of these we really need? some is in main
 #define VK_USE_PLATFORM_LINUX_KHR    //// #define VK_USE_PLATFORM_WIN32_KHR
@@ -1386,7 +1386,7 @@ void init_rendering( GLFWwindow* window,
                      bool enable_validation, Ui_State *ui_state )
 {
     dbg("init_rendering(..) ");
-    ui_state_ = ui_state;
+    ui_ = ui_state;
 
     uint32_t n_exts = 0; const char **exts;
     exit_if(! (exts = glfwGetRequiredInstanceExtensions(&n_exts) ) );
@@ -1428,7 +1428,7 @@ void init_rendering( GLFWwindow* window,
     init_descriptor_set_layout(&descriptor_set_layout_);
 
     // fuck args and return vals
-    reinit_chain_and_dependencies(ui_state_->w, ui_state_->h);
+    reinit_chain_and_dependencies(ui_->w, ui_->h);
 
     init_semaphores(device_);
 }
@@ -1439,32 +1439,13 @@ void init_rendering( GLFWwindow* window,
 void updateUniformBuffer(uint32_t currentImage) {
     UBO ubo;
     double t = glfwGetTime();
-    float t_ =  sin(t);
-//     float t2_ =  sin(2*t);
-//     float t7_ =  sin(7*t);
-    float aspect_ratio = extent_.width/(float) extent_.height;
-//     float clipnear = 0.09f; /// fuck, what is good?
-//     float clipfar  = 10.0f;
-//     float fov = halfpi;
-//     /// 
 
-    mat4 rotx, roty, rotz;
+    mat4 rotx;
     load_id4(rotx);
-    load_id4(roty);
-    load_id4(rotz);
 
     quaternion qrotx;
-    quaternion qroty;
-    quaternion qrotz;
-
     eulerquat(0.5*t, 1.0, 0.0, 0.0, qrotx);
-    eulerquat(0.5*t, 0.0, 1.0, 0.0, qroty);
-//     eulerquat(0.001*ui_state_->dx, 0.0, 1.0, 0.0, qroty);
-    eulerquat(0.5*t, 0.0, 0.0, 1.0, qrotz);
-
     quatrot_mat4(qrotx, rotx, rotx);
-    quatrot_mat4(qroty, roty, roty);
-    quatrot_mat4(qrotz, rotz, rotz);
 
 //     printquat(qrotx);
 //     printmat4(rotx);
@@ -1473,33 +1454,27 @@ void updateUniformBuffer(uint32_t currentImage) {
     ubo.M[0][0] = 0.25;
     ubo.M[1][1] = 0.25;
     ubo.M[2][2] = 0.25;
-//     cpmat4(rotz, ubo.M);
 
     quatrot_mat4(qrotx, ubo.M, ubo.M);
-//     ubo.M[1][0] *= -1;
-//     ubo.M[1][2] *= -1;
-//     printmat4(ubo.M);
+
+    
+    //// Camera
+
+//     float z = ui_->camera_pos[2];
+//     vec3 v {0.0,0.0,z};
+
+    mat4 Vt1; load_translation(ui_->camera_pos, Vt1);
+
+    load_id4(ubo.V);
+    quatrot_mat4(ui_->camera_ori, ubo.V, ubo.V);
+
+    mul_m44__(ubo.V, Vt1, ubo.V);
 
 
-//     dbg("\n");
-//     printmat4(ubo.V);
-//     quatrot_mat4(ui_state_->camera_ori, ubo.V, ubo.V);
-//     quatrot_mat4(qrotx, ubo.V, ubo.V);
-//     printmat4(ubo.V);
-//     dbg("\n");
+    ///// Perspective
 
-
-//     vec3 t {2*t2_,3*t7_,5.f+5.f*t_};
-//     float z = 1.0f+0.95f*t_;
-//
-
-    float z = 5.0f+5.11f*t_;
-//     float z = ui_state_->camera_pos[2];
-    vec3 v {0.0,0.0,z};
-    load_translation(v, ubo.V);
-    dbg("% f\n", z);
-
-    /// wrong !
+    /// this can be global
+    float aspect_ratio = extent_.width/(float) extent_.height;
     load_perspective(aspect_ratio, 0.01f, 100.0f, ubo.P); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
 
     mat4 PVM;  load_zero4(PVM);
@@ -1536,7 +1511,7 @@ void draw() {
     if (res == VK_ERROR_OUT_OF_DATE_KHR) {
         /// fuck this can as well happen in the glfw callback
         dbg("draw() VK_ERROR_OUT_OF_DATE_KHR early out\n");
-        reinit_chain_and_dependencies(ui_state_->w, ui_state_->h);
+        reinit_chain_and_dependencies(ui_->w, ui_->h);
         return;
     }
     else 
@@ -1593,7 +1568,7 @@ void draw() {
 
     if (res == VK_ERROR_OUT_OF_DATE_KHR || res == VK_SUBOPTIMAL_KHR) {
         dbg("out of draw() at vkQueuePresentKHR\n");
-        reinit_chain_and_dependencies(ui_state_->w, ui_state_->h);
+        reinit_chain_and_dependencies(ui_->w, ui_->h);
         //// fuck no return from here?
     }
     else if (res != VK_SUCCESS)
