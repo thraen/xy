@@ -236,7 +236,6 @@ jsmntok_t *parse_mesh( jsmntok_t *tit, const char *jstring,
         if (!strncmp(key, "name", len)) {
             const char* mesh_name = &jstring[tit->start];
             int len = tit->end - tit->start;
-            dbg("\nfuck name %d fuck this should not contain crap: %.*s\n", len, len, jstring+tit->start);
 
             if(len>MAX_NAME_LENGHT) err_exit("ooh nooo");
             memcpy(&mesh->name, mesh_name, len);
@@ -510,7 +509,6 @@ void show_chunck(Gltf gltf, char *dat) {
         int boff = bv.byteOffset;
         printf("byteOffset %d \n", boff);
         if (acc.componentType == 5126) { // float
-
             float *poo = (float *) &( dat[boff]);
             for (int i=0; i< acc.count; i++) {
                 printf(" ( ");
@@ -520,6 +518,7 @@ void show_chunck(Gltf gltf, char *dat) {
                 printf(") \n");
             }
             printf("\n");
+
         }
         else if(acc.componentType == 5123) {
 
@@ -569,7 +568,7 @@ void load_model( const char *fn,
 
     parse_gltf(tit, jstring, &gltf);
 
-    show_chunck(gltf, *dat);
+//     show_chunck(gltf, *dat);
 
     Mesh m = gltf.meshes[0];
 
@@ -592,11 +591,6 @@ void load_model( const char *fn,
 //     acc = gltf.accessors[ai];
 //     bv = gltf.bufferViews[acc.bufferView];
 
-//     *n_vertices = acc.count;
-//     *vertices   = *dat + bv.byteOffset;
-//     GET_PTR(m.primitives[0].attributes.POSITION,
-//             n_vertices, vertices)
-
     get_ptr(&gltf, *dat, m.primitives[0].attributes.POSITION,
             n_vertices, vertices);
 
@@ -605,6 +599,8 @@ void load_model( const char *fn,
 
     get_ptr(&gltf, *dat, m.primitives[0].attributes.TEXCOORD_n,
             n_vertices, uvs);
+
+    dbg("loaded model. %s with %lu vertices\n", fn, *n_vertices);
 }
 
 
