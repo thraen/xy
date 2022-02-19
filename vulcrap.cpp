@@ -129,7 +129,7 @@ struct UBO {
     mat4 P;
 };
 
-enum BindingN { VERTEX_BINDING = 0, COLOUR_BINDING = 1, UV_BINDING = 2 };
+enum BindingN { VERTEX_BINDING = 0, NORMAL_BINDING = 1, UV_BINDING = 2 };
 
 // fuck move
 const VkVertexInputBindingDescription vertex_bind_description {
@@ -138,8 +138,8 @@ const VkVertexInputBindingDescription vertex_bind_description {
     .inputRate = VK_VERTEX_INPUT_RATE_VERTEX,
 };
 
-const VkVertexInputBindingDescription colour_bind_description {
-    .binding   = COLOUR_BINDING,
+const VkVertexInputBindingDescription normal_bind_description {
+    .binding   = NORMAL_BINDING,
     .stride    = sizeof(vec3),
     .inputRate = VK_VERTEX_INPUT_RATE_VERTEX,
 };
@@ -160,7 +160,7 @@ const VkVertexInputAttributeDescription attribute_description[3] = {
     }, 
     {
         .location = 1,
-        .binding = COLOUR_BINDING,
+        .binding = NORMAL_BINDING,
         .format = VK_FORMAT_R32G32B32_SFLOAT,
         .offset = 0,
     }, 
@@ -179,26 +179,16 @@ vec2 *uvs_; // fuck struct
 
 int n_vertex_idxs_; uint16_t *vertex_indices_;
 
-/// fuck make these structs?
+/// One buffer for all of the meshes' data. 
+///
+/// |           mesh 1           |           mesh 2            |
+/// | vertices | normals | uv .. | vertices | normals | uv ... |
+///
 static VkBuffer vertex_buf_;
 static VkDeviceMemory vertex_buf_mem_; ////fuck make one big memory block large enough
 
-static VkBuffer normal_buf_;
-static VkDeviceMemory normal_buf_mem_;
-
-static VkBuffer uv_buf_;
-static VkDeviceMemory uv_buf_mem_;
-
 static VkBuffer vertex_idx_buf_;
 static VkDeviceMemory vertex_idx_buf_mem_;
-
-// struct model {
-//     int *nv;
-//     vec3 *vertices;
-//     vec3 *normals;
-//     vec2 *uvs;
-//     void *memory_fuck;
-// }
 
 void init_model( int *nv,  vec3 **vertices,
                            vec3 **normals,
@@ -464,7 +454,7 @@ void init_pipeline( VkDevice dev,
     VkPipelineShaderStageCreateInfo shader_stages[] = {vert_info, frag_info};
 
     VkVertexInputBindingDescription bind_descriptions[] =
-        {vertex_bind_description, colour_bind_description, uv_bind_description};
+        {vertex_bind_description, normal_bind_description, uv_bind_description};
 
     VkPipelineVertexInputStateCreateInfo vert_input_info{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
@@ -707,8 +697,8 @@ void record_cmdbuffers(
             vkCmdBindPipeline(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
 
             //// fuck globals!
-            VkBuffer bufs[] = {vertex_buf, normal_buf_, uv_buf_}; /// fuck globals
-            VkDeviceSize offsets[] = {0, 0, 0};
+            VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf}; /// fuck globals
+            VkDeviceSize offsets[] = {0, 240*sizeof(vec3), 2*240*sizeof(vec3)}; ///fuck! undhardcode
             vkCmdBindVertexBuffers(cmdbufs[i], 0, arrlen(offsets), bufs, offsets);
 
             vkCmdBindIndexBuffer(cmdbufs[i], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
@@ -716,8 +706,8 @@ void record_cmdbuffers(
             vkCmdBindDescriptorSets(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS,
                                     pipe_layout, 0, 1, &descriptor_sets[i], 0, nullptr);
 
-            //         vkCmdDraw(cmdbufs[i], 3, 1, 0, 0);
-            //         // fuck global
+            ///         vkCmdDraw(cmdbufs[i], 3, 1, 0, 0);
+            ///         // fuck global
             vkCmdDrawIndexed(cmdbufs[i], n_vertex_idxs_, 1, 0, 0, 0);
 
         }
@@ -823,7 +813,7 @@ void init_descriptor_sets( VkDevice              dev,
     exit_if( vkAllocateDescriptorSets(dev, &allocInfo, descriptor_sets) );
 
     for (int i=0; i < n_layouts; ++i) {
-        VkDescriptorBufferInfo buffer_info{
+        VkDescriptorBufferInfo buffer_info {
             .buffer = uniform_bufs[i],
             .offset = 0,
             .range  = sizeof(UBO),        ///  fuck  is  that  really  right
@@ -1111,12 +1101,6 @@ void vulkan_cleanup() {
     vkDestroyBuffer(device_, vertex_idx_buf_, nullptr);
     vkFreeMemory(device_, vertex_idx_buf_mem_, nullptr);
 
-    vkDestroyBuffer(device_, normal_buf_, nullptr);
-    vkFreeMemory(device_, normal_buf_mem_, nullptr);
-
-    vkDestroyBuffer(device_, uv_buf_, nullptr);
-    vkFreeMemory(device_, uv_buf_mem_, nullptr);
-
     for (size_t i = 0; i < n_chain_images_; ++i) {
         vkDestroyBuffer(device_, uniform_bufs_[i], nullptr);
         vkFreeMemory(device_, uniform_bufs_mem_[i], nullptr);
@@ -1237,44 +1221,35 @@ void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) 
     exit_if( vkCreateDescriptorSetLayout(device_, &layout_info, nullptr, descriptor_set_layout) );
 }
 
+//// all vertexdata of all models in one buf, with one chunk of mem
 void init_vertex_buffer( VkPhysicalDevice pdev, VkDevice dev,
                          int nv, const vec3 *vertices,
                                  const vec3 *normals,
                                  const vec2 *uvs,
-                         VkBuffer *vertex_buf, VkDeviceMemory *vertex_buf_mem,
-                         VkBuffer *normal_buf, VkDeviceMemory *normal_buf_mem,
-                         VkBuffer *uv_buf,     VkDeviceMemory *uv_buf_mem
-                         )
+                         VkBuffer *vertex_buf, VkDeviceMemory *vertex_buf_mem )
 {
     VkDeviceSize vertex_size = nv*sizeof(vec3);
     VkDeviceSize normal_size = nv*sizeof(vec3);
     VkDeviceSize uv_size     = nv*sizeof(vec2);
-
-    /// fuck only works with shared memory 
-    make_buf(pdev, dev, 
-             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
-             vertex_size,  vertex_buf, vertex_buf_mem);
+    VkDeviceSize all_sze = vertex_size + normal_size + uv_size;
 
     make_buf(pdev, dev, 
              VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
-             normal_size,  normal_buf, normal_buf_mem);
-
-    make_buf(pdev, dev, 
-             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
-             uv_size,  uv_buf, uv_buf_mem);
+             all_sze,  vertex_buf, vertex_buf_mem);
 
     void *data;
     vkMapMemory(dev, *vertex_buf_mem, 0, vertex_size, 0, &data);
     memcpy(data, vertices, vertex_size);
+    /// fuck I don't think that we need to unmap and remap.
     vkUnmapMemory(dev, *vertex_buf_mem);
 
-    vkMapMemory(dev, *normal_buf_mem, 0, normal_size, 0, &data);
+    vkMapMemory(dev, *vertex_buf_mem, vertex_size, normal_size, 0, &data);
     memcpy(data, normals, normal_size);
-    vkUnmapMemory(dev, *normal_buf_mem);
+    vkUnmapMemory(dev, *vertex_buf_mem);
 
-    vkMapMemory(dev, *uv_buf_mem, 0, uv_size, 0, &data);
+    vkMapMemory(dev, *vertex_buf_mem, vertex_size+normal_size, uv_size, 0, &data);
     memcpy(data, uvs, uv_size);
-    vkUnmapMemory(dev, *uv_buf_mem);
+    vkUnmapMemory(dev, *vertex_buf_mem);
 }
 
 void init_vertex_index_buffer( VkPhysicalDevice pdev, VkDevice dev,
@@ -1331,9 +1306,7 @@ void init_rendering( GLFWwindow* window,
 
     init_vertex_buffer( physical_device_, device_,
                         n_vertices_, vertices_, normals_, uvs_,
-                        &vertex_buf_, &vertex_buf_mem_,
-                        &normal_buf_, &normal_buf_mem_,
-                        &uv_buf_, &uv_buf_mem_
+                        &vertex_buf_, &vertex_buf_mem_
                         );
 
     init_vertex_index_buffer( physical_device_, device_,
