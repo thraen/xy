@@ -19,7 +19,6 @@ static Ui_State *ui_;
 
 #include <string.h> // memcopy
 
-
 ////
 //// Conventions:  fuck fill this. 
 ////  axes up/down lr ...
@@ -172,6 +171,15 @@ const VkVertexInputAttributeDescription attribute_description[3] = {
     }, 
 };
 
+// typedef struct Mesh {
+//     int n_vertices_;
+//     vec3 *vertices_;
+//     vec3 *normals_;
+//     vec2 *uvs_;
+//     int n_vertex_idxs_;
+//     uint16_t *vertex_indices_;
+// } Mesh;
+
 int n_vertices_;
 vec3 *vertices_; // fuck struct
 vec3 *normals_; // fuck struct
@@ -185,7 +193,7 @@ int n_vertex_idxs_; uint16_t *vertex_indices_;
 /// | vertices | normals | uv .. | vertices | normals | uv ... |
 ///
 static VkBuffer vertex_buf_;
-static VkDeviceMemory vertex_buf_mem_; ////fuck make one big memory block large enough
+static VkDeviceMemory vertex_buf_mem_;
 
 static VkBuffer vertex_idx_buf_;
 static VkDeviceMemory vertex_idx_buf_mem_;
@@ -370,7 +378,7 @@ void init_renderpass(VkDevice dev) {
         .finalLayout    = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
     };
 
-    VkAttachmentReference colorAttachmentRef {// fuck camel
+    VkAttachmentReference color_attachment_ref {// fuck camel
         .attachment    = 0,
         .layout        = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
     };
@@ -386,7 +394,7 @@ void init_renderpass(VkDevice dev) {
         .finalLayout    = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
     };
 
-    VkAttachmentReference  depthAttachmentRef { // fuck camel
+    VkAttachmentReference  depth_attachment_ref { // fuck camel
         .attachment = 1,
         .layout     = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
     };
@@ -394,8 +402,8 @@ void init_renderpass(VkDevice dev) {
     VkSubpassDescription subpass {
         .pipelineBindPoint       = VK_PIPELINE_BIND_POINT_GRAPHICS,
         .colorAttachmentCount    = 1,     ///  ->  shader
-        .pColorAttachments       = &colorAttachmentRef,
-        .pDepthStencilAttachment = &depthAttachmentRef,
+        .pColorAttachments       = &color_attachment_ref,
+        .pDepthStencilAttachment = &depth_attachment_ref,
     };
 
     /// fuck the subpass dependency is probably not needed. see
@@ -533,8 +541,6 @@ void init_pipeline( VkDevice dev,
 
     VkPipelineColorBlendStateCreateInfo blend_info {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
-//         .logicOpEnable = VK_FALSE,
-//         .logicOp = VK_LOGIC_OP_COPY, // what's that
         .attachmentCount = 1,
         .pAttachments = att_states,
     };
@@ -549,10 +555,7 @@ void init_pipeline( VkDevice dev,
 
     VkPipelineLayoutCreateInfo layout_info{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-        .setLayoutCount         = 1,       //  Optional
         .pSetLayouts            = &descriptor_set_layout,
-        .pushConstantRangeCount = 0,       //  Optional
-        .pPushConstantRanges    = nullptr, //  Optional
     };
 
     exit_if( vkCreatePipelineLayout(dev, &layout_info, nullptr, &pipe_layout_) );
@@ -583,8 +586,6 @@ void init_pipeline( VkDevice dev,
         .layout              = pipe_layout_,
         .renderPass          = render_pass_,
         .subpass             = 0,
-        .basePipelineHandle  = VK_NULL_HANDLE, //  Optional
-        .basePipelineIndex   = -1,             //  Optional
     };
 
     /// fuck need?
@@ -655,9 +656,7 @@ void init_cmdbuffers( VkDevice dev,
     exit_if( vkAllocateCommandBuffers(dev, &alloc_info, cmdbufs) );
 }
 
-/// fuck when exactly does that need to happen? 
-/// fuck I don't like the name. fill_cmdbuffers?
-void record_cmdbuffers(
+void fill_cmdbuffers(
                         uint32_t n_buffers, // one cmdbuffer per framebuffer
                         const VkFramebuffer   framebuffers[],
                         const VkDescriptorSet descriptor_sets[],
@@ -671,7 +670,7 @@ void record_cmdbuffers(
                         VkCommandBuffer  *cmdbufs
                         )
 {
-    dbg("record_cmdbuffers()\n");
+    dbg("fill_cmdbuffers()\n");
     for (size_t i = 0; i < n_buffers; i++) {
         VkCommandBufferBeginInfo begin_info{};
         begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -1179,7 +1178,7 @@ void reinit_chain_and_dependencies(int width, int height) {
         vkResetCommandPool(device_, cmdpool_, 0);
     }
 
-    record_cmdbuffers(
+    fill_cmdbuffers(
             n_chain_images_, 
             framebuffers_,
             descriptor_sets_,
