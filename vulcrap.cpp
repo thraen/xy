@@ -34,7 +34,6 @@ static Ui_State *ui_;
 ///    https://github.com/KhronosGroup/Vulkan-Docs/wiki/Synchronization-Examples#swapchain-image-acquire-and-present
 /// fuck make it work on non-shared mem (staging buffer)
 /// fuck look at the includes
-/// fuck if you write init_ in front of everything you could as well leave it away
 /// You need to stop:
 /// * Allocating and freeing the space for your staging buffer on every upload. Create enough staging memory and buffer space at the start of your application and just keep it around.
 /// * Unmapping the memory; there's pretty much no point to that in Vulkan unless you're about to delete said memory. Which again is not something you ought to be doing.
@@ -107,7 +106,7 @@ static VkFence chain_fence_[BUFSIZE_CHAIN]; /// fence chain images against being
 
 static int frame_ = 0; /// the frame of the N_FLYING_FRAMES we are currently operating on
 
-/// fuck array of above structs?
+/// fuck array structs?
 static VkBuffer uniform_bufs_[BUFSIZE_CHAIN]; // fuck why per image?
 static VkDeviceMemory uniform_bufs_mem_[BUFSIZE_CHAIN]; /// fuck we should probably allocate once for all
 
@@ -593,8 +592,6 @@ void init_pipeline( VkDevice dev,
     //         {.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
     //     exit_if( vkCreatePipelineCache(dev, &cache_info, NULL, &pipe_cache_) );
 
-    //fuck test exitif
-
     VkPipelineCache  pipe_cache_ = VK_NULL_HANDLE; // fuck need?
 
     exit_if(
@@ -695,8 +692,7 @@ void fill_cmdbuffers(
         {
             vkCmdBindPipeline(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
 
-            //// fuck globals!
-            VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf}; /// fuck globals
+            VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf};
             VkDeviceSize offsets[] = {0, 240*sizeof(vec3), 2*240*sizeof(vec3)}; ///fuck! undhardcode
             vkCmdBindVertexBuffers(cmdbufs[i], 0, arrlen(offsets), bufs, offsets);
 
@@ -815,7 +811,7 @@ void init_descriptor_sets( VkDevice              dev,
         VkDescriptorBufferInfo buffer_info {
             .buffer = uniform_bufs[i],
             .offset = 0,
-            .range  = sizeof(UBO),        ///  fuck  is  that  really  right
+            .range  = sizeof(UBO),
         };
 
         VkDescriptorImageInfo image_info{
@@ -846,8 +842,6 @@ void init_descriptor_sets( VkDevice              dev,
         vkUpdateDescriptorSets(dev, arrlen(write_sets), write_sets, 0, nullptr);
     }
 }
-
-
 
 /// fuck move to util or scrp
 /// used in staging
@@ -1299,7 +1293,6 @@ void init_rendering( GLFWwindow* window,
 
     init_renderpass(device_);
 
-    /// fuck what shall we do with the bufmem
     init_model(&n_vertices_, &vertices_, &normals_, &uvs_, 
                &n_vertex_idxs_, &vertex_indices_);
 
@@ -1323,7 +1316,7 @@ void init_rendering( GLFWwindow* window,
 #include <math.h>
 /// fuck camel globals what not
 /// fuck this all is wasteful
-void updateUniformBuffer(uint32_t currentImage) {
+void update_uniforms(uint32_t currentImage) {
     UBO ubo;
     double t = glfwGetTime();
 
@@ -1396,8 +1389,7 @@ void draw() {
     else 
         exit_if(res != VK_SUCCESS && res != VK_SUBOPTIMAL_KHR);
 
-    // fuck camel
-    updateUniformBuffer(idx); /// fuck where exactly does that need to go?
+    update_uniforms(idx); /// fuck where exactly does that need to go?
     
     /// fuck doesn't this imply the other fences?
     if (chain_fence_[idx] != VK_NULL_HANDLE)
@@ -1413,7 +1405,6 @@ void draw() {
         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
     };
 
-    /// fuck, if we only use one, why have an array
     VkSemaphore signal_semaphores[1] = { render_finished_[frame_] };
 
     ///FUCK fuck search for waitStages[] in tutorial
@@ -1440,7 +1431,6 @@ void draw() {
         .swapchainCount     = arrlen(signal_semaphores), // NOLINT
         .pSwapchains        = chains,
         .pImageIndices      = &idx,
-        .pResults           = nullptr, //  Optional
     };
 
     res = vkQueuePresentKHR(presenting_queue_, &present_info);
