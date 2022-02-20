@@ -10,6 +10,7 @@ extern "C" {
 // uint16_t, vertices are vec3 float
 // etc
 void
+    //// fuck the name should be load_mesh or load_gltf
 load_model( const char *fn,
             int   *n_vertices,
             char **vertices,

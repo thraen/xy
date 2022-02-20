@@ -38,6 +38,9 @@ static Ui_State *ui_;
 /// * Allocating and freeing the space for your staging buffer on every upload. Create enough staging memory and buffer space at the start of your application and just keep it around.
 /// * Unmapping the memory; there's pretty much no point to that in Vulkan unless you're about to delete said memory. Which again is not something you ought to be doing.
 /// * Submitting a transfer operation the moment you finish building it. I don't see your CB/queue work, so I imagine that transitionImageLayout and copyBufferToImage are not merely building CB information but also submitting it. That's killing performance (especially if transitionImageLayout also submits work). You want to have as few submits per-frame as possible, ideally only one per queue that you actually use.
+//
+/// fuck Unmapping memory should only ever be done when you are about to delete the memory allocation itself.
+
 
 static VkInstance instance_;
 
@@ -170,14 +173,16 @@ const VkVertexInputAttributeDescription attribute_description[3] = {
     }, 
 };
 
-// typedef struct Mesh {
-//     int n_vertices_;
-//     vec3 *vertices_;
-//     vec3 *normals_;
-//     vec2 *uvs_;
-//     int n_vertex_idxs_;
-//     uint16_t *vertex_indices_;
-// } Mesh;
+typedef struct Mesh {
+    int n_vertices;
+    vec3 *vertices;
+    vec3 *normals;
+    vec2 *uvs;
+    int n_vertex_indices;
+    uint16_t *vertex_indices;
+} Mesh;
+
+Mesh meshes_[2];
 
 int n_vertices_;
 vec3 *vertices_; // fuck struct
@@ -196,6 +201,46 @@ static VkDeviceMemory vertex_buf_mem_;
 
 static VkBuffer vertex_idx_buf_;
 static VkDeviceMemory vertex_idx_buf_mem_;
+
+
+//// fuck
+
+static quaternion ori[3];
+static vec3       pos[3];
+
+static UBO ubos[3];
+//https://stackoverflow.com/questions/54103399/how-to-repeatedly-update-a-uniform-data-for-number-of-objects-inside-a-single-vu
+
+/// fuck! it should work like the vulkan functions: first query for 
+/// number of tings with null as second arg and the really alloc
+///   or just let it malloc. 
+void load_meshes(int *nms, Mesh *meshes)
+{
+    char *_vertices; char *_vertex_indices; char *_normals; char *_uvs;
+    char *dat; ///fuck not used
+    
+    *nms = 2;
+    Mesh *m = &meshes[0];
+
+    load_model("models/iko.glb",
+                &m->n_vertices,  &_vertices, &_normals, &_uvs,
+                &m->n_vertex_indices, &_vertex_indices,
+                &dat );
+    m->vertices = (vec3  *)  _vertices;
+    m->normals  = (vec3  *)  _normals;
+    m->uvs      = (vec2  *)  _uvs;
+    m->vertex_indices = (uint16_t *) _vertex_indices;
+
+    m = &meshes[1];
+    load_model("models/cube.glb",
+                &m->n_vertices,  &_vertices, &_normals, &_uvs,
+                &m->n_vertex_indices, &_vertex_indices,
+                &dat );
+    m->vertices = (vec3  *)  _vertices;
+    m->normals  = (vec3  *)  _normals;
+    m->uvs      = (vec2  *)  _uvs;
+    m->vertex_indices = (uint16_t *) _vertex_indices;
+}
 
 void init_model( int *nv,  vec3 **vertices,
                            vec3 **normals,
@@ -217,7 +262,6 @@ void init_model( int *nv,  vec3 **vertices,
 //     load_model("models/BoxTextured.glb",
 //     load_model("models/cube.glb",
 //     load_model("models/square.glb",
-            //// fuck colors are normals
                 nv,  &_vertices, &_normals, &_uvs,
                 nvi, &_vertex_indices,
                 &dat );
@@ -225,6 +269,18 @@ void init_model( int *nv,  vec3 **vertices,
     *normals  = (vec3  *)  _normals;
     *uvs      = (vec2  *)  _uvs;
     *vertex_indices = (uint16_t *) _vertex_indices;
+
+//     for (int k=0; k<240; k++) {
+//         (*vertices)[k][0] += 1.3;
+//     }
+
+    eulerquat(0, 0, 0, 0, ori[0]);
+    eulerquat(0, 0, 0, 0, ori[1]);
+    eulerquat(0, 0, 0, 0, ori[2]);
+
+    pos[0][0] = 0.0;
+    pos[1][0] = 0.5;
+    pos[2][0] =-0.5;
 
     /*
     */
@@ -1216,6 +1272,51 @@ void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) 
 }
 
 //// all vertexdata of all models in one buf, with one chunk of mem
+void init_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
+                          int nm, Mesh *meshes,
+                          VkBuffer *vertex_buf, VkDeviceMemory *vertex_buf_mem )
+{
+    VkDeviceSize bufsize = 0;
+    for (int i=0; i < nm; i++) {
+        int nv = meshes_[i].n_vertices;
+        VkDeviceSize vertex_size = nv*sizeof(vec3);
+        VkDeviceSize normal_size = nv*sizeof(vec3);
+        VkDeviceSize uv_size     = nv*sizeof(vec2);
+        bufsize += (vertex_size + normal_size + uv_size);
+    }
+
+    make_buf(pdev, dev, 
+             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
+             bufsize,  vertex_buf, vertex_buf_mem);
+
+    Mesh *m = meshes_;
+    for (int i=nm; i--; m++) {
+        int nv = m->n_vertices;
+
+        VkDeviceSize vertex_size = nv*sizeof(vec3); /// fuck there are as many vertices as normals
+        VkDeviceSize normal_size = nv*sizeof(vec3);
+        VkDeviceSize uv_size     = nv*sizeof(vec2);
+        VkDeviceSize all_sze = vertex_size + normal_size + uv_size;
+
+        void *data;
+        //// fuck outer mesh offset is missing
+        vkMapMemory(dev, *vertex_buf_mem, 0, vertex_size, 0, &data);
+        memcpy(data, m->vertices, vertex_size);
+        /// fuck I don't think that we need to unmap and remap.
+        vkUnmapMemory(dev, *vertex_buf_mem);
+
+        vkMapMemory(dev, *vertex_buf_mem, vertex_size, normal_size, 0, &data);
+        memcpy(data, m->normals, normal_size);
+        vkUnmapMemory(dev, *vertex_buf_mem);
+
+        vkMapMemory(dev, *vertex_buf_mem, vertex_size+normal_size, uv_size, 0, &data);
+        memcpy(data, m->uvs, uv_size);
+        vkUnmapMemory(dev, *vertex_buf_mem);
+    }
+}
+
+
+//// all vertexdata of all models in one buf, with one chunk of mem
 void init_vertex_buffer( VkPhysicalDevice pdev, VkDevice dev,
                          int nv, const vec3 *vertices,
                                  const vec3 *normals,
@@ -1294,13 +1395,28 @@ void init_rendering( GLFWwindow* window,
 
     init_renderpass(device_);
 
+    int n_meshes;
+    load_meshes(&n_meshes, meshes_);
+
     init_model(&n_vertices_, &vertices_, &normals_, &uvs_, 
                &n_vertex_idxs_, &vertex_indices_);
 
-    init_vertex_buffer( physical_device_, device_,
-                        n_vertices_, vertices_, normals_, uvs_,
-                        &vertex_buf_, &vertex_buf_mem_
+    init_vertex_buffers( physical_device_, device_,
+                         1, meshes_,
+                         &vertex_buf_, &vertex_buf_mem_
                         );
+
+//     init_vertex_buffer( physical_device_, device_,
+//                         meshes_[0].n_vertices, meshes_[0].vertices,
+//                         meshes_[0].normals, meshes_[0].uvs,
+//                         &vertex_buf_, &vertex_buf_mem_
+//                         );
+
+//      init_vertex_buffer( physical_device_, device_,
+//                         n_vertices_, vertices_, normals_, uvs_,
+//                         &vertex_buf_, &vertex_buf_mem_
+//                         );
+
 
     init_vertex_index_buffer( physical_device_, device_,
                               n_vertex_idxs_, vertex_indices_,
@@ -1446,3 +1562,4 @@ void draw() {
 
     frame_ = (frame_ + 1) % N_FLYING_FRAMES;
 }
+
