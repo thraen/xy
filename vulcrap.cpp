@@ -182,6 +182,7 @@ typedef struct Mesh {
     uint16_t *vertex_indices;
 } Mesh;
 
+int n_meshes_;
 Mesh meshes_[2];
 
 /// One buffer for all of the meshes' data. 
@@ -195,7 +196,6 @@ static VkDeviceMemory vertex_buf_mem_;
 static VkBuffer vertex_idx_buf_;
 static VkDeviceMemory vertex_idx_buf_mem_;
 
-
 //// fuck
 
 static quaternion ori[3];
@@ -203,6 +203,8 @@ static vec3       pos[3];
 
 static UBO ubos[3];
 //https://stackoverflow.com/questions/54103399/how-to-repeatedly-update-a-uniform-data-for-number-of-objects-inside-a-single-vu
+//https://zeux.io/2020/02/27/writing-an-efficient-vulkan-renderer/
+//https://vkguide.dev/docs/gpudriven/gpu_driven_engines/
 
 /// fuck! it should work like the vulkan functions: first query for 
 /// number of tings with null as second arg and the really alloc
@@ -233,7 +235,6 @@ void load_meshes(int *nms, Mesh *meshes)
     m->normals  = (vec3  *)  _normals;
     m->uvs      = (vec2  *)  _uvs;
     m->vertex_indices = (uint16_t *) _vertex_indices;
-
 
 // #include "testvertices.h"
 //     *nv=arrlen(vertices__);
@@ -721,6 +722,23 @@ void fill_cmdbuffers(
 
             VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf};
             VkDeviceSize offsets[] = {0, 240*sizeof(vec3), 2*240*sizeof(vec3)}; ///fuck! undhardcode
+
+//             VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf,
+//                                vertex_buf, vertex_buf, vertex_buf
+//             };
+//             VkDeviceSize offsets[6];
+//             Mesh *m = meshes_;
+//             int off = 0;
+//             for (int i=0; i<n_meshes_;i++, m++) {
+//                 int nv = m->n_vertices;
+//                 offsets[i + 0] = off;
+//                 off += nv*sizeof(vec3);
+//                 offsets[i + 1] = off;
+//                 off += nv*sizeof(vec3);
+//                 offsets[i + 2] = off;
+//                 off += nv*sizeof(vec2);
+//             }
+
             vkCmdBindVertexBuffers(cmdbufs[i], 0, arrlen(offsets), bufs, offsets);
 
             vkCmdBindIndexBuffer(cmdbufs[i], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
@@ -1328,10 +1346,9 @@ void init_rendering( GLFWwindow* window,
 
     init_renderpass(device_);
 
-    int n_meshes;
-    load_meshes(&n_meshes, meshes_);
+    load_meshes(&n_meshes_, meshes_);
 
-    init_vertex_buffers( physical_device_, device_, n_meshes, meshes_,
+    init_vertex_buffers( physical_device_, device_, n_meshes_, meshes_,
                          &vertex_buf_, &vertex_buf_mem_,
                          &vertex_idx_buf_, &vertex_idx_buf_mem_ );
 
