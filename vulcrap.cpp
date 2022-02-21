@@ -1274,95 +1274,58 @@ void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) 
 //// all vertexdata of all models in one buf, with one chunk of mem
 void init_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
                           int nm, Mesh *meshes,
-                          VkBuffer *vertex_buf, VkDeviceMemory *vertex_buf_mem )
+                          VkBuffer *vertex_buf,     VkDeviceMemory *vertex_buf_mem,
+                          VkBuffer *vertex_idx_buf, VkDeviceMemory *vertex_idx_buf_mem )
 {
-    VkDeviceSize bufsize = 0;
+    VkDeviceSize vbufsize  = 0,
+                 vibufsize = 0;
     for (int i=0; i < nm; i++) {
         int nv = meshes_[i].n_vertices;
-        VkDeviceSize vertex_size = nv*sizeof(vec3);
-        VkDeviceSize normal_size = nv*sizeof(vec3);
-        VkDeviceSize uv_size     = nv*sizeof(vec2);
-        bufsize += (vertex_size + normal_size + uv_size);
+        VkDeviceSize vertex_size = nv*sizeof(vec3),
+                     normal_size = nv*sizeof(vec3),
+                     uv_size     = nv*sizeof(vec2);
+        vbufsize += (vertex_size + normal_size + uv_size);
+
+        int ni = meshes_[i].n_vertex_indices;
+        vibufsize += ni * sizeof(uint16_t);
     }
 
-    make_buf(pdev, dev, 
-             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
-             bufsize,  vertex_buf, vertex_buf_mem);
-
-    Mesh *m = meshes_;
-    for (int i=nm; i--; m++) {
-        int nv = m->n_vertices;
-
-        VkDeviceSize vertex_size = nv*sizeof(vec3); /// fuck there are as many vertices as normals
-        VkDeviceSize normal_size = nv*sizeof(vec3);
-        VkDeviceSize uv_size     = nv*sizeof(vec2);
-        VkDeviceSize all_sze = vertex_size + normal_size + uv_size;
-
-        void *data;
-        //// fuck outer mesh offset is missing
-        vkMapMemory(dev, *vertex_buf_mem, 0, vertex_size, 0, &data);
-        memcpy(data, m->vertices, vertex_size);
-        /// fuck I don't think that we need to unmap and remap.
-        vkUnmapMemory(dev, *vertex_buf_mem);
-
-        vkMapMemory(dev, *vertex_buf_mem, vertex_size, normal_size, 0, &data);
-        memcpy(data, m->normals, normal_size);
-        vkUnmapMemory(dev, *vertex_buf_mem);
-
-        vkMapMemory(dev, *vertex_buf_mem, vertex_size+normal_size, uv_size, 0, &data);
-        memcpy(data, m->uvs, uv_size);
-        vkUnmapMemory(dev, *vertex_buf_mem);
-    }
-}
-
-
-//// all vertexdata of all models in one buf, with one chunk of mem
-void init_vertex_buffer( VkPhysicalDevice pdev, VkDevice dev,
-                         int nv, const vec3 *vertices,
-                                 const vec3 *normals,
-                                 const vec2 *uvs,
-                         VkBuffer *vertex_buf, VkDeviceMemory *vertex_buf_mem )
-{
-    VkDeviceSize vertex_size = nv*sizeof(vec3);
-    VkDeviceSize normal_size = nv*sizeof(vec3);
-    VkDeviceSize uv_size     = nv*sizeof(vec2);
-    VkDeviceSize all_sze = vertex_size + normal_size + uv_size;
-
-    make_buf(pdev, dev, 
-             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
-             all_sze,  vertex_buf, vertex_buf_mem);
-
-    void *data;
-    vkMapMemory(dev, *vertex_buf_mem, 0, vertex_size, 0, &data);
-    memcpy(data, vertices, vertex_size);
-    /// fuck I don't think that we need to unmap and remap.
-    vkUnmapMemory(dev, *vertex_buf_mem);
-
-    vkMapMemory(dev, *vertex_buf_mem, vertex_size, normal_size, 0, &data);
-    memcpy(data, normals, normal_size);
-    vkUnmapMemory(dev, *vertex_buf_mem);
-
-    vkMapMemory(dev, *vertex_buf_mem, vertex_size+normal_size, uv_size, 0, &data);
-    memcpy(data, uvs, uv_size);
-    vkUnmapMemory(dev, *vertex_buf_mem);
-}
-
-void init_vertex_index_buffer( VkPhysicalDevice pdev, VkDevice dev,
-                               int ni, const uint16_t *vertex_indices,
-                               VkBuffer       *vertex_idx_buf, 
-                               VkDeviceMemory *vertex_idx_buf_mem )
-{
     VkBufferUsageFlags usage =   VK_BUFFER_USAGE_TRANSFER_DST_BIT // fuck? why transfer
                                | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
 
-    VkDeviceSize size = ni*sizeof(uint16_t);
-
+    void *pvi;
     make_buf(pdev, dev, usage, SHARED_MEM_PROPS,
-             size, vertex_idx_buf, vertex_idx_buf_mem);
+             vibufsize, vertex_idx_buf, vertex_idx_buf_mem);
+    vkMapMemory(dev, *vertex_idx_buf_mem, 0, vibufsize, 0, &pvi);
 
-    void *data;
-    vkMapMemory(dev, *vertex_idx_buf_mem, 0, size, 0, &data);
-    memcpy(data, vertex_indices, size);
+
+    void *pv;
+    make_buf(pdev, dev, 
+             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
+             vbufsize,  vertex_buf, vertex_buf_mem);
+    vkMapMemory(dev, *vertex_buf_mem, 0, vbufsize, 0, &pv);
+
+    /// copy vertices, normals and uvs into one mapped buffer
+    /// .. and vertex indices in respective into buffer
+    Mesh *m = meshes_;
+    for (int i=nm; i--; m++) {
+        int nv = m->n_vertices;
+        memcpy(pv, m->vertices, nv*sizeof(vec3));
+        pv = ((vec3 *) pv) + nv;
+
+        memcpy(pv, m->normals, nv*sizeof(vec3));
+        pv = ((vec3 *) pv) + nv;
+
+        memcpy(pv, m->uvs, nv*sizeof(vec2));
+        pv = ((vec2 *) pv) + nv;
+
+        int nvi = m->n_vertex_indices;
+        memcpy(pvi, m->vertex_indices, nvi*sizeof(uint16_t));
+        pvi = ((uint16_t *) pvi) + nvi;
+    }
+
+    ///fuck do this or not?
+    vkUnmapMemory(dev, *vertex_buf_mem);
     vkUnmapMemory(dev, *vertex_idx_buf_mem);
 }
 
@@ -1401,26 +1364,9 @@ void init_rendering( GLFWwindow* window,
     init_model(&n_vertices_, &vertices_, &normals_, &uvs_, 
                &n_vertex_idxs_, &vertex_indices_);
 
-    init_vertex_buffers( physical_device_, device_,
-                         1, meshes_,
-                         &vertex_buf_, &vertex_buf_mem_
-                        );
-
-//     init_vertex_buffer( physical_device_, device_,
-//                         meshes_[0].n_vertices, meshes_[0].vertices,
-//                         meshes_[0].normals, meshes_[0].uvs,
-//                         &vertex_buf_, &vertex_buf_mem_
-//                         );
-
-//      init_vertex_buffer( physical_device_, device_,
-//                         n_vertices_, vertices_, normals_, uvs_,
-//                         &vertex_buf_, &vertex_buf_mem_
-//                         );
-
-
-    init_vertex_index_buffer( physical_device_, device_,
-                              n_vertex_idxs_, vertex_indices_,
-                              &vertex_idx_buf_, &vertex_idx_buf_mem_ );
+    init_vertex_buffers( physical_device_, device_, n_meshes, meshes_,
+                         &vertex_buf_, &vertex_buf_mem_,
+                         &vertex_idx_buf_, &vertex_idx_buf_mem_ );
 
     init_descriptor_set_layout(&descriptor_set_layout_);
 
