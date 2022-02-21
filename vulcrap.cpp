@@ -184,13 +184,6 @@ typedef struct Mesh {
 
 Mesh meshes_[2];
 
-int n_vertices_;
-vec3 *vertices_; // fuck struct
-vec3 *normals_; // fuck struct
-vec2 *uvs_; // fuck struct
-
-int n_vertex_idxs_; uint16_t *vertex_indices_;
-
 /// One buffer for all of the meshes' data. 
 ///
 /// |           mesh 1           |           mesh 2            |
