@@ -84,6 +84,7 @@ bool check_device_extensions(VkPhysicalDevice device) {
     return chk;
 }
 
+/// fuck do this
 // typedef VkResult (*Vulkan_dbg_callback)( VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
 //                       VkDebugUtilsMessageTypeFlagsEXT messageType,
 //                       const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
@@ -95,7 +96,7 @@ debug_callback( VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
                 const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
                 void* pUserData )
 {
-    dbg("vksay: %s\n", pCallbackData->pMessage);
+    dbg("\nvksay: %s\n\n", pCallbackData->pMessage);
     return VK_FALSE;
 }
 

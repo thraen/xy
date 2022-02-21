@@ -186,11 +186,11 @@ int n_meshes_;
 Mesh meshes_[2];
 
 /// One buffer for all of the meshes' data. 
-///
-/// |           mesh 1           |           mesh 2            |
-/// | vertices | normals | uv .. | vertices | normals | uv ... |
+/// | vertices[0], vertices[1].. |   normals[0], normals[1]..   | uv[0], uv[1], ..  |
+/// |         vertices           |             normals          |        uv         |
 ///
 static VkBuffer vertex_buf_;
+static VkDeviceSize vertex_buf_offsets_[3];
 static VkDeviceMemory vertex_buf_mem_;
 
 static VkBuffer vertex_idx_buf_;
@@ -721,25 +721,11 @@ void fill_cmdbuffers(
             vkCmdBindPipeline(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
 
             VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf};
-            VkDeviceSize offsets[] = {0, 240*sizeof(vec3), 2*240*sizeof(vec3)}; ///fuck! undhardcode
+            vkCmdBindVertexBuffers(cmdbufs[i], 0, arrlen(bufs), bufs, vertex_buf_offsets_); /// fuck global
 
-//             VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf,
-//                                vertex_buf, vertex_buf, vertex_buf
-//             };
-//             VkDeviceSize offsets[6];
-//             Mesh *m = meshes_;
-//             int off = 0;
-//             for (int i=0; i<n_meshes_;i++, m++) {
-//                 int nv = m->n_vertices;
-//                 offsets[i + 0] = off;
-//                 off += nv*sizeof(vec3);
-//                 offsets[i + 1] = off;
-//                 off += nv*sizeof(vec3);
-//                 offsets[i + 2] = off;
-//                 off += nv*sizeof(vec2);
-//             }
+            dbg("vertex_buf_offsets_ %lu %lu %lu\n", vertex_buf_offsets_[0], vertex_buf_offsets_[1], vertex_buf_offsets_[2]);
 
-            vkCmdBindVertexBuffers(cmdbufs[i], 0, arrlen(offsets), bufs, offsets);
+//             VkDeviceSize offsets[] = {0, 240*sizeof(vec3), 2*240*sizeof(vec3)};
 
             vkCmdBindIndexBuffer(cmdbufs[i], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
 
@@ -1123,7 +1109,6 @@ void vulkan_cleanup() {
     vkFreeCommandBuffers(device_, cmdpool_, n_chain_images_, cmdbuffers_);
     vkDestroyCommandPool(device_, cmdpool_, nullptr);
 
-
     clean_swapchain();
 
     vkDestroySampler(device_, texture_sampler_, nullptr);
@@ -1259,57 +1244,62 @@ void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) 
     exit_if( vkCreateDescriptorSetLayout(device_, &layout_info, nullptr, descriptor_set_layout) );
 }
 
-//// all vertexdata of all models in one buf, with one chunk of mem
+//// we have one buffer for vertices and attributes and one for indices
+//// all meshes go into these 2 buffers
 void init_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
                           int nm, Mesh *meshes,
                           VkBuffer *vertex_buf,     VkDeviceMemory *vertex_buf_mem,
                           VkBuffer *vertex_idx_buf, VkDeviceMemory *vertex_idx_buf_mem )
 {
-    VkDeviceSize vbufsize  = 0,
-                 vibufsize = 0;
+    int total_nv = 0, total_ni = 0;
     for (int i=0; i < nm; i++) {
-        int nv = meshes_[i].n_vertices;
-        VkDeviceSize vertex_size = nv*sizeof(vec3), /// fuck dont. do sizeof((Mesh *)0)->vertices)
-                     normal_size = nv*sizeof(vec3),
-                     uv_size     = nv*sizeof(vec2);
-        vbufsize += (vertex_size + normal_size + uv_size);
-
-        int ni = meshes_[i].n_vertex_indices;
-        vibufsize += ni * sizeof(uint16_t); // fuck sizeof member.. 
+        total_nv += meshes_[i].n_vertices;
+        total_ni += meshes_[i].n_vertex_indices;
     }
+    VkDeviceSize vbufsize  = total_nv*(sizeof(vec3) + sizeof(vec3) + sizeof(vec2));
 
+    VkDeviceSize vibufsize = total_ni * sizeof(uint16_t); // fuck sizeof member.. 
+
+    void *p;
     VkBufferUsageFlags usage =   VK_BUFFER_USAGE_TRANSFER_DST_BIT // fuck? why transfer
                                | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
-
-    void *pvi;
     make_buf(pdev, dev, usage, SHARED_MEM_PROPS,
              vibufsize, vertex_idx_buf, vertex_idx_buf_mem);
-    vkMapMemory(dev, *vertex_idx_buf_mem, 0, vibufsize, 0, &pvi);
+    vkMapMemory(dev, *vertex_idx_buf_mem, 0, vibufsize, 0, &p);
+    uint16_t *pvi = (uint16_t *) p;
 
-
-    void *pv;
     make_buf(pdev, dev, 
              VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
              vbufsize,  vertex_buf, vertex_buf_mem);
-    vkMapMemory(dev, *vertex_buf_mem, 0, vbufsize, 0, &pv);
+    vkMapMemory(dev, *vertex_buf_mem, 0, vbufsize, 0, &p);
 
-    /// copy vertices, normals and uvs into one mapped buffer
-    /// .. and vertex indices in respective into buffer
+    vertex_buf_offsets_[0] = 0; // fuck global
+    vertex_buf_offsets_[1] =   total_nv*sizeof(vec3);
+    vertex_buf_offsets_[2] = 2*total_nv*sizeof(vec3);
+
+    char *pp = (char *) p;
+    vec3 *pv = (vec3 *) (pp + vertex_buf_offsets_[0]);
+    vec3 *pn = (vec3 *) (pp + vertex_buf_offsets_[1]);
+    vec2 *pu = (vec2 *) (pp + vertex_buf_offsets_[2]);
+
+    /// copy vertices all vertices, all normals and all uvs into 
+    /// respective memory sections of vertex buffer
+    /// .. and vertex indices into other vertex index buffer
     Mesh *m = meshes_;
     for (int i=nm; i--; m++) {
         int nv = m->n_vertices;
         memcpy(pv, m->vertices, nv*sizeof(vec3));
-        pv = ((vec3 *) pv) + nv;
+        pv += nv;
 
-        memcpy(pv, m->normals, nv*sizeof(vec3));
-        pv = ((vec3 *) pv) + nv;
+        memcpy(pn, m->normals, nv*sizeof(vec3));
+        pn += nv;
 
-        memcpy(pv, m->uvs, nv*sizeof(vec2));
-        pv = ((vec2 *) pv) + nv;
+        memcpy(pu, m->uvs, nv*sizeof(vec2));
+        pu += nv;
 
         int nvi = m->n_vertex_indices;
         memcpy(pvi, m->vertex_indices, nvi*sizeof(uint16_t));
-        pvi = ((uint16_t *) pvi) + nvi;
+        pvi += nvi;
     }
 
     ///fuck do this or not?
@@ -1322,15 +1312,14 @@ void init_rendering( GLFWwindow* window,
                      bool enable_validation, Ui_State *ui_state )
 {
     dbg("init_rendering(..) ");
-    ui_ = ui_state;
+    ui_ = ui_state; /// fuck no?
 
     uint32_t n_exts = 0; const char **exts;
     exit_if(! (exts = glfwGetRequiredInstanceExtensions(&n_exts) ) );
 
     init_instance(enable_validation, n_exts, exts, &instance_);
 
-    static VkDebugUtilsMessengerEXT debug_messenger = NULL;
-    if (enable_validation) init_debug_msgs(instance_, &debug_messenger);
+    if (enable_validation) init_debug_msgs(instance_, &debug_messenger_);
 
     exit_if( glfwCreateWindowSurface(instance_, window, NULL, &surface_) );
 
