@@ -240,13 +240,8 @@ void load_meshes(int *nms, Mesh *meshes)
     m->normals  = (vec3  *)  _normals;
     m->uvs      = (vec2  *)  _uvs;
     m->vertex_indices = (uint16_t *) _vertex_indices;
-}
 
-void init_model( int *nv,  vec3 **vertices,
-                           vec3 **normals,
-                           vec2 **uvs,
-                 int *nvi, uint16_t **vertex_indices )
-{
+
 // #include "testvertices.h"
 //     *nv=arrlen(vertices__);
 //     *vertices = vertices__;
@@ -254,36 +249,18 @@ void init_model( int *nv,  vec3 **vertices,
 //     *vertex_indices = vertex_indices__;
 //     *normals = vertex_colours__;
 //     *uvs = vertex_uvs__;
-
-    char *_vertices; char *_vertex_indices; char *_normals; char *_uvs;
-
-    char *dat;
-    load_model("models/iko.glb",
-//     load_model("models/BoxTextured.glb",
-//     load_model("models/cube.glb",
-//     load_model("models/square.glb",
-                nv,  &_vertices, &_normals, &_uvs,
-                nvi, &_vertex_indices,
-                &dat );
-    *vertices = (vec3  *)  _vertices;
-    *normals  = (vec3  *)  _normals;
-    *uvs      = (vec2  *)  _uvs;
-    *vertex_indices = (uint16_t *) _vertex_indices;
-
 //     for (int k=0; k<240; k++) {
 //         (*vertices)[k][0] += 1.3;
 //     }
 
-    eulerquat(0, 0, 0, 0, ori[0]);
-    eulerquat(0, 0, 0, 0, ori[1]);
-    eulerquat(0, 0, 0, 0, ori[2]);
+//     eulerquat(0, 0, 0, 0, ori[0]);
+//     eulerquat(0, 0, 0, 0, ori[1]);
+//     eulerquat(0, 0, 0, 0, ori[2]);
 
-    pos[0][0] = 0.0;
-    pos[1][0] = 0.5;
-    pos[2][0] =-0.5;
+//     pos[0][0] = 0.0;
+//     pos[1][0] = 0.5;
+//     pos[2][0] =-0.5;
 
-    /*
-    */
 }
 
 /// fuck globals camel
@@ -760,7 +737,7 @@ void fill_cmdbuffers(
 
             ///         vkCmdDraw(cmdbufs[i], 3, 1, 0, 0);
             ///         // fuck global
-            vkCmdDrawIndexed(cmdbufs[i], n_vertex_idxs_, 1, 0, 0, 0);
+            vkCmdDrawIndexed(cmdbufs[i], meshes_[0].n_vertex_indices, 1, 0, 0, 0);
 
         }
         vkCmdEndRenderPass(cmdbufs[i]);
@@ -1281,13 +1258,13 @@ void init_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
                  vibufsize = 0;
     for (int i=0; i < nm; i++) {
         int nv = meshes_[i].n_vertices;
-        VkDeviceSize vertex_size = nv*sizeof(vec3),
+        VkDeviceSize vertex_size = nv*sizeof(vec3), /// fuck dont. do sizeof((Mesh *)0)->vertices)
                      normal_size = nv*sizeof(vec3),
                      uv_size     = nv*sizeof(vec2);
         vbufsize += (vertex_size + normal_size + uv_size);
 
         int ni = meshes_[i].n_vertex_indices;
-        vibufsize += ni * sizeof(uint16_t);
+        vibufsize += ni * sizeof(uint16_t); // fuck sizeof member.. 
     }
 
     VkBufferUsageFlags usage =   VK_BUFFER_USAGE_TRANSFER_DST_BIT // fuck? why transfer
@@ -1360,9 +1337,6 @@ void init_rendering( GLFWwindow* window,
 
     int n_meshes;
     load_meshes(&n_meshes, meshes_);
-
-    init_model(&n_vertices_, &vertices_, &normals_, &uvs_, 
-               &n_vertex_idxs_, &vertex_indices_);
 
     init_vertex_buffers( physical_device_, device_, n_meshes, meshes_,
                          &vertex_buf_, &vertex_buf_mem_,

@@ -18,6 +18,7 @@
 #define brk asm("int $3");
 
 #define arrlen(arr) (sizeof(arr) / sizeof(arr[0]))
+// #define membsize(type, member) sizeof(((type *)0)->member)
 
 #ifdef DEBUG
     #include <assert.h>
