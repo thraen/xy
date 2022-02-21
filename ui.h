@@ -36,8 +36,8 @@ void on_mouse_move( GLFWwindow* window,
 static double last_x = -1;
 static double last_y = -1;
 
-    dbg("%4.1f, %4.1f  ", last_x, last_y);
-    dbg("%4.1f, %4.1f\n", x, y);
+//     dbg("%4.1f, %4.1f  ", last_x, last_y);
+//     dbg("%4.1f, %4.1f\n", x, y);
 
     if (ui->mouse_mode == 1) {
         double dx = (last_x - x); // / (float) ui->w;
