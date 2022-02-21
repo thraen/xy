@@ -113,7 +113,7 @@ jsmntok_t *parse_attributes( jsmntok_t *tit, const char *jstring,
                              Attributes *ret )
 {
     int n = tit->size;
-    printf("parse_attributes there are %d attribute tokens\n", n);
+//     printf("parse_attributes there are %d attribute tokens\n", n);
     tit++;  //unpack the object
 
     for(;n--;) {
@@ -162,9 +162,9 @@ static
 jsmntok_t *parse_primitive( jsmntok_t *tit, const char *jstring,
                             Primitive *ret )
 {
-    printf("parse_primitive, ");
+//     printf("parse_primitive, ");
     int n = tit->size;
-    printf("there are %d primitive tokens\n", n);
+//     printf("there are %d primitive tokens\n", n);
     tit++;  //unpack the object
 
     for(;n--;) {
@@ -196,7 +196,7 @@ jsmntok_t *parse_primitive( jsmntok_t *tit, const char *jstring,
 #define PARSE_ARRAY_BODY(PARSEFUN, MAXDINGS)                                \
 {                                                                           \
     *n_ret = tit->size;                                                     \
-    printf(#PARSEFUN"s into array we have %d array tokens\n", *n_ret);      \
+    /*printf(#PARSEFUN"s into array we have %d array tokens\n", *n_ret); */     \
     tit++;                                                                  \
     if (*n_ret > MAXDINGS) err_exit("\ntoo many #PARSEFUN\n");              \
     for (int n=*n_ret; n--;ret++) {                                         \
@@ -225,7 +225,7 @@ jsmntok_t *parse_mesh( jsmntok_t *tit, const char *jstring,
                        Mesh *mesh )
 {
     int n = tit->size;
-    printf("parse_mesh, there are %d mesh tokens\n", n);
+//     printf("parse_mesh, there are %d mesh tokens\n", n);
     tit++;  //unpack the object
 
     for(;n--;) {
@@ -312,7 +312,7 @@ jsmntok_t *parse_accessor( jsmntok_t *tit, const char *jstring,
                            Accessor *ret )
 {
     int n = tit->size;
-    printf("parse_accessor there are %d attribute tokens\n", n);
+//     printf("parse_accessor there are %d attribute tokens\n", n);
     tit++;  //unpack the object
     int titparent = tit->parent; //remember the parent
 
@@ -340,8 +340,8 @@ jsmntok_t *parse_accessor( jsmntok_t *tit, const char *jstring,
             tit = parse_type(tit, jstring, &ret->type);
         }
         else {
-            while(tit->parent != titparent) {printf(".");tit++;};
-            printf("\n");
+            while(tit->parent != titparent) {/*printf(".")*/;tit++;};
+//             printf("\n");
         }
     }
     return tit;
@@ -393,7 +393,7 @@ jsmntok_t *parse_bufferView( jsmntok_t *tit, const char *jstring,
         }
         else {
 //             err_exit("fuck else");
-            while(tit->parent != titparent) {printf(".");tit++;};
+            while(tit->parent != titparent) {/*printf(".")*/;tit++;};
             /// fuck make sure we return from within the object
         }
     }
@@ -444,14 +444,14 @@ static
 void parse_gltf( jsmntok_t *tit, const char *jstring,
                  Gltf *gltf )
 {
-    printf("parse_gltf, ");
+//     printf("parse_gltf, ");
     int n = tit->size;
-    printf("there are %d gltf tokens\n", n);
+//     printf("there are %d gltf tokens\n", n);
     tit++;  //unpack the object
 
     for(;n--;)  {
-        printf("n %d ", n);
-        printok(*tit, jstring);
+//         printf("n %d ", n);
+//         printok(*tit, jstring);
 
         const char *key = &jstring[tit->start];
         size_t len = tit->end - tit->start;
@@ -472,8 +472,9 @@ void parse_gltf( jsmntok_t *tit, const char *jstring,
         else {
             /// fuck is that right?
             /// fast forward to next key, recognized by being direct child of 0th token
-            while(tit->parent != 0) {printf(".");tit++;};
-            printf("\n");
+            while(tit->parent != 0) { /*printf(".");*/ tit++;
+            };
+//             printf("\n");
         }
     }
 }
