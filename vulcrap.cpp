@@ -40,6 +40,8 @@ static Ui_State *ui_;
 /// * Submitting a transfer operation the moment you finish building it. I don't see your CB/queue work, so I imagine that transitionImageLayout and copyBufferToImage are not merely building CB information but also submitting it. That's killing performance (especially if transitionImageLayout also submits work). You want to have as few submits per-frame as possible, ideally only one per queue that you actually use.
 //
 /// fuck Unmapping memory should only ever be done when you are about to delete the memory allocation itself.
+//
+//// fuck how to draw instances of same mesh 
 
 
 static VkInstance instance_;
@@ -173,6 +175,7 @@ const VkVertexInputAttributeDescription attribute_description[3] = {
     }, 
 };
 
+/// fuck perhaps not use the struct. 
 typedef struct Mesh {
     int n_vertices;
     vec3 *vertices;
@@ -228,6 +231,7 @@ void load_meshes(int *nms, Mesh *meshes)
 
     m = &meshes[1];
     load_model("models/cube.glb",
+//     load_model("models/iko.glb",
                 &m->n_vertices,  &_vertices, &_normals, &_uvs,
                 &m->n_vertex_indices, &_vertex_indices,
                 &dat );
@@ -533,8 +537,8 @@ void init_pipeline( VkDevice dev,
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
         .depthClampEnable         = VK_FALSE,
         .rasterizerDiscardEnable  = VK_FALSE,
-        .polygonMode              = VK_POLYGON_MODE_FILL, //  here
-//         .polygonMode              = VK_POLYGON_MODE_LINE, //  here
+//         .polygonMode              = VK_POLYGON_MODE_FILL, //  here
+        .polygonMode              = VK_POLYGON_MODE_LINE, //  here
         .cullMode                 = VK_CULL_MODE_BACK_BIT,
 //         .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
@@ -721,11 +725,10 @@ void fill_cmdbuffers(
             vkCmdBindPipeline(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
 
             VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf};
+            /// fuck actually.. can't we keep that bound?
             vkCmdBindVertexBuffers(cmdbufs[i], 0, arrlen(bufs), bufs, vertex_buf_offsets_); /// fuck global
 
-            dbg("vertex_buf_offsets_ %lu %lu %lu\n", vertex_buf_offsets_[0], vertex_buf_offsets_[1], vertex_buf_offsets_[2]);
-
-//             VkDeviceSize offsets[] = {0, 240*sizeof(vec3), 2*240*sizeof(vec3)};
+//             dbg("vertex_buf_offsets_ %lu %lu %lu\n", vertex_buf_offsets_[0], vertex_buf_offsets_[1], vertex_buf_offsets_[2]);
 
             vkCmdBindIndexBuffer(cmdbufs[i], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
 
@@ -735,6 +738,14 @@ void fill_cmdbuffers(
             ///         vkCmdDraw(cmdbufs[i], 3, 1, 0, 0);
             ///         // fuck global
             vkCmdDrawIndexed(cmdbufs[i], meshes_[0].n_vertex_indices, 1, 0, 0, 0);
+
+            /// draw second thing from our buffers
+            vkCmdDrawIndexed(cmdbufs[i],
+                    meshes_[1].n_vertex_indices,
+                    1,
+                    meshes_[0].n_vertex_indices,
+                    meshes_[0].n_vertices,
+                    0);
 
         }
         vkCmdEndRenderPass(cmdbufs[i]);
@@ -1286,6 +1297,7 @@ void init_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
     /// respective memory sections of vertex buffer
     /// .. and vertex indices into other vertex index buffer
     Mesh *m = meshes_;
+    int akknv = 0;
     for (int i=nm; i--; m++) {
         int nv = m->n_vertices;
         memcpy(pv, m->vertices, nv*sizeof(vec3));
@@ -1298,8 +1310,20 @@ void init_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
         pu += nv;
 
         int nvi = m->n_vertex_indices;
+        /// rewrite indexes to accomodate for buffer structure
+        //// fuck beautify 
+        /////////////// fuck! no need for this. we there is a vertex offset in vkCmdDrawIndexed
+//         for (int k = 0; k<nvi; k++) {
+//             uint16_t idx = m->vertex_indices[k];
+//             dbg("idx %d: %u %d", k, idx, akknv);
+//             idx += akknv;
+//             dbg(" ->  %u \n", idx);
+//             pvi[k] = idx;
+//         }
         memcpy(pvi, m->vertex_indices, nvi*sizeof(uint16_t));
         pvi += nvi;
+
+        akknv += nv;
     }
 
     ///fuck do this or not?
