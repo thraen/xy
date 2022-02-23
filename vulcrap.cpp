@@ -42,6 +42,7 @@ static Ui_State *ui_;
 /// fuck Unmapping memory should only ever be done when you are about to delete the memory allocation itself.
 //
 //// fuck how to draw instances of same mesh 
+//// fuck minimum alignment! The main complication that comes from sub allocating data on a buffer, is that you need to be very mindful of alignment. The GPUs often can’t read from an arbitrary address, and your buffer offsets have to be aligned into a certain minimum size.
 
 
 static VkInstance instance_;
@@ -732,12 +733,19 @@ void fill_cmdbuffers(
 
             vkCmdBindIndexBuffer(cmdbufs[i], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
 
+            uint32_t uniform_offsets[1] = {0}; /// fuck unhardcode?
             vkCmdBindDescriptorSets(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                    pipe_layout, 0, 1, &descriptor_sets[i], 0, nullptr);
+                                    pipe_layout, 0, 1, &descriptor_sets[i], 1, uniform_offsets);
 
-            ///         vkCmdDraw(cmdbufs[i], 3, 1, 0, 0);
-            ///         // fuck global
+
             vkCmdDrawIndexed(cmdbufs[i], meshes_[0].n_vertex_indices, 1, 0, 0, 0);
+
+            //// fuck? this offset is too large.
+            uniform_offsets[0] = {sizeof(UBO)}; /// fuck unhardcode?
+            vkCmdBindDescriptorSets(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                    pipe_layout, 0, 1, &descriptor_sets[i], 1, uniform_offsets);
+
+            {printf("\nfuck>>\n");asm("int $3");}
 
             /// draw second thing from our buffers
             vkCmdDrawIndexed(cmdbufs[i],
@@ -747,6 +755,8 @@ void fill_cmdbuffers(
                     meshes_[0].n_vertices,
                     0);
 
+            ///         vkCmdDraw(cmdbufs[i], 3, 1, 0, 0);
+            ///         // fuck global
         }
         vkCmdEndRenderPass(cmdbufs[i]);
 
@@ -787,12 +797,14 @@ void init_semaphores(VkDevice dev) {
         chain_fence_[i] = VK_NULL_HANDLE;
 }
 
-/// fuck camel globals
+//// fuck does need that be a function?
+/// fuck globals
 void init_uniform_buffers( uint32_t n_buf,
                            VkBuffer uniform_buf[],
                            VkDeviceMemory uniform_buf_mem[] )
 {
-    VkDeviceSize size = sizeof(UBO); /// fuck this is probably wrong
+    /// fuck globals
+    VkDeviceSize size = n_meshes_ * sizeof(UBO);
 
     //// fuck we probably should allocate all the memory in one call, no?
     for (; n_buf > 0; --n_buf) {
@@ -809,7 +821,8 @@ void init_descriptor_pool( VkDevice dev, uint32_t n,
     _assert(n != -1);
 
     VkDescriptorPoolSize pool_size[2] {
-        { .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,         .descriptorCount = n, },
+//         { .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,         .descriptorCount = n, },
+        { .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,         .descriptorCount = n, },
         { .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = n, }
     };
 
@@ -853,7 +866,7 @@ void init_descriptor_sets( VkDevice              dev,
         VkDescriptorBufferInfo buffer_info {
             .buffer = uniform_bufs[i],
             .offset = 0,
-            .range  = sizeof(UBO),
+            .range  = n_meshes_*sizeof(UBO), //fuck global, maybe fuck uninitialized
         };
 
         VkDescriptorImageInfo image_info{
@@ -868,7 +881,8 @@ void init_descriptor_sets( VkDevice              dev,
             .dstBinding       = 0,
             .dstArrayElement  = 0,
             .descriptorCount  = 1,
-            .descriptorType   = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+//             .descriptorType   = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+            .descriptorType   = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
             .pBufferInfo      = &buffer_info,
           },
           { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
@@ -1230,7 +1244,8 @@ void reinit_chain_and_dependencies(int width, int height) {
 void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) {
     VkDescriptorSetLayoutBinding ubo_layout_binding {
         .binding = 0,
-        .descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+//         .descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+        .descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
         .descriptorCount = 1,
         .stageFlags      = VK_SHADER_STAGE_VERTEX_BIT,
     };
@@ -1296,9 +1311,9 @@ void init_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
     /// copy vertices all vertices, all normals and all uvs into 
     /// respective memory sections of vertex buffer
     /// .. and vertex indices into other vertex index buffer
-    Mesh *m = meshes_;
     int akknv = 0;
-    for (int i=nm; i--; m++) {
+    Mesh *m = meshes_;
+    for (int i=0; i<nm; i++, m++) {
         int nv = m->n_vertices;
         memcpy(pv, m->vertices, nv*sizeof(vec3));
         pv += nv;
@@ -1377,57 +1392,61 @@ void init_rendering( GLFWwindow* window,
 /// fuck camel globals what not
 /// fuck this all is wasteful
 void update_uniforms(uint32_t currentImage) {
-    UBO ubo;
-    double t = glfwGetTime();
-
-    mat4 rotx;
-    load_id4(rotx);
-
-    quaternion qrotx;
-    eulerquat(0.5*t, 1.0, 0.0, 0.0, qrotx);
-    quatrot_mat4(qrotx, rotx, rotx);
-
-//     printquat(qrotx);
-//     printmat4(rotx);
-
-    load_id4(ubo.M);
-    ubo.M[0][0] = 0.25;
-    ubo.M[1][1] = 0.25;
-    ubo.M[2][2] = 0.25;
-
-    quatrot_mat4(qrotx, ubo.M, ubo.M);
-
-    
-    //// Camera
-
-//     float z = ui_->camera_pos[2];
-//     vec3 v {0.0,0.0,z};
-
-    mat4 Vt1; load_translation(ui_->camera_pos, Vt1);
-
-    load_id4(ubo.V);
-    quatrot_mat4(ui_->camera_ori, ubo.V, ubo.V);
-
-    mul_m44__(ubo.V, Vt1, ubo.V);
-
-
-    ///// Perspective
-
-    /// this can be global
-    float aspect_ratio = extent_.width/(float) extent_.height;
-    load_perspective(aspect_ratio, 0.01f, 100.0f, ubo.P); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
-
-    mat4 PVM;  load_zero4(PVM);
-    mul_m44__(ubo.P, ubo.V, PVM);
-    mul_m44__(PVM, ubo.M, PVM);
-    cpmat4(PVM, ubo.M);
 
     void *data;
-    vkMapMemory(device_, uniform_bufs_mem_[currentImage], 0, sizeof(UBO), 0, &data);
+    vkMapMemory(device_, uniform_bufs_mem_[currentImage], 0, n_meshes_*sizeof(UBO), 0, &data);
+    char *p = (char *) data;
 
-    memcpy(data, &ubo, sizeof(UBO));
+    for (int i=0; i<n_meshes_; ++i ) {
+        UBO ubo;
+        double t = glfwGetTime();
 
-    vkUnmapMemory(device_, uniform_bufs_mem_[currentImage]);
+        mat4 rotx;
+        load_id4(rotx);
+
+        quaternion qrotx;
+        eulerquat(0.5*t, 1.0, 0.0, 0.0, qrotx);
+        quatrot_mat4(qrotx, rotx, rotx);
+
+    //     printquat(qrotx);
+    //     printmat4(rotx);
+
+        load_id4(ubo.M);
+        ubo.M[0][0] = 0.25;
+        ubo.M[1][1] = 0.25;
+        ubo.M[2][2] = 0.25;
+
+        ubo.M[3][0] = i*0.15;
+
+        quatrot_mat4(qrotx, ubo.M, ubo.M);
+        
+        //// Camera
+
+    //     float z = ui_->camera_pos[2];
+    //     vec3 v {0.0,0.0,z};
+
+        mat4 Vt1; load_translation(ui_->camera_pos, Vt1);
+
+        load_id4(ubo.V);
+        quatrot_mat4(ui_->camera_ori, ubo.V, ubo.V);
+
+        mul_m44__(ubo.V, Vt1, ubo.V);
+
+        ///// Perspective
+
+        /// this can be global
+        float aspect_ratio = extent_.width/(float) extent_.height;
+        load_perspective(aspect_ratio, 0.01f, 100.0f, ubo.P); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
+
+        mat4 PVM;  load_zero4(PVM);
+        mul_m44__(ubo.P, ubo.V, PVM);
+        mul_m44__(PVM, ubo.M, PVM);
+        cpmat4(PVM, ubo.M);
+
+        memcpy(p, &ubo, sizeof(UBO));
+        p+= sizeof(UBO);
+    }
+    vkUnmapMemory(device_, uniform_bufs_mem_[currentImage]); // fuck ass on teh internet said we could keepit mapped
 }
 
 void draw() {
