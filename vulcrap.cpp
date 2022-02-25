@@ -866,7 +866,8 @@ void init_descriptor_sets( VkDevice              dev,
         VkDescriptorBufferInfo buffer_info {
             .buffer = uniform_bufs[i],
             .offset = 0,
-            .range  = n_meshes_*sizeof(UBO), //fuck global, maybe fuck uninitialized
+//             .range  = n_meshes_*sizeof(UBO), //fuck global, maybe fuck uninitialized
+            .range  = sizeof(UBO), //fuck global, maybe fuck uninitialized
         };
 
         VkDescriptorImageInfo image_info{
