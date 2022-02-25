@@ -21,6 +21,7 @@ export DEBUG_PRINTF_TO_STDOUT=true
 # export VK_LAYER_DISABLES=VK_VALIDATION_FEATURE_DISABLE_ALL_EXT
 
 
+# sednice='sed \"s/ | /\n/g\" | sed \"s/The Vulkan sp/\nThe Vulan sp/g\"'
 
 # if [ -n "$1" ]; then
 if [ "$1" = d ]; then
@@ -30,5 +31,5 @@ elif [ "$1" = r ]; then
 #      make && ./xy
      ./generate_ninja && ninja && ./xy
 else
-     ninja && ./xy
+     ninja && ./xy | sed 's/ | /\n/g' | sed 's/The Vulkan sp/\n  The Vulan sp/g'
 fi
