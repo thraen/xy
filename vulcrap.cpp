@@ -729,8 +729,6 @@ void fill_cmdbuffers(
             /// fuck actually.. can't we keep that bound?
             vkCmdBindVertexBuffers(cmdbufs[i], 0, arrlen(bufs), bufs, vertex_buf_offsets_); /// fuck global
 
-//             dbg("vertex_buf_offsets_ %lu %lu %lu\n", vertex_buf_offsets_[0], vertex_buf_offsets_[1], vertex_buf_offsets_[2]);
-
             vkCmdBindIndexBuffer(cmdbufs[i], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
 
             uint32_t uniform_offsets[1] = {0}; /// fuck unhardcode?
