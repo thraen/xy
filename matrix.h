@@ -157,9 +157,8 @@ void quatrot_mat4(const quaternion unit_q, mat4 m, mat4 dst) {
     }
 }
 
-
 static inline void cpmat4(mat4 s, mat4 d)  {
-    memcpy(d, s, 16*sizeof(float)); /// fuck optimize
+    memcpy(d, s, 16*sizeof(float));
 }
 
 static
