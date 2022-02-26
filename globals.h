@@ -3,10 +3,12 @@
 
 #define DBG 1
 #define NFO 1
+#define ERR 1
 
 #include <stdlib.h>
-#define dbg(...) do { if (DBG) printf(__VA_ARGS__); fflush(stdout); } while (0)
-#define nfo(...) do { if (NFO) printf(__VA_ARGS__);                 } while (0)
+#define err(...) do { if (ERR) fprintf(stderr, __VA_ARGS__);                 } while (0)
+#define dbg(...) do { if (DBG)  printf(        __VA_ARGS__); fflush(stdout); } while (0)
+#define nfo(...) do { if (NFO)  printf(        __VA_ARGS__);                 } while (0)
 
 #include <stdio.h>
 #define err_exit(...) do {fprintf(stderr, __VA_ARGS__); exit(1); } while (0)

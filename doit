@@ -32,5 +32,6 @@ elif [ "$1" = r ]; then
 #      make && ./xy
      ./generate_ninja && ninja && ./xy
 else
-     ninja && ./xy | sed 's/ | /\n/g' | sed 's/The Vulkan sp/\n  The Vulan sp/g'
+     ninja && ./xy  \
+        | sed 's/ | /\n/g' | sed 's/The Vulkan sp/\n  The Vulan sp/g'
 fi

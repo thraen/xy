@@ -54,7 +54,6 @@ void make_buf( VkPhysicalDevice pdev, VkDevice dev,
         .memoryTypeIndex = (uint32_t) idx,
     };
 
-    /// fuck don't allocate memory for every single object
     exit_if( vkAllocateMemory(dev, &alloc_info, nullptr, buf_mem) );
 
     vkBindBufferMemory(dev, *buf, *buf_mem, 0);

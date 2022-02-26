@@ -96,7 +96,7 @@ debug_callback( VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
                 const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
                 void* pUserData )
 {
-    dbg("\nvksay: %s\n\n", pCallbackData->pMessage);
+    err("\nvksay: %s\n\n", pCallbackData->pMessage);
     return VK_FALSE;
 }
 

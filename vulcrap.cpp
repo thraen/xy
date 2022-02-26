@@ -1342,16 +1342,6 @@ void init_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
         pu += nv;
 
         int nvi = m->n_vertex_indices;
-        /// rewrite indexes to accomodate for buffer structure
-        //// fuck beautify 
-        /////////////// fuck! no need for this. we there is a vertex offset in vkCmdDrawIndexed
-//         for (int k = 0; k<nvi; k++) {
-//             uint16_t idx = m->vertex_indices[k];
-//             dbg("idx %d: %u %d", k, idx, akknv);
-//             idx += akknv;
-//             dbg(" ->  %u \n", idx);
-//             pvi[k] = idx;
-//         }
         memcpy(pvi, m->vertex_indices, nvi*sizeof(uint16_t));
         pvi += nvi;
 
