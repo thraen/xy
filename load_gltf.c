@@ -485,8 +485,8 @@ void show_chunck(Gltf gltf, char *dat) {
     for (int mi=0; mi<1; ++mi) {
         printf("mesh # %d \n", mi);
         Mesh m = gltf.meshes[mi];
-        for (int pi=0; pi<1; ++pi) {
-            print_primitive(m.primitives[pi]);
+        for (int pit=0; pit<1; ++pit) {
+            print_primitive(m.primitives[pit]);
         }
     }
 
