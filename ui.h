@@ -52,7 +52,6 @@ static double last_y = -1;
 
         mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
         mul_quat(qroty, ui->camera_ori, ui->camera_ori);
-
     }
 
     last_x = x;
@@ -69,7 +68,7 @@ void on_mouse_scroll( GLFWwindow* window,
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
 //     dbg("on_mouse_scroll %f %f", xoffset, yoffset);
-    ui->camera_pos[2] += yoffset*0.04;
+    ui->camera_pos[2] -= yoffset*0.30;
 }
 
 static
@@ -77,7 +76,7 @@ void on_mouse_button( GLFWwindow* window,
                       int button, int action, int mods )
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
-    if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS) {
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
         /// fuck make an enum
         ui->mouse_mode = 1;
 
@@ -98,4 +97,16 @@ static void on_key( GLFWwindow* window,
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
     if (key == GLFW_KEY_Q && action == GLFW_PRESS)
         ui->should_quit = true;
+    else
+    if (key == GLFW_KEY_W && action != GLFW_RELEASE)
+        ui->camera_pos[2] -= 0.10;
+    else
+    if (key == GLFW_KEY_S && action != GLFW_RELEASE)
+        ui->camera_pos[2] += 0.10;
+    else
+    if (key == GLFW_KEY_A && action != GLFW_RELEASE)
+        ui->camera_pos[0] += 0.10;
+    else
+    if (key == GLFW_KEY_D && action != GLFW_RELEASE)
+        ui->camera_pos[0] -= 0.10;
 }

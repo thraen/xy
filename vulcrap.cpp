@@ -28,7 +28,6 @@ static Ui_State *ui_;
 //// fuck turn on face culling! again and sort that shit out
 ////  matrix memory layout, alignment, multiplication
 
-/// fuck put teh consts!
 /// fuck we are reloading the shaders somewhere down reinit_chain_and_dependencies
 /// fuck look at those:
 ///    https://github.com/KhronosGroup/Vulkan-Docs/wiki/Synchronization-Examples#swapchain-image-acquire-and-present
@@ -186,9 +185,6 @@ typedef struct Mesh {
     uint16_t *vertex_indices;
 } Mesh;
 
-int n_meshes_;
-Mesh meshes_[2];
-
 /// One buffer for all of the meshes' data. 
 /// | vertices[0], vertices[1].. |   normals[0], normals[1]..   | uv[0], uv[1], ..  |
 /// |         vertices           |             normals          |        uv         |
@@ -200,15 +196,38 @@ static VkDeviceMemory vertex_buf_mem_;
 static VkBuffer vertex_idx_buf_;
 static VkDeviceMemory vertex_idx_buf_mem_;
 
-//// fuck
+typedef struct Ting {
+    int mesh;
+    quaternion ori;
+    vec3       pos;
+} Ting;
 
-static quaternion ori[3];
-static vec3       pos[3];
+const int MAX_TINGS = 10;
+int n_tings_;
+Ting tings_[MAX_TINGS]; ///fuck malloc
 
-static UBO ubos[3];
+void make_tings(int *n_tings, Ting *t_) {
+    *n_tings = MAX_TINGS;
+
+    const float r =25.34; 
+
+    Ting *t = t_;
+    for (int i=0; i<n_tings_; ++i, ++t) {
+        t->mesh = 0;
+        float d = (float) n_tings_;
+        eulerquat(d, 0, 1, 0, t->ori);
+        t->pos[0] = r/d*sin(2*pi* i/d);
+        t->pos[1] = r/d*cos(2*pi* i/d);
+        t->pos[2] = i*d*0.2;
+    }
+}
+
 //https://stackoverflow.com/questions/54103399/how-to-repeatedly-update-a-uniform-data-for-number-of-objects-inside-a-single-vu
 //https://zeux.io/2020/02/27/writing-an-efficient-vulkan-renderer/
 //https://vkguide.dev/docs/gpudriven/gpu_driven_engines/
+
+int n_meshes_;
+Mesh meshes_[2]; ///fuck malloc
 
 /// fuck! it should work like the vulkan functions: first query for 
 /// number of tings with null as second arg and the really alloc
@@ -540,9 +559,10 @@ void init_pipeline( VkDevice dev,
         .rasterizerDiscardEnable  = VK_FALSE,
 //         .polygonMode              = VK_POLYGON_MODE_FILL, //  here
         .polygonMode              = VK_POLYGON_MODE_LINE, //  here
-        .cullMode                 = VK_CULL_MODE_BACK_BIT,
-//         .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
-        .frontFace                = VK_FRONT_FACE_CLOCKWISE,
+//         .cullMode                 = VK_CULL_MODE_BACK_BIT,
+        .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
+//         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
+//         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE,
         .depthBiasEnable          = VK_FALSE,
         .depthBiasConstantFactor  = 0.0f, //  Optional
         .depthBiasClamp           = 0.0f, //  Optional
@@ -701,64 +721,60 @@ void fill_cmdbuffers(
                         )
 {
     dbg("fill_cmdbuffers()\n");
-    for (size_t i = 0; i < n_buffers; i++) {
+    for (size_t ci = 0; ci < n_buffers; ci++) {
         VkCommandBufferBeginInfo begin_info{};
         begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
-        exit_if( vkBeginCommandBuffer(cmdbufs[i], &begin_info) );
+        exit_if( vkBeginCommandBuffer(cmdbufs[ci], &begin_info) );
 
         VkClearValue clear_values[2] = {
             { .color = {{0.0f, 0.0f, 0.0f, 1.0f}} },
-            { .depthStencil = {1.0f, 0}           }, //fuck
+            { .depthStencil = {1.0f, 0}           }, //fuck?
         };
 
         VkRenderPassBeginInfo pass_begin_info {
             .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
             .renderPass      = render_pass,
-            .framebuffer     = framebuffers[i],
+            .framebuffer     = framebuffers[ci],
             .renderArea      = { {0, 0}, extent },
             .clearValueCount = arrlen(clear_values),
             .pClearValues    = clear_values,
         };
 
-        vkCmdBeginRenderPass(cmdbufs[i], &pass_begin_info, VK_SUBPASS_CONTENTS_INLINE);
+        vkCmdBeginRenderPass(cmdbufs[ci], &pass_begin_info, VK_SUBPASS_CONTENTS_INLINE);
         {
-            vkCmdBindPipeline(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+            vkCmdBindPipeline(cmdbufs[ci], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
 
             VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf};
             /// fuck actually.. can't we keep that bound?
-            vkCmdBindVertexBuffers(cmdbufs[i], 0, arrlen(bufs), bufs, vertex_buf_offsets_); /// fuck global
+            vkCmdBindVertexBuffers(cmdbufs[ci], 0, arrlen(bufs), bufs, vertex_buf_offsets_); /// fuck global
 
-            vkCmdBindIndexBuffer(cmdbufs[i], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
+            vkCmdBindIndexBuffer(cmdbufs[ci], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
 
-            uint32_t uniform_offsets[1] = {0}; /// fuck unhardcode?
-            vkCmdBindDescriptorSets(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                    pipe_layout, 0, 1, &descriptor_sets[i], 1, uniform_offsets);
+            Ting *t = tings_;
+            for (int i=0; i<n_tings_; ++i, ++t) {
+                int mesh = t->mesh;
 
+                // fuck it's only one offset, take address instead of arr
+                uint32_t uniform_offsets[1] = {(uint32_t) (i*sizeof(UBO))}; /// fuck.. the narrowing cast?
 
-            vkCmdDrawIndexed(cmdbufs[i], meshes_[0].n_vertex_indices, 1, 0, 0, 0);
+                dbg("record draw ting %d with mesh %d, uniform offset %u", i, t->mesh, uniform_offsets[1]);
+                dbg("\n"); printquat(t->ori);
+                dbg("\n"); printvec3(t->pos);
+                dbg("\n");
 
-            //// fuck? this offset is too large.
-            uniform_offsets[0] = {sizeof(UBO)}; /// fuck unhardcode?
-            vkCmdBindDescriptorSets(cmdbufs[i], VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                    pipe_layout, 0, 1, &descriptor_sets[i], 1, uniform_offsets);
+                vkCmdBindDescriptorSets(cmdbufs[ci], VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                        pipe_layout, 0, 1, &descriptor_sets[ci], 1, uniform_offsets);
 
-            {printf("\nfuck>>\n");asm("int $3");}
+                vkCmdDrawIndexed(cmdbufs[ci], meshes_[mesh].n_vertex_indices, 1, 0, 0, 0);
+            }
 
-            /// draw second thing from our buffers
-            vkCmdDrawIndexed(cmdbufs[i],
-                    meshes_[1].n_vertex_indices,
-                    1,
-                    meshes_[0].n_vertex_indices,
-                    meshes_[0].n_vertices,
-                    0);
-
-            ///         vkCmdDraw(cmdbufs[i], 3, 1, 0, 0);
+            ///         vkCmdDraw(cmdbufs[ci], 3, 1, 0, 0);
             ///         // fuck global
         }
-        vkCmdEndRenderPass(cmdbufs[i]);
+        vkCmdEndRenderPass(cmdbufs[ci]);
 
-        exit_if( vkEndCommandBuffer(cmdbufs[i]) );
+        exit_if( vkEndCommandBuffer(cmdbufs[ci]) );
     }
 }
 
@@ -801,8 +817,10 @@ void init_uniform_buffers( uint32_t n_buf,
                            VkBuffer uniform_buf[],
                            VkDeviceMemory uniform_buf_mem[] )
 {
-    /// fuck globals
-    VkDeviceSize size = n_meshes_ * sizeof(UBO);
+    /// fuck globals may uninitialized!!!!
+    VkDeviceSize size = n_tings_ * sizeof(UBO);
+
+    //// fuck what is with alignment
 
     //// fuck we probably should allocate all the memory in one call, no?
     for (; n_buf > 0; --n_buf) {
@@ -820,7 +838,7 @@ void init_descriptor_pool( VkDevice dev, uint32_t n,
 
     VkDescriptorPoolSize pool_size[2] {
 //         { .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,         .descriptorCount = n, },
-        { .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,         .descriptorCount = n, },
+        { .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, .descriptorCount = n, },
         { .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = n, }
     };
 
@@ -1290,8 +1308,8 @@ void init_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
                                | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
     make_buf(pdev, dev, usage, SHARED_MEM_PROPS,
              vibufsize, vertex_idx_buf, vertex_idx_buf_mem);
-    vkMapMemory(dev, *vertex_idx_buf_mem, 0, vibufsize, 0, &p);
-    uint16_t *pvi = (uint16_t *) p;
+    vkMapMemory(dev, *vertex_idx_buf_mem, 0, vibufsize, 0, &p); /// we can directly use pvi and void**cast
+    uint16_t *pvi = (uint16_t *) p; /// fuck pvi can have the right type
 
     make_buf(pdev, dev, 
              VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
@@ -1373,7 +1391,9 @@ void init_rendering( GLFWwindow* window,
 
     init_renderpass(device_);
 
+    /// fuck 
     load_meshes(&n_meshes_, meshes_);
+    make_tings(&n_tings_, tings_);
 
     init_vertex_buffers( physical_device_, device_, n_meshes_, meshes_,
                          &vertex_buf_, &vertex_buf_mem_,
@@ -1390,39 +1410,27 @@ void init_rendering( GLFWwindow* window,
 #include <math.h>
 /// fuck camel globals what not
 /// fuck this all is wasteful
-void update_uniforms(uint32_t currentImage) {
+void update_uniforms(uint32_t img) {
+    char *p;
+    vkMapMemory(device_, uniform_bufs_mem_[img], 0, n_meshes_*sizeof(UBO), 0, (void **) &p);
 
-    void *data;
-    vkMapMemory(device_, uniform_bufs_mem_[currentImage], 0, n_meshes_*sizeof(UBO), 0, &data);
-    char *p = (char *) data;
-
-    for (int i=0; i<n_meshes_; ++i ) {
+    Ting *tit = tings_;
+    for (int i=0; i<n_tings_; ++i, ++tit) {
         UBO ubo;
         double t = glfwGetTime();
 
-        mat4 rotx;
-        load_id4(rotx);
-
         quaternion qrotx;
         eulerquat(0.5*t, 1.0, 0.0, 0.0, qrotx);
-        quatrot_mat4(qrotx, rotx, rotx);
 
     //     printquat(qrotx);
     //     printmat4(rotx);
 
-        load_id4(ubo.M);
-        ubo.M[0][0] = 0.25;
-        ubo.M[1][1] = 0.25;
-        ubo.M[2][2] = 0.25;
-
-        ubo.M[3][0] = i*0.15;
-
+        load_translation(tit->pos, ubo.M);
         quatrot_mat4(qrotx, ubo.M, ubo.M);
+
+        quatrot_mat4(tit->ori, ubo.M, ubo.M);
         
         //// Camera
-
-    //     float z = ui_->camera_pos[2];
-    //     vec3 v {0.0,0.0,z};
 
         mat4 Vt1; load_translation(ui_->camera_pos, Vt1);
 
@@ -1435,7 +1443,7 @@ void update_uniforms(uint32_t currentImage) {
 
         /// this can be global
         float aspect_ratio = extent_.width/(float) extent_.height;
-        load_perspective(aspect_ratio, 0.01f, 100.0f, ubo.P); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
+        load_perspective(aspect_ratio, 0.11f, 100.0f, ubo.P); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
 
         mat4 PVM;  load_zero4(PVM);
         mul_m44__(ubo.P, ubo.V, PVM);
@@ -1445,7 +1453,7 @@ void update_uniforms(uint32_t currentImage) {
         memcpy(p, &ubo, sizeof(UBO));
         p+= sizeof(UBO);
     }
-    vkUnmapMemory(device_, uniform_bufs_mem_[currentImage]); // fuck ass on teh internet said we could keepit mapped
+    vkUnmapMemory(device_, uniform_bufs_mem_[img]); // fuck ass on teh internet said we could keepit mapped
 }
 
 void draw() {
