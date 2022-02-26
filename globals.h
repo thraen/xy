@@ -16,9 +16,6 @@
 #define exit_if(...)    if (__VA_ARGS__)  err_exit("FATAL " #__VA_ARGS__)
 #define exit_ifnot(...) if (!__VA_ARGS__) err_exit("FATAL " !#__VA_ARGS__)
 
-// only works on x86 but less hassle than signal TRAP
-#define brk asm("int $3");
-
 #define arrlen(arr) (sizeof(arr) / sizeof(arr[0]))
 // #define membsize(type, member) sizeof(((type *)0)->member)
 
