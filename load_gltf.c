@@ -601,7 +601,7 @@ void load_model( const char *fn,
     get_ptr(&gltf, *dat, m.primitives[0].attributes.TEXCOORD_n,
             n_vertices, uvs);
 
-    dbg("loaded model. %s with %lu vertices\n", fn, *n_vertices);
+    dbg("loaded model. %s with %u vertices\n", fn, *n_vertices);
 }
 
 
