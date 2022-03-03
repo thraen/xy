@@ -58,6 +58,7 @@ vul*.cpp
 
 xy_c_src="
 load_gltf.c
+universe.c
 "
 
 shader_src="

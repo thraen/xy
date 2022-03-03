@@ -16,8 +16,8 @@ rule link
 
 ### thrgenerated
 ld_flags  = -lvulkan -lglfw  
-cxx_flags =  -O1   -Wno-unused-function -Wno-unused-variable -std=c++2a -Wall -Wno-sign-compare -fdiagnostics-color  
-c_flags   =  -O1   -Wall -Wno-sign-compare -fdiagnostics-color  
+cxx_flags =  -g -O0 -DDEBUG   -Wno-unused-function -Wno-unused-variable -std=c++2a -Wall -Wno-sign-compare -fdiagnostics-color  
+c_flags   =  -g -O0 -DDEBUG   -Wall -Wno-sign-compare -fdiagnostics-color  
 build frag.spv: cshader frag.frag
 build vert.spv: cshader vert.vert
 
@@ -27,5 +27,6 @@ build vulcrap.o: cxx vulcrap.cpp
 build vulkan_init.o: cxx vulkan_init.cpp
 
 build load_gltf.o: cc load_gltf.c
+build universe.o: cc universe.c
 
-build xy: link main.o shader.o vulcrap.o vulkan_init.o load_gltf.o
+build xy: link main.o shader.o vulcrap.o vulkan_init.o load_gltf.o universe.o

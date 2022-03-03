@@ -33,7 +33,7 @@ elif [ "$1" = r ]; then
      ./generate_ninja && ninja && ./xy
 else
     ### filter only stderr through vulkan message sanitation by means of process substitution
-     ninja && ./xy  \
+     ninja && ./xy  
         2> >(sed 's/ | /\n/g' | sed 's/The Vulkan sp/\n  The Vulan sp/g' >&2)
 #         | sed 's/ | /\n/g' | sed 's/The Vulkan sp/\n  The Vulan sp/g'
 fi

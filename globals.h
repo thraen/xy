@@ -33,7 +33,7 @@
 #define halfpi    1.5707963267948966
 #define quarterpi 0.7853981633974483
 
-#define min(a,b) (((a)<(b))?(a):(b))
-#define max(a,b) (((a)>(b))?(a):(b))
+// #define min(a,b) (((a)<(b))?(a):(b))
+// #define max(a,b) (((a)>(b))?(a):(b))
 
 #endif

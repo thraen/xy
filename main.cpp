@@ -14,6 +14,8 @@
 
 #include "ui.h"
 
+#include "universe.h"
+
 ///// fuck which of these we really need? some is in vulcra
 #define VK_USE_PLATFORM_LINUX_KHR    //// #define VK_USE_PLATFORM_WIN32_KHR
 #include <GLFW/glfw3.h>
@@ -66,11 +68,14 @@ int main(int argc, char** argv) {
 
     init_glfw_window(); /// fuck does this have to come first?
 
+    init_universe();
+
     init_rendering(window_, enable_validation, &ui_state_);
 
     while (!glfwWindowShouldClose(window_)) {
         glfwPollEvents(); 
         draw();
+        evolve();
     }
 
     vulkan_cleanup();

@@ -25,19 +25,19 @@ typedef vec4 mat4[4];
 
 typedef vec4 quaternion;
 
-# define printvec3(v) {fprintf(stderr, "% 2.3f\n% 2.3f\n% 2.3f\n", v[0], v[1], v[2]);}
+#define printvec3(v) {fprintf(stderr, "% 2.3f\n% 2.3f\n% 2.3f\n", v[0], v[1], v[2]);}
 
-# define printvec4(v) {fprintf(stderr, "% 2.3f\n% 2.3f\n% 2.3f\n% 2.3f\n", v[0], v[1], v[2], v[3]);}
+#define printvec4(v) {fprintf(stderr, "% 2.3f\n% 2.3f\n% 2.3f\n% 2.3f\n", v[0], v[1], v[2], v[3]);}
 
-# define print4vec4(v0, v1, v2, v3)  \
+#define print4vec4(v0, v1, v2, v3)  \
     fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[0], v1[0], v2[0], v3[0]);\
     fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[1], v1[1], v2[1], v3[1]);\
     fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[2], v1[2], v2[2], v3[2]);\
     fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[3], v1[3], v2[3], v3[3]);
 
-# define printmat4(m) print4vec4(m[0], m[1], m[2], m[3])
+#define printmat4(m) print4vec4(m[0], m[1], m[2], m[3])
 
-# define printquat(q) fprintf(stderr, "% 1.2f + % 1.2f i + % 1.2f j + % 1.2f k", q[0], q[1], q[2], q[3]);
+#define printquat(q) fprintf(stderr, "% 1.2f + % 1.2f i + % 1.2f j + % 1.2f k", q[0], q[1], q[2], q[3]);
 
 #include <stdio.h>
 // void printvec4s(int n, vec4 v0, ...) {
@@ -64,6 +64,16 @@ void printm4(const mat4 m) {
         }
         fprintf(stderr, "\n");
     }
+}
+
+static inline
+float dot3(const vec3 v, const vec3 w) {
+    return v[0]*w[0] + v[1]*w[1] + v[2]*w[2];
+}
+
+static inline
+void diff3(const vec3 v, const vec3 w, vec3 dst) {
+    dst[0] = v[0]-w[0]; dst[1] = v[1]-w[1]; dst[2] = v[2]-w[2];
 }
 
 static inline 
@@ -172,21 +182,6 @@ void load_id4(mat4 m) {
 __attribute__((optimize("unroll-loops"))) /// fuck does that even help?
 static inline
 void mul_v4s(const vec4 v, float s, vec4 dst) {
-    /// al the same.
-//     float d0 = v[0]*s;
-//     float d1 = v[1]*s;
-//     float d2 = v[2]*s;
-//     float d3 = v[3]*s;
-//     dst[0] = d0; 
-//     dst[1] = d1; 
-//     dst[2] = d2; 
-//     dst[3] = d3; 
-
-//     dst[0] = v[0]*s; 
-//     dst[1] = v[1]*s; 
-//     dst[2] = v[2]*s; 
-//     dst[3] = v[3]*s; 
-
     for (int j=4; j--;) *dst++ = *(v++) * s;
 }
 

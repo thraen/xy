@@ -10,6 +10,8 @@
 #include "ui.h"
 static Ui_State *ui_;
 
+#include "universe.h"
+
 ///// fuck which of these we really need? some is in main
 #define VK_USE_PLATFORM_LINUX_KHR    //// #define VK_USE_PLATFORM_WIN32_KHR
 #define GLFW_INCLUDE_VULKAN
@@ -196,38 +198,16 @@ static VkDeviceMemory vertex_buf_mem_;
 static VkBuffer vertex_idx_buf_;
 static VkDeviceMemory vertex_idx_buf_mem_;
 
-typedef struct Ting {
-    int mesh;
-    quaternion ori;
-    vec3       pos;
-} Ting;
 
-const int MAX_TINGS = 10;
-int n_tings_;
-Ting tings_[MAX_TINGS]; ///fuck malloc
-
-void make_tings(int *n_tings, Ting *t_) {
-    *n_tings = MAX_TINGS;
-
-    const float r =25.34; 
-
-    Ting *t = t_;
-    for (int i=0; i<n_tings_; ++i, ++t) {
-        t->mesh = 0;
-        float d = (float) n_tings_;
-        eulerquat(d, 0, 1, 0, t->ori);
-        t->pos[0] = r/d*sin(2*pi* i/d);
-        t->pos[1] = r/d*cos(2*pi* i/d);
-        t->pos[2] = i*d*0.2;
-    }
-}
+int n_tings_ = 2;
+Ting *tings_; ///fuck malloc
 
 //https://stackoverflow.com/questions/54103399/how-to-repeatedly-update-a-uniform-data-for-number-of-objects-inside-a-single-vu
 //https://zeux.io/2020/02/27/writing-an-efficient-vulkan-renderer/
 //https://vkguide.dev/docs/gpudriven/gpu_driven_engines/
 
 int n_meshes_;
-Mesh meshes_[2]; ///fuck malloc
+Mesh meshes_[2]; ///fuck malloc //fuck this must be synced to universe
 
 /// fuck! it should work like the vulkan functions: first query for 
 /// number of tings with null as second arg and the really alloc
@@ -1359,6 +1339,7 @@ void init_rendering( GLFWwindow* window,
 {
     dbg("init_rendering(..) ");
     ui_ = ui_state; /// fuck no?
+    get_tings(&n_tings_, &tings_);
 
     uint32_t n_exts = 0; const char **exts;
     exit_if(! (exts = glfwGetRequiredInstanceExtensions(&n_exts) ) );
@@ -1383,7 +1364,6 @@ void init_rendering( GLFWwindow* window,
 
     /// fuck 
     load_meshes(&n_meshes_, meshes_);
-    make_tings(&n_tings_, tings_);
 
     init_vertex_buffers( physical_device_, device_, n_meshes_, meshes_,
                          &vertex_buf_, &vertex_buf_mem_,
@@ -1416,6 +1396,9 @@ void update_uniforms(uint32_t img) {
     //     printmat4(rotx);
 
         load_translation(tit->pos, ubo.M);
+        ubo.M[0][0] *= 0.15; /// fuck! make scale somewhere
+        ubo.M[1][1] *= 0.15;
+        ubo.M[2][2] *= 0.15;
         quatrot_mat4(qrotx, ubo.M, ubo.M);
 
         quatrot_mat4(tit->ori, ubo.M, ubo.M);
