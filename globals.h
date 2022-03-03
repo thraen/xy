@@ -5,12 +5,12 @@
 #define NFO 1
 #define ERR 1
 
-#include <stdlib.h>
+#include <stdio.h>
 #define err(...) do { if (ERR) fprintf(stderr, __VA_ARGS__);                 } while (0)
 #define dbg(...) do { if (DBG)  printf(        __VA_ARGS__); fflush(stdout); } while (0)
 #define nfo(...) do { if (NFO)  printf(        __VA_ARGS__);                 } while (0)
 
-#include <stdio.h>
+#include <stdlib.h>
 #define err_exit(...) do {fprintf(stderr, __VA_ARGS__); exit(1); } while (0)
 
 #define exit_if(...)    if (__VA_ARGS__)  err_exit("FATAL " #__VA_ARGS__)
