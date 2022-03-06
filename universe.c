@@ -11,7 +11,6 @@ struct timespec t0_;
 static
 double tdiff(const struct timespec *s, const struct timespec *t) {
     return (s->tv_sec - t->tv_sec) + (s->tv_nsec - t->tv_nsec) * 1.0e-9;
-    return (s->tv_sec - t->tv_sec) + (s->tv_nsec - t->tv_nsec) / 1.0e9; // fuck what's better?
 }
 
 static
@@ -34,7 +33,7 @@ void get_tings(int *n_tings, Ting **t) {
 void init_universe() {
     clock_gettime(CLOCK_MONOTONIC, &t0_);
 
-    n_tings_ = 8;
+    n_tings_ = 3;
 
 //     const float r = 25.34; 
     const float r = 2.34; 
@@ -53,7 +52,6 @@ void init_universe() {
         t->v[2] = -0.0;
         t->mass = 1;
     }
-
 }
 
 static void evolve_ting(float dt, vec3 f, Ting *t) {
