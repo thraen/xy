@@ -5,6 +5,7 @@ jeder kann was spezielles:
  - resourcen
  - korruption, freikaufen wie teuer
  - korrupte polizisten sind individuell
+ - spacetüv bei den deutschen + strafe bei abgelaufen
 
 unter geordneten laendern sind waffen verboten
  - amis?
@@ -15,6 +16,29 @@ kommunikationsnetzwerke fuer hyperspacekommm
  - verschlüsselter verkehr verboten
 
 man braucht eigenes netzwerk fuer krumme dinger
+
+basic objects:
+ - lasers
+ - motors
+ - cargo containers
+ - shields
+ - tractor beams (directed) one-object? , n-objects?
+ - field generators (undirected)
+ - generators?
+ - schweißer
+ (- gas collector)
+ (- mining drill)
+= man kann sie fest verlinken mit schweißer (unifikation zu einem objekt in der engine mit neuem schwerpunkt)
+= constainerschiffe haben gute traktorstrahlen, die sogutwie fest verlinken ohne schweißer
+
+space logistik:
+    große mengen von containern werden in kraftfeldern arrangiert (um stationen rum und so)
+    container sind weitgehend individuell sichtbar
+    containerschiffe, die container in großen kraftfelder
+    transaktionen werden mit traktorstrahlen abgekaspert: 
+      verkauefer sondert container aus seinem kraftfeld
+      kauefer kann ihn abholen, verschweißen .. 
+
 
 
 
