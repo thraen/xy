@@ -3,10 +3,17 @@ __archiv
 *.d
 *.swp
 *.spv
-xy
+
+
+
 compile_commands.json
 tmp
 a.out
+
+xy
+xyfs
+
+universe/*
 
 last.build.ninja
 .ninja_deps

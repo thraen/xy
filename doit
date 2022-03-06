@@ -1,6 +1,11 @@
 #!/bin/bash
 set -e 
 
+
+### only server:
+gcc -g universe.c fuse.c -o xyfs -lm `pkg-config fuse3 --cflags --libs`  && ./xyfs -f universe
+exit
+
 ### for debug printf in shader
 # Set VK_LAYER_PATH to directory containing KHRONOS_validation layer (i.e. /VulkanSDK//bin)
 # Set VK_INSTANCE_LAYERS to VK_LAYER_KHRONOS_validation
@@ -37,3 +42,5 @@ else
         2> >(sed 's/ | /\n/g' | sed 's/The Vulkan sp/\n  The Vulan sp/g' >&2)
 #         | sed 's/ | /\n/g' | sed 's/The Vulkan sp/\n  The Vulan sp/g'
 fi
+
+
