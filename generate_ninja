@@ -43,6 +43,7 @@ common_c_flags="
 -fdiagnostics-color
 "
 
+#  -funsafe-math-optimizations enabled by -ffast-math
 dbg_flags=" -g -O0 -DDEBUG "
 Ndbg_flags=" -O1 " ## fuck: everything > O1 crashes when validation layers are used!
 
