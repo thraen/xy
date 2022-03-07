@@ -28,9 +28,10 @@ atomic_int fuckoff_ = 0;
 // https://github.com/libfuse/libfuse/blob/master/lib/fuse_loop_mt.c
 /// 
 
-
-static const char *hello_str = "Hello World!\n";
-static const char *hello_name = "hello";
+// max 9 significant digits + max 3 digits exponent
+// + 2 minus (mantissa+exp) + 1 for 'e')
+// + good measure
+#define FLOAT_POS_EXP_FORMAT_LEN 80 // 20 *4
 
 static
 int fill_stat(fuse_ino_t ino, struct stat *stbuf)
@@ -44,7 +45,7 @@ int fill_stat(fuse_ino_t ino, struct stat *stbuf)
     else if (ino > 1) {
         stbuf->st_mode = S_IFREG | 0444;
         stbuf->st_nlink = 1;
-        stbuf->st_size = strlen(hello_str);
+        stbuf->st_size = FLOAT_POS_EXP_FORMAT_LEN;
     }
     else  // if ino < 1
         return -1;
@@ -66,13 +67,14 @@ void _getattr(fuse_req_t req, fuse_ino_t ino, struct fuse_file_info *fi)
 static
 void _lookup(fuse_req_t req, fuse_ino_t parent, const char *name)
 {
-    dbg("_lookup %s\n", name);
+    int no = atoi(name);
 
-    if (parent != 1 || strcmp(name, hello_name) != 0)
+    dbg("_lookup(   %s ) -> no %d\n", name, no);
+    if (parent != 1 || no >= n_tings_ || no < 0)
         fuse_reply_err(req, ENOENT);
     else {
         struct fuse_entry_param e = {
-            .ino = 2,
+            .ino = no+2,
             .generation = 0, // only used when exported over NFS
             .attr_timeout = 1.0,
             .entry_timeout = 1.0
@@ -118,7 +120,7 @@ static
 void _readdir( fuse_req_t req, fuse_ino_t ino, size_t size, off_t off,
                struct fuse_file_info *fi )
 {
-//     assert(n_tings_ > 0);
+    assert(n_tings_ > 0);
     dbg("_readdir\n");
     (void) fi;
     if (ino != 1)
@@ -128,8 +130,13 @@ void _readdir( fuse_req_t req, fuse_ino_t ino, size_t size, off_t off,
         memset(&b, 0, sizeof(b));
         dirbuf_add(req, &b, ".", 1);
         dirbuf_add(req, &b, "..", 1);
-//         for (int i=0; i<n_tings_; i++) 
-            dirbuf_add(req, &b, hello_name, 2);
+
+        char buf[20];
+        for (int i=0; i<n_tings_; i++)  {
+            snprintf(buf, 20, "%d", i);
+            dirbuf_add(req, &b, buf, 2);
+        }
+
         reply_buf_limited(req, b.p, b.size, off, size);
         free(b.p);
     }
@@ -139,8 +146,8 @@ static
 void _open( fuse_req_t req, fuse_ino_t ino,
             struct fuse_file_info *fi )
 {
-    dbg("_open\n");
-    if (ino != 2)
+    dbg("_open(  %lu)\n", ino);
+    if (ino == 1)
         fuse_reply_err(req, EISDIR);
     else if ((fi->flags & O_ACCMODE) != O_RDONLY)
         fuse_reply_err(req, EACCES);
@@ -152,10 +159,16 @@ static
 void _read( fuse_req_t req, fuse_ino_t ino, size_t size, off_t off,
             struct fuse_file_info *fi )
 {
-    dbg("_read\n");
+    dbg("_read( size %lu ) -> ting no %lu\n", size, ino-2);
     (void) fi;
-    assert(ino == 2); // fuck?
-    reply_buf_limited(req, hello_str, strlen(hello_str), off, size);
+    char buf[FLOAT_POS_EXP_FORMAT_LEN];
+
+    vec3 *p = &tings_[ino-2].pos;
+//     size_t sze = snprintf(buf, FLOAT_POS_EXP_FORMAT_LEN, "%e  %e  %e", *p[0], *p[1], *p[2]);
+    /// fuck can't use %f.
+    size_t sze = snprintf(buf, FLOAT_POS_EXP_FORMAT_LEN, "% 10.5f % 10.5f % 10.5f", (*p)[0], (*p)[1], (*p)[2]);
+
+    reply_buf_limited(req, buf, sze, off, size);
 }
 
 static
@@ -208,6 +221,7 @@ int my_fuse_session_loop(struct fuse_session *se)
 int main(int argc, char *argv[])
 {
     init_universe();
+    get_tings(&n_tings_, &tings_);
 
     struct fuse_args args = FUSE_ARGS_INIT(argc, argv);
     struct fuse_session *se;

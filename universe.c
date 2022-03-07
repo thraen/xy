@@ -98,9 +98,9 @@ void evolve() {
 //         fuk += 0.3*sin(0.1*t);
 //         o->pos[0] += 0.001*sin(0.5*t);
 //         dbg("evolve object %d", i);
-//         dbg("evolve object %f\n",  o->pos[0]);
-//         dbg("evolve fuk % f \n",  fuk);
-        dbg("evolve t % f % f \n",  t, sin(0.5*t));
+//         if (i==0)
+//             dbg("evolve object %f %f %f \n",  o->pos[0], o->pos[1], o->pos[2]);
+//         dbg("evolve t % f % f \n",  t, sin(0.5*t));
     }
 //     sleep(100);
 //     nanosleep((const struct timespec[]){{0, 500000000L}}, NULL);
