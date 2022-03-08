@@ -32,10 +32,8 @@ export DEBUG_PRINTF_TO_STDOUT=true
 
 # if [ -n "$1" ]; then
 if [ "$1" = d ]; then
-#      make debug && gdb -q xy
      ./generate_ninja d && ninja && gdb -q -ex run xy
 elif [ "$1" = r ]; then
-#      make && ./xy
      ./generate_ninja && ninja && ./xy
 else
     ### filter only stderr through vulkan message sanitation by means of process substitution
