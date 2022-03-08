@@ -49,9 +49,9 @@ ld_flags_xy="-lvulkan -lglfw "
 ld_flags_uxy="-lm -lfuse3 -lpthread "
 
 xy_cxx_src="
-main.cpp
 shader.cpp
 vul*.cpp
+xy.cpp
 "
 
 ##fuck need universe direct dependency?
@@ -63,7 +63,7 @@ universe.c
 uxy_c_src="
 universe.c
 fuse.c
-universe_main.c
+uxy.c
 "
 
 shader_src="
@@ -100,7 +100,7 @@ echo
 } 2>&1 | tee -a build0.ninja
 
 
-all_cxx="$xy_cxx_src $universe_cxx_src"
+all_cxx="$xy_cxx_src $uxy_cxx_src"
 all_cxx=$(echo "$all_cxx" | xargs -n 1 | sort -u | xargs)
 
 all_c="$xy_c_src $uxy_c_src"
@@ -114,7 +114,7 @@ write_target cc  .o $all_c
 xy_obs="${xy_cxx_src//.cpp/.o} ${xy_c_src//.c/.o}"
 echo build xy: link_xy $xy_obs >> build0.ninja
 
-uxy_obs="${universe_cxx_src//.cpp/.o} ${uxy_c_src//.c/.o}"
+uxy_obs="${uxy_cxx_src//.cpp/.o} ${uxy_c_src//.c/.o}"
 echo build uxy: link_uxy $uxy_obs >> build0.ninja
 
 mv build.ninja last.build.ninja
