@@ -3,7 +3,8 @@ set -e
 
 
 ### only server:
-gcc -g universe.c fuse.c -o xyfs -lm `pkg-config fuse3 --cflags --libs`  && ./xyfs -f universe
+# fusermount -u universe
+ninja && ./uxy -f universe
 exit
 
 ### for debug printf in shader

@@ -2,8 +2,6 @@
 
 #include <fuse3/fuse_lowlevel.h>
 
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -13,13 +11,10 @@
 #include <pthread.h>
 #include "universe.h"
 
-int n_tings_ = 0;
-Ting *tings_;
+static int n_tings_ = 0; // fuck accessor synchronize
+static Ting *tings_; // fuck accessor synchronize
 
-#include <stdatomic.h>
-atomic_int fuckoff_ = 0;
-
-/// mostly copied from libfuse examples  hello2
+/// mostly copied from libfuse examples hello2
 /// we have to implement our own main loop, hence we have to use the low level
 /// fuse lib.
 ///  https://libfuse.github.io/doxygen/include_2fuse__lowlevel_8h.html
@@ -120,7 +115,6 @@ static
 void _readdir( fuse_req_t req, fuse_ino_t ino, size_t size, off_t off,
                struct fuse_file_info *fi )
 {
-    assert(n_tings_ > 0);
     dbg("_readdir\n");
     (void) fi;
     if (ino != 1)
@@ -171,108 +165,18 @@ void _read( fuse_req_t req, fuse_ino_t ino, size_t size, off_t off,
     reply_buf_limited(req, buf, sze, off, size);
 }
 
-static
-const struct fuse_lowlevel_ops fuse_ops_ = {
-        .lookup         = _lookup,
-        .getattr        = _getattr,
-        .readdir        = _readdir,
-        .open           = _open,
-        .read           = _read,
-};
+struct fuse_lowlevel_ops init_fuse() {
 
-//// fuck move this to universe
-void universe_spin() {
-    while (!fuckoff_) {
-        evolve();
-        usleep(10000);
-    }
-}
-
-/// actually we don't need our own implementation of that
-int my_fuse_session_loop(struct fuse_session *se)
-{
-	int res = 0;
-	struct fuse_buf fbuf = {
-		.mem = NULL,
-	};
-
-	while (!fuse_session_exited(se)) {
-		res = fuse_session_receive_buf(se, &fbuf);
-
-		if (res == -EINTR)
-			continue;
-		if (res <= 0)
-			break;
-
-		fuse_session_process_buf(se, &fbuf);
-	}
-
-	free(fbuf.mem);
-	if(res > 0)
-		/* No error, just the length of the most recently read request */
-		res = 0;
-
-	fuse_session_reset(se);
-
-    fuckoff_ = 1;
-	return res;
-}
-
-int main(int argc, char *argv[])
-{
-    init_universe();
     get_tings(&n_tings_, &tings_);
+    assert(n_tings_ > 0);
 
-    struct fuse_args args = FUSE_ARGS_INIT(argc, argv);
-    struct fuse_session *se;
-    struct fuse_cmdline_opts opts;
-    struct fuse_loop_config config;
-    int ret = -1;
-    if (fuse_parse_cmdline(&args, &opts) != 0)
-        return 1;
-    if (opts.show_help) {
-        printf("usage: %s [options] <mountpoint>\n\n", argv[0]);
-        fuse_cmdline_help();
-        fuse_lowlevel_help();
-        ret = 0;
-        goto err_out1;
-    } else if (opts.show_version) {
-        printf("FUSE library version %s\n", fuse_pkgversion());
-        fuse_lowlevel_version();
-        ret = 0;
-        goto err_out1;
-    }
-    if(opts.mountpoint == NULL) {
-        printf("usage: %s [options] <mountpoint>\n", argv[0]);
-        printf("       %s --help\n", argv[0]);
-        ret = 1;
-        goto err_out1;
-    }
-    se = fuse_session_new(&args, &fuse_ops_, sizeof(fuse_ops_), NULL);
-    if (se == NULL)
-        goto err_out1;
-    if (fuse_set_signal_handlers(se) != 0)
-        goto err_out2;
-    if (fuse_session_mount(se, opts.mountpoint) != 0)
-        goto err_out3;
+    struct fuse_lowlevel_ops fuse_ops = {
+            .lookup         = _lookup,
+            .getattr        = _getattr,
+            .readdir        = _readdir,
+            .open           = _open,
+            .read           = _read,
+    };
 
-    pthread_t universe_thread;
-    pthread_create(&universe_thread, NULL, (void *) universe_spin, NULL);
-
-    fuse_daemonize(opts.foreground);
-
-    ret = my_fuse_session_loop(se);
-
-    pthread_join(universe_thread, NULL);
-
-    fuse_session_unmount(se);
-err_out3:
-    fuse_remove_signal_handlers(se);
-err_out2:
-    fuse_session_destroy(se);
-err_out1:
-    free(opts.mountpoint);
-    fuse_opt_free_args(&args);
-    return ret ? 1 : 0;
+    return fuse_ops;
 }
-

@@ -11,13 +11,18 @@ rule cxx
 rule cshader
     command = glslc $in -o $out
 
-rule link
-    command = g++ -o $out $cxx_flags $in $ld_flags
+rule link_xy
+    command = g++ -o $out $cxx_flags $in $ld_flags_xy
+
+rule link_uxy
+    command = gcc -o $out $cxx_flags $in $ld_flags_uxy
 
 ### thrgenerated
-ld_flags  = -lvulkan -lglfw  
-cxx_flags =  -g -O0 -DDEBUG   -Wno-unused-function -Wno-unused-variable -std=c++2a -Wall -Wno-sign-compare -fdiagnostics-color  
-c_flags   =  -g -O0 -DDEBUG   -Wall -Wno-sign-compare -fdiagnostics-color  
+cxx_flags =  -O1   -Wno-unused-function -Wno-unused-variable -std=c++2a -Wall -Wno-sign-compare -fdiagnostics-color  
+c_flags   =  -O1   -Wall -Wno-sign-compare -fdiagnostics-color  
+ld_flags_xy   = -lvulkan -lglfw  
+ld_flags_uxy  = -lm -lfuse3 -lpthread  
+
 build frag.spv: cshader frag.frag
 build vert.spv: cshader vert.vert
 
@@ -26,7 +31,10 @@ build shader.o: cxx shader.cpp
 build vulcrap.o: cxx vulcrap.cpp
 build vulkan_init.o: cxx vulkan_init.cpp
 
+build fuse.o: cc fuse.c
 build load_gltf.o: cc load_gltf.c
 build universe.o: cc universe.c
+build universe_main.o: cc universe_main.c
 
-build xy: link main.o shader.o vulcrap.o vulkan_init.o load_gltf.o universe.o
+build xy: link_xy main.o shader.o vulcrap.o vulkan_init.o load_gltf.o universe.o
+build uxy: link_uxy fuse.o universe.o universe_main.o

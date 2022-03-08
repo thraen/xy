@@ -18,11 +18,8 @@ function write_target() {
         objfn=${fn/%.*/$extension}
         echo build $objfn: $rule $fn >> /dev/stderr
         echo build $objfn: $rule $fn >> build0.ninja
-        outs="$outs $objfn"
     done
     echo >> build0.ninja
-    ##return values
-    echo $outs
 }
 
 # -fno-stack-protector
@@ -47,9 +44,9 @@ common_c_flags="
 dbg_flags=" -g -O0 -DDEBUG "
 Ndbg_flags=" -O1 " ## fuck: everything > O1 crashes when validation layers are used!
 
-# ld_flags = -lglfw -lvulkan -ldl -lpthread -lX11 -lXxf86vm -lXrandr -lXi
 # -lm  
-ld_flags="-lvulkan -lglfw "
+ld_flags_xy="-lvulkan -lglfw "
+ld_flags_uxy="-lm -lfuse3 -lpthread "
 
 xy_cxx_src="
 main.cpp
@@ -57,9 +54,16 @@ shader.cpp
 vul*.cpp
 "
 
+##fuck need universe direct dependency?
 xy_c_src="
 load_gltf.c
 universe.c
+"
+
+uxy_c_src="
+universe.c
+fuse.c
+universe_main.c
 "
 
 shader_src="
@@ -67,30 +71,51 @@ shader_src="
 *.vert
 "
 
+### force wildcard expansion on file lists and 
+### ensure that files are there
+xy_cxx_src=$(ls $xy_cxx_src)
+xy_c_src=$(ls $xy_c_src)
+uxy_c_src=$(ls $uxy_c_src)
+shader_src=$(ls $shader_src)
+
 #### write to temporary file build0.ninja
 
 {
-echo "ld_flags  = $ld_flags" | tr '\n' ' '
-echo
-
 if [[ "$configure_debug" == true ]]; then
     echo "cxx_flags = $dbg_flags $common_cxx_flags"  | tr '\n' ' '
     echo
     echo "c_flags   = $dbg_flags $common_c_flags"    | tr '\n' ' '
+    echo
 else
     echo "cxx_flags = $Ndbg_flags $common_cxx_flags" | tr '\n' ' '
     echo
     echo "c_flags   = $Ndbg_flags $common_c_flags"   | tr '\n' ' '
+    echo
 fi
+echo "ld_flags_xy   = $ld_flags_xy"  | tr '\n' ' '
+echo
+echo "ld_flags_uxy  = $ld_flags_uxy" | tr '\n' ' '
+echo
 echo
 } 2>&1 | tee -a build0.ninja
 
-shader_obs=$(write_target cshader .spv $shader_src)
 
-xy_obs="$xy_obs $(write_target cxx .o $xy_cxx_src)"
-xy_obs="$xy_obs $(write_target cc .o $xy_c_src)"
+all_cxx="$xy_cxx_src $universe_cxx_src"
+all_cxx=$(echo "$all_cxx" | xargs -n 1 | sort -u | xargs)
 
-echo build xy: link $xy_obs >> build0.ninja
+all_c="$xy_c_src $uxy_c_src"
+all_c=$(echo "$all_c" | xargs -n 1 | sort -u | xargs)
+
+write_target cshader .spv $shader_src
+
+write_target cxx .o $all_cxx
+write_target cc  .o $all_c
+
+xy_obs="${xy_cxx_src//.cpp/.o} ${xy_c_src//.c/.o}"
+echo build xy: link_xy $xy_obs >> build0.ninja
+
+uxy_obs="${universe_cxx_src//.cpp/.o} ${uxy_c_src//.c/.o}"
+echo build uxy: link_uxy $uxy_obs >> build0.ninja
 
 mv build.ninja last.build.ninja
 mv build0.ninja build.ninja
