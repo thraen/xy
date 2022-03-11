@@ -7,18 +7,15 @@
 // #include <string.h>
 // #include <errno.h>
 // #include <fcntl.h>
-// #include <unistd.h>
+#include <unistd.h>
 // #include <assert.h>
+#include <errno.h>
+#include <pthread.h>
 
 #include "fuse.h"
+#include "socket.h"
 
-#include <errno.h>
-
-#include <pthread.h>
 #include "universe.h"
-
-#include <stdatomic.h>
-atomic_int fuckoff_ = 0;
 
 /// mostly copied from libfuse examples  hello2
 /// we have to implement our own main loop, hence we have to use the low level
@@ -31,7 +28,7 @@ atomic_int fuckoff_ = 0;
 
 //// fuck move this to universe
 void universe_spin() {
-    while (!fuckoff_) {
+    while (1) {
         evolve();
         usleep(10000);
     }
@@ -63,18 +60,19 @@ int my_fuse_session_loop(struct fuse_session *se)
 
 	fuse_session_reset(se);
 
-    fuckoff_ = 1;
 	return res;
 }
 
 int main(int argc, char *argv[])
 {
-    init_universe();
+    init_universe(); /// fuck this need to come first and this is not reflected
+                     /// in the code. it should return what it initialized 
+                     /// and subsequent function should get it as args
 
     struct fuse_args args = FUSE_ARGS_INIT(argc, argv);
     struct fuse_session *se;
     struct fuse_cmdline_opts opts;
-    struct fuse_loop_config config;
+//     struct fuse_loop_config config;
     int ret = -1;
     if (fuse_parse_cmdline(&args, &opts) != 0)
         return 1;
@@ -96,8 +94,10 @@ int main(int argc, char *argv[])
         ret = 1;
         goto err_out1;
     }
+
     struct fuse_lowlevel_ops fuse_ops = init_fuse();
     se = fuse_session_new(&args, &fuse_ops, sizeof(fuse_ops), NULL);
+
     if (se == NULL)
         goto err_out1;
     if (fuse_set_signal_handlers(se) != 0)
@@ -108,11 +108,19 @@ int main(int argc, char *argv[])
     pthread_t universe_thread;
     pthread_create(&universe_thread, NULL, (void *) universe_spin, NULL);
 
-    fuse_daemonize(opts.foreground);
+    pthread_t socket_thread;
+    pthread_create(&socket_thread, NULL, (void *) sock_server, NULL); //fuck syn fuckoff
 
+    fuse_daemonize(opts.foreground);
     ret = my_fuse_session_loop(se);
 
+    pthread_cancel(universe_thread);
+    pthread_cancel(socket_thread);
+//     err_exit( pthread_cancel(universe_thread) == -1 );
+//     err_exit( pthread_cancel(socket_thread) == -1 );
+
     pthread_join(universe_thread, NULL);
+    pthread_join(socket_thread, NULL);
 
     fuse_session_unmount(se);
 err_out3:

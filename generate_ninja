@@ -63,6 +63,7 @@ universe.c
 uxy_c_src="
 universe.c
 fuse.c
+socket.c
 uxy.c
 "
 

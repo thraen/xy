@@ -12,9 +12,13 @@
 
 #include <stdlib.h>
 #define err_exit(...) do {fprintf(stderr, __VA_ARGS__); exit(1); } while (0)
+#define perr_exit(msg) do {perror(msg); exit(1); } while (0)
 
-#define exit_if(...)    if (__VA_ARGS__)  err_exit("FATAL " #__VA_ARGS__)
-#define exit_ifnot(...) if (!__VA_ARGS__) err_exit("FATAL " !#__VA_ARGS__)
+#define exit_if(...)    if (__VA_ARGS__)  err_exit("OH DEAR: " #__VA_ARGS__)
+#define exit_ifnot(...) if (!__VA_ARGS__) err_exit("OH DEAR: " !#__VA_ARGS__)
+
+#define pexit_if(...)    if (__VA_ARGS__)  perr_exit("OH DEAR: " #__VA_ARGS__)
+#define pexit_ifnot(...) if (!__VA_ARGS__) perr_exit("OH DEAR: " !#__VA_ARGS__)
 
 #define arrlen(arr) (sizeof(arr) / sizeof(arr[0]))
 // #define membsize(type, member) sizeof(((type *)0)->member)
