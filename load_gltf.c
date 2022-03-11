@@ -4,6 +4,9 @@
 
 #include "globals.h"
 
+#undef DBG
+#define DBG 0
+
 #include <stdio.h>   // FILE etc in read_file 
 #include <stdint.h>
 #include <string.h>
@@ -41,16 +44,16 @@ static void read_file(const char *fn, size_t *sze, char **ret) {
 static void printoktyp(jsmntype_t typ) {
     switch (typ) {
     case JSMN_OBJECT:
-        printf(" OBJECT "); break;
+        dbg(" OBJECT "); break;
     case JSMN_ARRAY:
-        printf(" ARRAY "); break;
+        dbg(" ARRAY "); break;
     case JSMN_STRING:
-        printf(" STRING "); break;
+        dbg(" STRING "); break;
     case JSMN_PRIMITIVE:
-        printf(" PRIMITIVE "); break;
+        dbg(" PRIMITIVE "); break;
     case JSMN_UNDEFINED:
     default:
-        printf(" UNDEFINED ");
+        dbg(" UNDEFINED ");
     }
 } 
 
@@ -69,25 +72,24 @@ static int jsontoi(jsmntok_t tok, const char *str) {
     return ret*s;
 };
 
-/// fuck try molle's function and use it :)
-static int mojsontoi(jsmntok_t tok, const char *str) {
-    int s = tok.start;
-    int ret = 0;
-    int sign = 1;
-    if (*str == '-') {
-        sign = -1;
-        s++;
-    }
-    while (s<tok.end) ret += ret*10 + (str[s++] - '0');
-
-    return ret*sign;
-};
+/// fuck try molle's function and use it
+// static int mojsontoi(jsmntok_t tok, const char *str) {
+//     int s = tok.start;
+//     int ret = 0;
+//     int sign = 1;
+//     if (*str == '-') {
+//         sign = -1;
+//         s++;
+//     }
+//     while (s<tok.end) ret += ret*10 + (str[s++] - '0');
+//     return ret*sign;
+// };
 
 static void printok(jsmntok_t tok, const char *jstring) {
     printoktyp(tok.type);
-    printf("start %d, end %d, children %d ", tok.start, tok.end, tok.size);
-    printf(" parent %d ", tok.parent);
-    printf("  %.*s \n", tok.end - tok.start, jstring +tok.start);
+    dbg("start %d, end %d, children %d ", tok.start, tok.end, tok.size);
+    dbg(" parent %d ", tok.parent);
+    dbg("  %.*s \n", tok.end - tok.start, jstring +tok.start);
 }
 
 typedef struct {
@@ -322,7 +324,7 @@ jsmntok_t *parse_accessor( jsmntok_t *tit, const char *jstring,
         tit++;
 
 //         printf("n %d key %.*s :", n, (int)len, key);
-//         printok(*tit, jstring);
+        printok(*tit, jstring);
 
         if (!strncmp(key, "bufferView", len)) {
             ret->bufferView = jsontoi(*tit, jstring);
@@ -392,7 +394,6 @@ jsmntok_t *parse_bufferView( jsmntok_t *tit, const char *jstring,
             tit++;
         }
         else {
-//             err_exit("fuck else");
             while(tit->parent != titparent) {/*printf(".")*/;tit++;};
             /// fuck make sure we return from within the object
         }
@@ -452,7 +453,6 @@ void parse_gltf( jsmntok_t *tit, const char *jstring,
     for(;n--;)  {
 //         printf("n %d ", n);
 //         printok(*tit, jstring);
-
         const char *key = &jstring[tit->start];
         size_t len = tit->end - tit->start;
         tit++;
