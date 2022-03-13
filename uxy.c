@@ -108,6 +108,7 @@ int main(int argc, char *argv[])
     pthread_t universe_thread;
     pthread_create(&universe_thread, NULL, (void *) universe_spin, NULL);
 
+    /// fuck. this doesn't need to be an own thread.
     pthread_t socket_thread;
     pthread_create(&socket_thread, NULL, (void *) sock_server, NULL); //fuck syn fuckoff
 

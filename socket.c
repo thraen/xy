@@ -10,11 +10,15 @@
 
 #include "globals.h"
 #include "universe.h"
+static int n_tings_;
+static Ting *tings_; /// fuck, not like this
 
 #define CTLPORT 2349
 #define UDPPORT 9432
 
-#define BUFLEN 256
+#define MYMTU 508 // what do I know
+/// https://stackoverflow.com/questions/1098897/what-is-the-largest-safe-udp-packet-size-on-the-internet
+/// https://www.gamedeveloper.com/design/the-internet-sucks-or-what-i-learned-coding-x-wing-vs-tie-fighter
 
 typedef struct Client_Info {
     int id;
@@ -22,10 +26,30 @@ typedef struct Client_Info {
 } Client_Info;
 
 #define MAX_CLIENTS 10
-int n_clients_ = 0;
-Client_Info clients_[MAX_CLIENTS];
+static int n_clients_ = 0;
+static Client_Info clients_[MAX_CLIENTS];
 
-void parse_pkt(int n, char *buf) {
+static
+void pack_pkt( int n_tings, const Ting *tings,
+               char *buf )
+{
+    exit_if( sizeof(int) + n_tings * sizeof(Ting) > MYMTU ); /// fuck for now
+
+    int *bla = (int *) buf;
+    *bla = n_tings;
+    buf += sizeof(n_tings);
+    memcpy(buf, tings, n_tings*sizeof(Ting));
+}
+
+static
+void parse_pkt(const char *buf,
+               int *n_tings, Ting **tings)
+{
+    dbg("parse_pkt\n");
+    *n_tings = *( (int *) buf );
+    dbg("%d", *n_tings);
+    buf += sizeof(n_tings);
+    memcpy(*tings, buf, *n_tings * sizeof(Ting));
 }
 
 /// fuck hash
@@ -33,7 +57,6 @@ static
 void register_if_unkown( struct sockaddr_in sother,
                          int *n_clients, Client_Info *clients )
 {
-
     for (int i=0; i < *n_clients; ++i) {
         dbg("chck client %d of %d \n", i, n_clients_);
         if (    sother.sin_port == clients[i].sother.sin_port 
@@ -57,7 +80,8 @@ void register_if_unkown( struct sockaddr_in sother,
     n_clients_++;
 }
 
-int server(void) {
+static
+int init_server_sock(void) {
     int sock;
     pexit_if ((sock=socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)) == -1);
 
@@ -68,6 +92,13 @@ int server(void) {
     memset(&sin.sin_zero, 0, sizeof(sin.sin_zero)); /// this must happen
 
     exit_if( bind(sock , (struct sockaddr*)&sin, sizeof(sin) ) == -1 );
+    return sock;
+}
+
+int sock_server(void) {
+    int sock = init_server_sock();
+
+    get_tings(&n_tings_, &tings_); /// fuck not like this
 
     int epoll_fd;
     exit_if( (epoll_fd = epoll_create1(0)) < 0 );
@@ -83,7 +114,7 @@ int server(void) {
 #define MAX_EVENTS 10
     struct epoll_event events[MAX_EVENTS]; /// fuck malloc
 
-    char buf[BUFLEN];
+    char buf[MYMTU];
     struct sockaddr_in sother;
     socklen_t slen = sizeof(sother);
 
@@ -98,19 +129,16 @@ int server(void) {
             /// fuck actually it must be EPOLLIN, because we only registered EPOLLIN
             if (events[i].events == EPOLLIN) {
                 nfo("EPOLLIN, read from sock");
-//                 ssize_t n = read(events[i].data.fd, buf, BUFLEN);
+//                 ssize_t n = read(events[i].data.fd, buf, MYMTU);
 
-                int n = recvfrom(sock, buf, BUFLEN, 0,
+                int n = recvfrom(sock, buf, MYMTU, 0,
                                  (struct sockaddr *) &sother, &slen);
                 dbg("Received packet from %s:%d\n", inet_ntoa(sother.sin_addr),
                                                     ntohs(sother.sin_port));
 
+                nfo("%d bytes read: %.*s\n", n, n, buf);
                 register_if_unkown(sother, &n_clients_, clients_);
 
-                dbg("Received packet from %s:%d\n", inet_ntoa(sother.sin_addr), ntohs(sother.sin_port));
-
-                nfo("%d bytes read.\n", n);
-                nfo("Read '%s'\n", buf);
             }
         }
 
@@ -119,7 +147,9 @@ int server(void) {
         for (int i=0; i < n_clients_; i++, c++) {
             dbg("sendto %d", i);
             dbg(" %s:%d\n", inet_ntoa(c->sother.sin_addr), ntohs(c->sother.sin_port));
-            char sbuf[6] = {'.', 'o', '_', 'O', '.', '\0'};
+            char sbuf[MYMTU]; // fuck no need, we have the buf
+            pack_pkt(n_tings_, tings_, sbuf);
+
             int ret = sendto(sock, sbuf, sizeof(sbuf), 0,
                              (struct sockaddr *) &c->sother, sizeof(c->sother));
             if (ret < 0) 
@@ -164,23 +194,32 @@ void client(int argc, char **argv) {
     if ( connect(sock, (struct sockaddr *) &sother, sizeof(sother)) < 0 ) 
         perr_exit("ERROR connecting");
 
-    char buf[BUFLEN];
+    char buf[MYMTU];
     while (1) {
-        bzero(buf, BUFLEN);
+        bzero(buf, MYMTU);
         buf[0] = 'a';
         buf[1] = 'b';
         buf[2] = '\0';
-        buf[3] = '\0';
         ssize_t ret;
-        exit_if( ( ret = write(sock, buf, BUFLEN) ) < 0 );
+        exit_if( ( ret = write(sock, buf, MYMTU) ) < 0 );
 
-        bzero(buf, BUFLEN);
-        exit_if( ( ret =  read(sock, buf, BUFLEN) ) < 0 );
-//         ret = recv(sock, buf, BUFLEN, 0);
+        bzero(buf, MYMTU);
+        exit_if( ( ret =  read(sock, buf, MYMTU) ) < 0 );
+//         ret = recv(sock, buf, MYMTU, 0);
 
-        exit_if( BUFLEN < ret); /// fuck
+        exit_if( MYMTU < ret); /// fuck is that even possible
 
-        dbg("read %zd bytes from server %*s\n",  ret, (int) ret, buf);
+        dbg("read %zd bytes from server %.*s\n",  ret, (int) ret, buf);
+
+        int n_tings; Ting *tings;
+
+//         {printf("\nfuck>>\n");asm("int $3");}
+        parse_pkt(buf, &n_tings, &tings);
+        dbg("parsed universe n=%d | %f %f %f", n_tings, 
+                tings[0].pos[0], 
+                tings[0].pos[1], 
+                tings[0].pos[2] 
+                );
 
         usleep(1000000); /// fuck rate
     }
@@ -191,8 +230,10 @@ void client(int argc, char **argv) {
 int main(int argc, char **argv) {
     if (argc > 1)
         client(argc, argv);
-    else
-        server();
+    else {
+        init_universe();
+        sock_server();
+    }
 }
 
 

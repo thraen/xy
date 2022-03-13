@@ -23,8 +23,6 @@ double ttime() {
 static int n_tings_;
 static Ting tings_[MAX_TINGS];
 
-static double central_mass = 100;
-
 void get_tings(int *n_tings, Ting **t) {
     *n_tings = n_tings_;
     *t = tings_;
