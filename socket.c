@@ -26,12 +26,13 @@ typedef struct Client_Info {
 } Client_Info;
 
 #define MAX_CLIENTS 10
+/// fuck put into a server state
 static int n_clients_ = 0;
 static Client_Info clients_[MAX_CLIENTS];
 
 static
-void pack_pkt( int n_tings, const Ting *tings,
-               char *buf )
+void pack( int n_tings, const Ting *tings,
+           char *buf )
 {
     exit_if( sizeof(int) + n_tings * sizeof(Ting) > MYMTU ); /// fuck for now
 
@@ -42,10 +43,10 @@ void pack_pkt( int n_tings, const Ting *tings,
 }
 
 static
-void parse_pkt(const char *buf,
-               int *n_tings, Ting **tings)
+void unpack( const char *buf,
+             int *n_tings, Ting **tings )
 {
-    dbg("parse_pkt\n");
+    dbg("unpack\n");
     *n_tings = *( (int *) buf );
     dbg("%d", *n_tings);
     buf += sizeof(n_tings);
@@ -148,7 +149,7 @@ int sock_server(void) {
             dbg("sendto %d", i);
             dbg(" %s:%d\n", inet_ntoa(c->sother.sin_addr), ntohs(c->sother.sin_port));
             char sbuf[MYMTU]; // fuck no need, we have the buf
-            pack_pkt(n_tings_, tings_, sbuf);
+            pack(n_tings_, tings_, sbuf);
 
             int ret = sendto(sock, sbuf, sizeof(sbuf), 0,
                              (struct sockaddr *) &c->sother, sizeof(c->sother));
@@ -160,17 +161,13 @@ int sock_server(void) {
     close(sock);
 }
 
-#include <netdb.h>
-void client(int argc, char **argv) {
 
+#include <netdb.h>
+int init_client_sock(int argc, char **argv)
+{
     int sock;
     pexit_if( (sock=socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)) == -1 );
 
-    struct sockaddr_in sother;
-    sother.sin_family = AF_INET;
-    sother.sin_port = htons(UDPPORT);
-    sother.sin_addr.s_addr = htonl(INADDR_ANY);
-    memset(&sother.sin_zero, 0, sizeof(sother.sin_zero)); /// this must happen
 
     if (argc < 2) {
         fprintf(stderr,"usage %s hostname port\n", argv[0]);
@@ -184,9 +181,10 @@ void client(int argc, char **argv) {
         exit(0);
     }
 
-    bzero((char *) &sother, sizeof(sother));
+    struct sockaddr_in sother;
     sother.sin_family = AF_INET;
     sother.sin_port = htons(UDPPORT);
+    memset(&sother.sin_zero, 0, sizeof(sother.sin_zero)); /// this must happen
     bcopy( (char *)  server_entry->h_addr, 
            (char *) &sother.sin_addr.s_addr,
             server_entry->h_length);
@@ -194,18 +192,40 @@ void client(int argc, char **argv) {
     if ( connect(sock, (struct sockaddr *) &sother, sizeof(sother)) < 0 ) 
         perr_exit("ERROR connecting");
 
+    return sock;
+}
+
+ssize_t cl_send( int sock, int buflen, char *buf )
+{
+    bzero(buf, buflen);
+    buf[0] = 'a';
+    buf[1] = 'b';
+    buf[2] = '\0';
+    ssize_t ret;
+    exit_if( ( ret = write(sock, buf, buflen) ) < 0 );
+    return ret;
+}
+
+ssize_t cl_recv( int sock, int buflen, char *buf,
+                 int *n_tings, Ting **tings )
+{
+    bzero(buf, MYMTU);
+    ssize_t ret;
+    exit_if( ( ret =  read(sock, buf, MYMTU) ) < 0 );
+    //         ret = recv(sock, buf, MYMTU, 0);
+
+    unpack(buf, n_tings, tings);
+    return ret;
+}
+
+void client(int argc, char **argv) {
+    int sock = init_client_sock(argc, argv);
+
     char buf[MYMTU];
     while (1) {
-        bzero(buf, MYMTU);
-        buf[0] = 'a';
-        buf[1] = 'b';
-        buf[2] = '\0';
-        ssize_t ret;
-        exit_if( ( ret = write(sock, buf, MYMTU) ) < 0 );
+        ssize_t ret; 
 
-        bzero(buf, MYMTU);
-        exit_if( ( ret =  read(sock, buf, MYMTU) ) < 0 );
-//         ret = recv(sock, buf, MYMTU, 0);
+        ret = cl_send(sock, MYMTU, buf);
 
         exit_if( MYMTU < ret); /// fuck is that even possible
 
@@ -213,13 +233,15 @@ void client(int argc, char **argv) {
 
         int n_tings; Ting *tings;
 
-//         {printf("\nfuck>>\n");asm("int $3");}
-        parse_pkt(buf, &n_tings, &tings);
+        ret = cl_recv(sock, MYMTU, buf, &n_tings, &tings);
+
         dbg("parsed universe n=%d | %f %f %f", n_tings, 
                 tings[0].pos[0], 
                 tings[0].pos[1], 
                 tings[0].pos[2] 
-                );
+        );
+
+//         {printf("\nfuck>>\n");asm("int $3");}
 
         usleep(1000000); /// fuck rate
     }
@@ -232,6 +254,7 @@ int main(int argc, char **argv) {
         client(argc, argv);
     else {
         init_universe();
+        evolve();
         sock_server();
     }
 }

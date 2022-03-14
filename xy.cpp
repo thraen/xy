@@ -68,14 +68,14 @@ int main(int argc, char** argv) {
 
     init_glfw_window(); /// fuck does this have to come first?
 
-    init_universe();
+//     init_universe();
 
     init_rendering(window_, enable_validation, &ui_state_);
 
     while (!glfwWindowShouldClose(window_)) {
         glfwPollEvents(); 
         draw();
-        evolve();
+//         evolve();
     }
 
     vulkan_cleanup();
