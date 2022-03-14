@@ -91,8 +91,9 @@ void on_mouse_button( GLFWwindow* window,
         
 }
 
-static void on_key( GLFWwindow* window,
-                    int key, int scancode, int action, int mods )
+static
+void on_key( GLFWwindow* window,
+             int key, int scancode, int action, int mods )
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
     if (key == GLFW_KEY_Q && action == GLFW_PRESS)
