@@ -3,15 +3,17 @@
 // void create_instance();
 void init_glfw_window();
 
-
+/// fwd dcl
 typedef struct GLFWwindow GLFWwindow;
 struct Ui_State;
+struct Universe;
 
 void init_rendering( GLFWwindow  *window,
                      bool enable_validation,
-                     Ui_State *ui_state );
+                     Ui_State *ui_state,
+                     const Universe *u );
 
-void draw();
+void draw(const Universe *);
 
 void vulkan_cleanup();
 

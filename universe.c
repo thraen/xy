@@ -20,26 +20,18 @@ double ttime() {
     return tdiff(&t, &t0_);
 }
 
-static int n_tings_;
-static Ting tings_[MAX_TINGS];
-
-void get_tings(int *n_tings, Ting **t) {
-    *n_tings = n_tings_;
-    *t = tings_;
-}
-
-void init_universe() {
+void init_universe(Universe *u) {
     clock_gettime(CLOCK_MONOTONIC, &t0_);
 
-    n_tings_ = 3;
+    u->n_things = 3;
 
 //     const float r = 25.34; 
     const float r = 2.34; 
 
-    Ting *t = tings_;
-    for (int i=0; i<n_tings_; ++i, ++t) {
+    Thing *t = u->things;
+    for (int i=0; i < u->n_things; ++i, ++t) {
         t->mesh = 0;
-        float d = (float) n_tings_;
+        float d = (float) u->n_things;
         eulerquat(d, 0, 1, 0, t->ori);
         t->pos[0] = (i+1)*r/d*sin(2*pi* i/d);
         t->pos[1] = (i+1)*r/d*cos(2*pi* i/d);
@@ -52,7 +44,8 @@ void init_universe() {
     }
 }
 
-static void evolve_ting(float dt, vec3 f, Ting *t) {
+static
+void evolve_ting(float dt, vec3 f, Thing *t) {
     for (int i=3; i--;)
         t->v[i] += dt * t->mass * f[i];
 
@@ -77,27 +70,27 @@ void gravity(float M, float m, const vec3 massx, const vec3 x, vec3 f) {
     }
 }
 
-void evolve() {
+void evolve(Universe *u) {
     double t = ttime();
 
-    Ting *o = tings_;
-    for (int i=n_tings_; i--; o++) {
+    Thing *ti = u->things;
+    for (int i = u->n_things; i--; ti++) {
 //         vec3 f = {0,  0, 0.001*sin(0.5*t)};
 //         vec3 f = {0,  0, 0.001*sin(0.5*t)};
 
         vec3 f;
-//         printvec3(o->pos);
-        gravity(1, o->mass, center_universe, o->pos, f);
-        evolve_ting(0.01, f, o);
+//         printvec3(ti->pos);
+        gravity(1, ti->mass, center_universe, ti->pos, f);
+        evolve_ting(0.01, f, ti);
 
 //         if (i==0)
-//             dbg("%f %f %f\n", f[1], o->v[2], o->pos[2]);
+//             dbg("%f %f %f\n", f[1], ti->v[2], ti->pos[2]);
 
 //         fuk += 0.3*sin(0.1*t);
-//         o->pos[0] += 0.001*sin(0.5*t);
+//         ti->pos[0] += 0.001*sin(0.5*t);
 //         dbg("evolve object %d", i);
 //         if (i==0)
-//             dbg("evolve object %f %f %f \n",  o->pos[0], o->pos[1], o->pos[2]);
+//             dbg("evolve object %f %f %f \n",  ti->pos[0], ti->pos[1], ti->pos[2]);
 //         dbg("evolve t % f % f \n",  t, sin(0.5*t));
     }
 //     sleep(100);

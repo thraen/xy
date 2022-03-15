@@ -4,8 +4,8 @@ set -e
 
 ### only server:
 # fusermount -u universe
-ninja && ./uxy -f universe
-exit
+# ninja && ./uxy -f universe
+# exit
 
 ### for debug printf in shader
 # Set VK_LAYER_PATH to directory containing KHRONOS_validation layer (i.e. /VulkanSDK//bin)

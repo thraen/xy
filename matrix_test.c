@@ -102,7 +102,6 @@ int main(void) {
     exit_if (!almost_equal(e1[2] ,res[2]));
     exit_if (!almost_equal(e1[3] ,res[3]));
 
-//     {printf("\nfuck>>\n");asm("int $3");}
     conjugate_by(qrotx, e2, res);
     dbg("     ");
     printquat(e2);

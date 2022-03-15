@@ -57,6 +57,7 @@ xy.cpp
 ##fuck need universe direct dependency?
 xy_c_src="
 load_gltf.c
+socket.c
 universe.c
 "
 

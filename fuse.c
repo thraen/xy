@@ -11,9 +11,6 @@
 #include <pthread.h>
 #include "universe.h"
 
-static int n_tings_ = 0; // fuck accessor synchronize
-static Ting *tings_; // fuck accessor synchronize
-
 /// mostly copied from libfuse examples hello2
 /// we have to implement our own main loop, hence we have to use the low level
 /// fuse lib.
@@ -64,8 +61,10 @@ void _lookup(fuse_req_t req, fuse_ino_t parent, const char *name)
 {
     int no = atoi(name);
 
+    const Universe *u = fuse_req_userdata(req);
+
     dbg("_lookup(   %s ) -> no %d\n", name, no);
-    if (parent != 1 || no >= n_tings_ || no < 0)
+    if (parent != 1 || no >= u->n_things || no < 0)
         fuse_reply_err(req, ENOENT);
     else {
         struct fuse_entry_param e = {
@@ -115,6 +114,8 @@ static
 void _readdir( fuse_req_t req, fuse_ino_t ino, size_t size, off_t off,
                struct fuse_file_info *fi )
 {
+    const Universe *u = fuse_req_userdata(req);
+
     dbg("_readdir\n");
     (void) fi;
     if (ino != 1)
@@ -126,7 +127,7 @@ void _readdir( fuse_req_t req, fuse_ino_t ino, size_t size, off_t off,
         dirbuf_add(req, &b, "..", 1);
 
         char buf[20];
-        for (int i=0; i<n_tings_; i++)  {
+        for (int i=0; i < u->n_things; i++)  {
             snprintf(buf, 20, "%d", i);
             dirbuf_add(req, &b, buf, 2);
         }
@@ -153,11 +154,13 @@ static
 void _read( fuse_req_t req, fuse_ino_t ino, size_t size, off_t off,
             struct fuse_file_info *fi )
 {
+    const Universe *u = fuse_req_userdata(req);
+
     dbg("_read( size %lu ) -> ting no %lu\n", size, ino-2);
     (void) fi;
     char buf[FLOAT_POS_EXP_FORMAT_LEN];
 
-    vec3 *p = &tings_[ino-2].pos;
+    vec3 *p = &(u->things[ino-2]).pos;
 //     size_t sze = snprintf(buf, FLOAT_POS_EXP_FORMAT_LEN, "%e  %e  %e", *p[0], *p[1], *p[2]);
     /// fuck can't use %f.
     size_t sze = snprintf(buf, FLOAT_POS_EXP_FORMAT_LEN, "% 10.5f % 10.5f % 10.5f", (*p)[0], (*p)[1], (*p)[2]);
@@ -166,9 +169,6 @@ void _read( fuse_req_t req, fuse_ino_t ino, size_t size, off_t off,
 }
 
 struct fuse_lowlevel_ops init_fuse() {
-
-    get_tings(&n_tings_, &tings_);
-    assert(n_tings_ > 0);
 
     struct fuse_lowlevel_ops fuse_ops = {
             .lookup         = _lookup,

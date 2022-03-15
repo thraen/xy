@@ -15,12 +15,14 @@
 #include "ui.h"
 
 #include "universe.h"
+#include "socket.h"
 
 ///// fuck which of these we really need? some is in vulcra
 #define VK_USE_PLATFORM_LINUX_KHR    //// #define VK_USE_PLATFORM_WIN32_KHR
 #include <GLFW/glfw3.h>
 
-static Ui_State ui_state_;
+static Ui_State ui_state_; // fuck why global?
+static Universe universe_; // fuck why global?
 
 //// fuck hm do we need them here?
 static GLFWwindow* window_ = NULL;
@@ -59,7 +61,7 @@ void init_glfw_window() {
     glfwSetScrollCallback(window_, on_mouse_scroll);
 }
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv) {
     ///fuck rename
     // fuck parse args for enable-validation
     int enable_validation = true;
@@ -68,14 +70,23 @@ int main(int argc, char** argv) {
 
     init_glfw_window(); /// fuck does this have to come first?
 
-//     init_universe();
+    init_universe(&universe_); /// fuck we perhaps need a separate one for client and server
+    int sock = init_client_sock(argc, argv);
 
-    init_rendering(window_, enable_validation, &ui_state_);
+    init_rendering(window_, enable_validation, &ui_state_, &universe_);
 
     while (!glfwWindowShouldClose(window_)) {
         glfwPollEvents(); 
-        draw();
-//         evolve();
+
+#define MYMTU 508 // what do I know
+        int ret;
+        char buf[MYMTU];
+        ret = cl_send(sock, MYMTU, buf);
+        ret = cl_recv(sock, MYMTU, buf, &universe_);
+
+//         evolve(&universe_);
+
+        draw(&universe_);
     }
 
     vulkan_cleanup();

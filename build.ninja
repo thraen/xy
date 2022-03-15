@@ -18,8 +18,8 @@ rule link_uxy
     command = gcc -o $out $cxx_flags $in $ld_flags_uxy
 
 ### thrgenerated
-cxx_flags =  -O1   -Wno-unused-function -Wno-unused-variable -std=c++2a -Wall -Wno-sign-compare -fdiagnostics-color  
-c_flags   =  -O1   -Wall -Wno-sign-compare -fdiagnostics-color  
+cxx_flags =  -g -O0 -DDEBUG   -Wno-unused-function -Wno-unused-variable -std=c++2a -Wall -Wno-sign-compare -fdiagnostics-color  
+c_flags   =  -g -O0 -DDEBUG   -Wall -Wno-sign-compare -fdiagnostics-color  
 ld_flags_xy   = -lvulkan -lglfw  
 ld_flags_uxy  = -lm -lfuse3 -lpthread  
 
@@ -37,5 +37,5 @@ build socket.o: cc socket.c
 build universe.o: cc universe.c
 build uxy.o: cc uxy.c
 
-build xy: link_xy shader.o vulcrap.o vulkan_init.o xy.o load_gltf.o universe.o
+build xy: link_xy shader.o vulcrap.o vulkan_init.o xy.o load_gltf.o socket.o universe.o
 build uxy: link_uxy fuse.o socket.o universe.o uxy.o

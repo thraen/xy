@@ -198,10 +198,6 @@ static VkDeviceMemory vertex_buf_mem_;
 static VkBuffer vertex_idx_buf_;
 static VkDeviceMemory vertex_idx_buf_mem_;
 
-
-int n_tings_ = 2;
-Ting *tings_; ///fuck malloc
-
 //https://stackoverflow.com/questions/54103399/how-to-repeatedly-update-a-uniform-data-for-number-of-objects-inside-a-single-vu
 //https://zeux.io/2020/02/27/writing-an-efficient-vulkan-renderer/
 //https://vkguide.dev/docs/gpudriven/gpu_driven_engines/
@@ -210,7 +206,7 @@ int n_meshes_;
 Mesh meshes_[2]; ///fuck malloc //fuck this must be synced to universe
 
 /// fuck! it should work like the vulkan functions: first query for 
-/// number of tings with null as second arg and the really alloc
+/// number of things with null as second arg and the really alloc
 ///   or just let it malloc. 
 void load_meshes(int *nms, Mesh *meshes)
 {
@@ -687,6 +683,7 @@ void init_cmdbuffers( VkDevice dev,
 }
 
 void fill_cmdbuffers(
+                        const Universe   *u,
                         uint32_t n_buffers, // one cmdbuffer per framebuffer
                         const VkFramebuffer   framebuffers[],
                         const VkDescriptorSet descriptor_sets[],
@@ -731,14 +728,14 @@ void fill_cmdbuffers(
 
             vkCmdBindIndexBuffer(cmdbufs[ci], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
 
-            Ting *t = tings_;
-            for (int i=0; i<n_tings_; ++i, ++t) {
+            const Thing *t = u->things;
+            for (int i = 0; i < u->n_things; ++i, ++t) {
                 int mesh = t->mesh;
 
                 // fuck it's only one offset, take address instead of arr
                 uint32_t uniform_offsets[1] = {(uint32_t) (i*sizeof(UBO))}; /// fuck.. the narrowing cast?
 
-                dbg("record draw ting %d with mesh %d, uniform offset %u", i, t->mesh, uniform_offsets[1]);
+                dbg("record draw ting %d with mesh %d, uniform offset %u", i, t->mesh, uniform_offsets[0]);
                 dbg("\n"); printquat(t->ori);
                 dbg("\n"); printvec3(t->pos);
                 dbg("\n");
@@ -793,12 +790,13 @@ void init_semaphores(VkDevice dev) {
 
 //// fuck does need that be a function?
 /// fuck globals
-void init_uniform_buffers( uint32_t n_buf,
+void init_uniform_buffers( const Universe *u,
+                           uint32_t n_buf,
                            VkBuffer uniform_buf[],
                            VkDeviceMemory uniform_buf_mem[] )
 {
     /// fuck globals may uninitialized!!!!
-    VkDeviceSize size = n_tings_ * sizeof(UBO);
+    VkDeviceSize size = u->n_things * sizeof(UBO);
 
     //// fuck what is with alignment
 
@@ -997,7 +995,7 @@ void createTextureImage() {
     int w = 3; 
     int h = 3;
     VkDeviceSize img_sze = w * h * 4;
-    char img[w][h][4]; /// fuck [w][h] or [h][w]
+    unsigned char img[w][h][4]; /// fuck [w][h] or [h][w]
 
     int i;
     for (i=0; i<h; ++i)  {
@@ -1173,7 +1171,8 @@ void vulkan_cleanup() {
 //
 /// fuck make dependencies explicit
 /// fuck make return values explicit!
-void reinit_chain_and_dependencies(int width, int height) {
+static
+void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
     bool first_run = chain_ == nullptr;
     dbg("reinit_chain_and_dependencies()\n first_run %d", first_run);
 
@@ -1191,10 +1190,10 @@ void reinit_chain_and_dependencies(int width, int height) {
 
     createDepthResources(device_, extent_, &depthImage, &depthImageMemory, &depthImageView); // fuck camel
 
-    init_frambuffers(device_,
-                     chain_views_, n_chain_images_, depthImageView,
-                     render_pass_, extent_,
-                     framebuffers_);
+    init_frambuffers( device_,
+                      chain_views_, n_chain_images_, depthImageView,
+                      render_pass_, extent_,
+                      framebuffers_ );
 
     if (first_run) {
         init_cmdpool(device_, n_chain_images_, &cmdpool_);
@@ -1204,15 +1203,15 @@ void reinit_chain_and_dependencies(int width, int height) {
 
         /// fuck clean up
         createTextureImage();
-        make_2d_img_view(device_, texture_image_, 
-                         VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT,
-                        &texture_image_view_);
+        make_2d_img_view( device_, texture_image_, 
+                          VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT,
+                         &texture_image_view_ );
 
         createTextureSampler(device_, &texture_sampler_);
 
         init_descriptor_pool(device_, n_chain_images_, &descriptor_pool_);
 
-        init_uniform_buffers(n_chain_images_, uniform_bufs_, uniform_bufs_mem_);
+        init_uniform_buffers(u, n_chain_images_, uniform_bufs_, uniform_bufs_mem_);
 
         init_descriptor_sets(device_,         descriptor_pool_, descriptor_set_layout_,
                              uniform_bufs_,   texture_sampler_, texture_image_view_,
@@ -1225,6 +1224,7 @@ void reinit_chain_and_dependencies(int width, int height) {
     }
 
     fill_cmdbuffers(
+            u, 
             n_chain_images_, 
             framebuffers_,
             descriptor_sets_,
@@ -1235,7 +1235,7 @@ void reinit_chain_and_dependencies(int width, int height) {
             pipe_,
             pipe_layout_,
             cmdbuffers_
-            );
+    );
 }
 
 void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) {
@@ -1334,12 +1334,15 @@ void init_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
 }
 
 void init_rendering( GLFWwindow* window,
-        //// fuck the ui_state should at least be const
-                     bool enable_validation, Ui_State *ui_state )
+                     bool enable_validation,
+                     Ui_State *ui_state, // fuck isn't that const?
+                     const Universe *u
+                     )
 {
     dbg("init_rendering(..) ");
     ui_ = ui_state; /// fuck no?
-    get_tings(&n_tings_, &tings_);
+
+//     get_tings(&n_tings_, &tings_);
 
     uint32_t n_exts = 0; const char **exts;
     exit_if(! (exts = glfwGetRequiredInstanceExtensions(&n_exts) ) );
@@ -1372,7 +1375,7 @@ void init_rendering( GLFWwindow* window,
     init_descriptor_set_layout(&descriptor_set_layout_);
 
     // fuck args and return vals
-    reinit_chain_and_dependencies(ui_->w, ui_->h);
+    reinit_chain_and_dependencies(u, ui_->w, ui_->h);
 
     init_semaphores(device_);
 }
@@ -1380,12 +1383,12 @@ void init_rendering( GLFWwindow* window,
 #include <math.h>
 /// fuck camel globals what not
 /// fuck this all is wasteful
-void update_uniforms(uint32_t img) {
+void update_uniforms(const Universe *u, uint32_t img) {
     char *p;
     vkMapMemory(device_, uniform_bufs_mem_[img], 0, n_meshes_*sizeof(UBO), 0, (void **) &p);
 
-    Ting *tit = tings_;
-    for (int i=0; i<n_tings_; ++i, ++tit) {
+    const Thing *tit = u->things;
+    for (int i = 0; i < u->n_things; ++i, ++tit) {
         UBO ubo;
         double t = glfwGetTime();
 
@@ -1429,7 +1432,7 @@ void update_uniforms(uint32_t img) {
     vkUnmapMemory(device_, uniform_bufs_mem_[img]); // fuck ass on teh internet said we could keepit mapped
 }
 
-void draw() {
+void draw(const Universe *u) {
 //     dbg("draw()\n");
     vkWaitForFences(device_, 1, &frame_fence_[frame_], VK_TRUE, UINT64_MAX);
 
@@ -1442,13 +1445,13 @@ void draw() {
     if (res == VK_ERROR_OUT_OF_DATE_KHR) {
         /// fuck this can as well happen in the glfw callback
         dbg("draw() VK_ERROR_OUT_OF_DATE_KHR early out\n");
-        reinit_chain_and_dependencies(ui_->w, ui_->h);
+        reinit_chain_and_dependencies(u, ui_->w, ui_->h);
         return;
     }
     else 
         exit_if(res != VK_SUCCESS && res != VK_SUBOPTIMAL_KHR);
 
-    update_uniforms(idx); /// fuck where exactly does that need to go?
+    update_uniforms(u, idx); /// fuck where exactly does that need to go?
     
     /// fuck doesn't this imply the other fences?
     if (chain_fence_[idx] != VK_NULL_HANDLE)
@@ -1496,7 +1499,7 @@ void draw() {
 
     if (res == VK_ERROR_OUT_OF_DATE_KHR || res == VK_SUBOPTIMAL_KHR) {
         dbg("out of draw() at vkQueuePresentKHR\n");
-        reinit_chain_and_dependencies(ui_->w, ui_->h);
+        reinit_chain_and_dependencies(u, ui_->w, ui_->h);
         //// fuck no return from here?
     }
     else if (res != VK_SUCCESS)

@@ -64,7 +64,7 @@ static double last_y = -1;
 
 static
 void on_mouse_scroll( GLFWwindow* window,
-                      double xoffset, double yoffset)
+                      double xoffset, double yoffset )
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
 //     dbg("on_mouse_scroll %f %f", xoffset, yoffset);

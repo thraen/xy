@@ -27,9 +27,9 @@
 /// 
 
 //// fuck move this to universe
-void universe_spin() {
+void universe_spin(Universe *u) {
     while (1) {
-        evolve();
+        evolve(u);
         usleep(10000);
     }
 }
@@ -65,9 +65,8 @@ int my_fuse_session_loop(struct fuse_session *se)
 
 int main(int argc, char *argv[])
 {
-    init_universe(); /// fuck this need to come first and this is not reflected
-                     /// in the code. it should return what it initialized 
-                     /// and subsequent function should get it as args
+    Universe u;
+    init_universe(&u);
 
     struct fuse_args args = FUSE_ARGS_INIT(argc, argv);
     struct fuse_session *se;
@@ -96,7 +95,7 @@ int main(int argc, char *argv[])
     }
 
     struct fuse_lowlevel_ops fuse_ops = init_fuse();
-    se = fuse_session_new(&args, &fuse_ops, sizeof(fuse_ops), NULL);
+    se = fuse_session_new(&args, &fuse_ops, sizeof(fuse_ops), &u);
 
     if (se == NULL)
         goto err_out1;
@@ -106,11 +105,12 @@ int main(int argc, char *argv[])
         goto err_out3;
 
     pthread_t universe_thread;
-    pthread_create(&universe_thread, NULL, (void *) universe_spin, NULL);
+    pthread_create(&universe_thread, NULL,
+                   (void *) universe_spin, &u);
 
     /// fuck. this doesn't need to be an own thread.
     pthread_t socket_thread;
-    pthread_create(&socket_thread, NULL, (void *) sock_server, NULL); //fuck syn fuckoff
+    pthread_create(&socket_thread, NULL, (void *) sock_server, &u); //fuck syn fuckoff
 
     fuse_daemonize(opts.foreground);
     ret = my_fuse_session_loop(se);

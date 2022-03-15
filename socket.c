@@ -10,8 +10,6 @@
 
 #include "globals.h"
 #include "universe.h"
-static int n_tings_;
-static Ting *tings_; /// fuck, not like this
 
 #define CTLPORT 2349
 #define UDPPORT 9432
@@ -31,26 +29,32 @@ static int n_clients_ = 0;
 static Client_Info clients_[MAX_CLIENTS];
 
 static
-void pack( int n_tings, const Ting *tings,
+void pack( const Universe *u,
            char *buf )
 {
-    exit_if( sizeof(int) + n_tings * sizeof(Ting) > MYMTU ); /// fuck for now
+    exit_if( sizeof(int) + u->n_things * sizeof(Thing) > MYMTU ); /// fuck for now
 
+    /// fuck we can copy the whole struct
     int *bla = (int *) buf;
-    *bla = n_tings;
-    buf += sizeof(n_tings);
-    memcpy(buf, tings, n_tings*sizeof(Ting));
+    *bla = u->n_things;
+    buf += sizeof(u->n_things);
+    memcpy(buf, &(u->things), u->n_things*sizeof(Thing));
 }
 
 static
 void unpack( const char *buf,
-             int *n_tings, Ting **tings )
+             Universe *u )
 {
     dbg("unpack\n");
-    *n_tings = *( (int *) buf );
-    dbg("%d", *n_tings);
-    buf += sizeof(n_tings);
-    memcpy(*tings, buf, *n_tings * sizeof(Ting));
+
+    int *n_things = &( u->n_things );
+    Thing *tp  = u->things;
+
+    /// fuck we can copy the whole struct
+    *n_things = *( (int *) buf );
+    dbg("%d", *n_things);
+    buf += sizeof(*n_things);
+    memcpy(tp, buf, *n_things * sizeof(Thing));
 }
 
 /// fuck hash
@@ -96,10 +100,8 @@ int init_server_sock(void) {
     return sock;
 }
 
-int sock_server(void) {
+int sock_server(const Universe *u) {
     int sock = init_server_sock();
-
-    get_tings(&n_tings_, &tings_); /// fuck not like this
 
     int epoll_fd;
     exit_if( (epoll_fd = epoll_create1(0)) < 0 );
@@ -149,7 +151,7 @@ int sock_server(void) {
             dbg("sendto %d", i);
             dbg(" %s:%d\n", inet_ntoa(c->sother.sin_addr), ntohs(c->sother.sin_port));
             char sbuf[MYMTU]; // fuck no need, we have the buf
-            pack(n_tings_, tings_, sbuf);
+            pack(u, sbuf);
 
             int ret = sendto(sock, sbuf, sizeof(sbuf), 0,
                              (struct sockaddr *) &c->sother, sizeof(c->sother));
@@ -207,18 +209,18 @@ ssize_t cl_send( int sock, int buflen, char *buf )
 }
 
 ssize_t cl_recv( int sock, int buflen, char *buf,
-                 int *n_tings, Ting **tings )
+                 Universe *u )
 {
     bzero(buf, MYMTU);
     ssize_t ret;
     exit_if( ( ret =  read(sock, buf, MYMTU) ) < 0 );
     //         ret = recv(sock, buf, MYMTU, 0);
 
-    unpack(buf, n_tings, tings);
+    unpack(buf, u);
     return ret;
 }
 
-void client(int argc, char **argv) {
+void client(int argc, char **argv, Universe *u) {
     int sock = init_client_sock(argc, argv);
 
     char buf[MYMTU];
@@ -231,17 +233,15 @@ void client(int argc, char **argv) {
 
         dbg("read %zd bytes from server %.*s\n",  ret, (int) ret, buf);
 
-        int n_tings; Ting *tings;
+//         int n_things; Thing *tings;
 
-        ret = cl_recv(sock, MYMTU, buf, &n_tings, &tings);
+        ret = cl_recv(sock, MYMTU, buf, u);
 
-        dbg("parsed universe n=%d | %f %f %f", n_tings, 
-                tings[0].pos[0], 
-                tings[0].pos[1], 
-                tings[0].pos[2] 
+        dbg("parsed universe n=%d | %f %f %f", u->n_things, 
+                u->things[0].pos[0], 
+                u->things[0].pos[1], 
+                u->things[0].pos[2] 
         );
-
-//         {printf("\nfuck>>\n");asm("int $3");}
 
         usleep(1000000); /// fuck rate
     }
@@ -249,14 +249,17 @@ void client(int argc, char **argv) {
     close(sock);
 }
 
-int main(int argc, char **argv) {
-    if (argc > 1)
-        client(argc, argv);
-    else {
-        init_universe();
-        evolve();
-        sock_server();
-    }
-}
+// int main(int argc, char **argv) {
+//     if (argc > 1) {
+//         Universe u; 
+//         client(argc, argv, &u);
+//     }
+//     else {
+//         Universe u; 
+//         init_universe(&u);
+//         evolve(&u);
+//         sock_server(&u);
+//     }
+// }
 
 
