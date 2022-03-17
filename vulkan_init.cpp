@@ -16,7 +16,7 @@ bool select_present_mode(VkPhysicalDevice device, VkSurfaceKHR surface,
     /// this one is guaranteed to be available, we may prefer another ... 
     *ret = VK_PRESENT_MODE_FIFO_KHR;
 
-    /// fuck low latency but not so energy efficient
+    /// low latency but not so energy efficient
     VkPresentModeKHR prefered_mode = VK_PRESENT_MODE_MAILBOX_KHR;
 
     VkPresentModeKHR modes[n];

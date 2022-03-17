@@ -32,12 +32,12 @@ export DEBUG_PRINTF_TO_STDOUT=true
 
 # if [ -n "$1" ]; then
 if [ "$1" = d ]; then
-     ./generate_ninja d && ninja && gdb -q -ex run xy
+     ./generate_ninja d && ninja && gdb -q -ex run --args 127.0.0.1 xy
 elif [ "$1" = r ]; then
-     ./generate_ninja && ninja && ./xy
+     ./generate_ninja && ninja && ./xy 127.0.0.1
 else
     ### filter only stderr through vulkan message sanitation by means of process substitution
-     ninja && ./xy  
+     ninja && ./xy  127.0.0.1
         2> >(sed 's/ | /\n/g' | sed 's/The Vulkan sp/\n  The Vulan sp/g' >&2)
 #         | sed 's/ | /\n/g' | sed 's/The Vulkan sp/\n  The Vulan sp/g'
 fi

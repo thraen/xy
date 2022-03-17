@@ -6,19 +6,20 @@
 
 // #include <unistd.h>
 
-struct timespec t0_; 
+static struct timespec t0_; 
 
-static
-double tdiff(const struct timespec *s, const struct timespec *t) {
-    return (s->tv_sec - t->tv_sec) + (s->tv_nsec - t->tv_nsec) * 1.0e-9;
-}
+// static
+// double tdiff(const struct timespec *s, const struct timespec *t) {
+//     return (s->tv_sec - t->tv_sec) + (s->tv_nsec - t->tv_nsec) * 1.0e-9;
+// }
 
-static
-double ttime() {
-    static struct timespec t; 
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return tdiff(&t, &t0_);
-}
+// static
+// double ttime() {
+//     static struct timespec t; 
+//     clock_gettime(CLOCK_MONOTONIC, &t);
+//     return tdiff(&t, &t0_);
+// }
+#include "time.h"
 
 void init_universe(Universe *u) {
     clock_gettime(CLOCK_MONOTONIC, &t0_);
@@ -45,7 +46,7 @@ void init_universe(Universe *u) {
 }
 
 static
-void evolve_ting(float dt, vec3 f, Thing *t) {
+void evolve_thing(float dt, vec3 f, Thing *t) {
     for (int i=3; i--;)
         t->v[i] += dt * t->mass * f[i];
 
@@ -71,7 +72,7 @@ void gravity(float M, float m, const vec3 massx, const vec3 x, vec3 f) {
 }
 
 void evolve(Universe *u) {
-    double t = ttime();
+    double t = now();
 
     Thing *ti = u->things;
     for (int i = u->n_things; i--; ti++) {
@@ -81,7 +82,7 @@ void evolve(Universe *u) {
         vec3 f;
 //         printvec3(ti->pos);
         gravity(1, ti->mass, center_universe, ti->pos, f);
-        evolve_ting(0.01, f, ti);
+        evolve_thing(0.01, f, ti);
 
 //         if (i==0)
 //             dbg("%f %f %f\n", f[1], ti->v[2], ti->pos[2]);

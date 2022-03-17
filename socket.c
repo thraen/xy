@@ -9,7 +9,9 @@
 // https://gist.github.com/ishworgurung/2767784 // fuck make it perhaps so?
 
 #include "globals.h"
+#include "time.h"
 #include "universe.h"
+
 
 #define CTLPORT 2349
 #define UDPPORT 9432
@@ -21,6 +23,7 @@
 typedef struct Client_Info {
     int id;
     struct sockaddr_in sother;
+    float last_seen;
 } Client_Info;
 
 #define MAX_CLIENTS 10
@@ -59,30 +62,33 @@ void unpack( const char *buf,
 
 /// fuck hash
 static
-void register_if_unkown( struct sockaddr_in sother,
-                         int *n_clients, Client_Info *clients )
+int register_and_stamp( struct sockaddr_in sother,
+                        int *n_clients, Client_Info *clients )
 {
     for (int i=0; i < *n_clients; ++i) {
         dbg("chck client %d of %d \n", i, n_clients_);
-        if (    sother.sin_port == clients[i].sother.sin_port 
-                && sother.sin_addr.s_addr == clients[i].sother.sin_addr.s_addr) 
+        if ( sother.sin_port == clients[i].sother.sin_port 
+             && sother.sin_addr.s_addr == clients[i].sother.sin_addr.s_addr )
         {
             dbg("known client\n");
-            return;
+            clients[i].last_seen = now();
+            return i;
         }
     }
 
-    if(n_clients_ >= MAX_CLIENTS) {
+    if( *n_clients >= MAX_CLIENTS ) {
         nfo("n_clients_ >= MAX_CLIENTS");
-        return;
+        return -1;
     }
 
     dbg("new client\n");
     clients_[n_clients_] = (Client_Info) {
-        .id = n_clients_,
-        .sother = sother
+        .id = *n_clients,
+        .sother = sother,
+        .last_seen = now()
     };
-    n_clients_++;
+    (*n_clients)++;
+    return *n_clients;
 }
 
 static
@@ -124,7 +130,7 @@ int sock_server(const Universe *u) {
     while (1) {
         dbg("\nPolling epoll_fd ...\n");
         //fuck what is reasonable for max_events and timeout 
-        int event_count = epoll_wait(epoll_fd, events, MAX_EVENTS, 10000); // fuck rate
+        int event_count = epoll_wait(epoll_fd, events, MAX_EVENTS, 100); // fuck rate?
         dbg("epoll_wait returned %d\n", event_count);
 
         for(int i = 0; i < event_count; i++) {
@@ -140,8 +146,7 @@ int sock_server(const Universe *u) {
                                                     ntohs(sother.sin_port));
 
                 nfo("%d bytes read: %.*s\n", n, n, buf);
-                register_if_unkown(sother, &n_clients_, clients_);
-
+                register_and_stamp(sother, &n_clients_, clients_);
             }
         }
 
@@ -157,6 +162,13 @@ int sock_server(const Universe *u) {
                              (struct sockaddr *) &c->sother, sizeof(c->sother));
             if (ret < 0) 
                 perr_exit("poopy\n");
+
+            if (now() - clients_[i].last_seen > 1.0) {
+                nfo("Timeout %d", i);
+                if (i != n_clients_-1)
+                    clients_[i] = clients_[n_clients_-1];
+                n_clients_--;
+            }
         }
     }
 

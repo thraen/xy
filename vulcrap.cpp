@@ -1433,7 +1433,10 @@ void update_uniforms(const Universe *u, uint32_t img) {
 }
 
 void draw(const Universe *u) {
-//     dbg("draw()\n");
+    static float last_t;
+    dbg("draw()%f \n", last_t - glfwGetTime());
+    last_t = glfwGetTime();
+
     vkWaitForFences(device_, 1, &frame_fence_[frame_], VK_TRUE, UINT64_MAX);
 
     uint32_t idx;

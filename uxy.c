@@ -30,7 +30,7 @@
 void universe_spin(Universe *u) {
     while (1) {
         evolve(u);
-        usleep(10000);
+        usleep(5000);
     }
 }
 
