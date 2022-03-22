@@ -5,7 +5,7 @@
 #include "globals.h"
 
 #undef DBG
-#define DBG 0
+#define DBG 1
 
 #include <stdio.h>   // FILE etc in read_file 
 #include <stdint.h>
@@ -541,6 +541,21 @@ void get_ptr(const Gltf *g, char *dat, int accessor_idx, int *n, char **ptr)
     *ptr = dat + bv.byteOffset; // fuck?
 }
 
+// https://www.khronos.org/registry/glTF/specs/2.0/glTF-2.0.html
+
+typedef struct Chunk_Header {
+    uint32_t chunkLength;
+    uint32_t chunkType;
+} Chunk_Header;
+
+typedef struct Gltf_Header {
+    // header
+    uint32_t magic;
+    uint32_t version;
+    uint32_t length;
+    Chunk_Header jhdr;
+} Gltf_Header;
+
 void load_model( const char *fn,
                  int *n_vertices, char **vertices, char **normal, char **uvs,
                  int *n_vertex_idxs, char **vertex_idxs,
@@ -548,22 +563,30 @@ void load_model( const char *fn,
 {
     char *raw; size_t rawsize;
     read_file(fn, &rawsize, &raw);
+    char *p = raw;
 
-    uint32_t *json_header = ((uint32_t *) raw) +3;
-    uint32_t json_sze  = json_header[0];
+    Gltf_Header header;
+    memcpy(&header, p, sizeof(header));
+    p += sizeof(header);
 
-    char *jstring = raw + (5*sizeof(uint32_t));
-    *dat = jstring + json_sze + 2*sizeof(uint32_t);
+    char *jstring = p; // the json chunk of the header
+    p+=header.jhdr.chunkLength;
 
-    jsmn_parser p;
+    Chunk_Header bin_header;
+    memcpy(&bin_header, raw, sizeof(bin_header));
+
+    uint32_t json_sze  = header.jhdr.chunkLength;
+    *dat = jstring + json_sze + sizeof(bin_header);
+
+    jsmn_parser parser;
     int N = 500;
     jsmntok_t tokens[N]; /* fuck?! We expect no more than N JSON tokens */
-    jsmn_init(&p);
+    jsmn_init(&parser);
 
-    exit_if( jsmn_parse(&p, jstring, json_sze, tokens, N) < 0 );
+    exit_if( jsmn_parse(&parser, jstring, json_sze, tokens, N) < 0 );
 
     jsmntok_t *tit = tokens;
-    jsmn_init(&p);
+    jsmn_init(&parser);
 
     Gltf gltf;
 
