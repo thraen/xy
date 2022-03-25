@@ -191,6 +191,10 @@ typedef struct Mesh {
 /// | vertices[0], vertices[1].. |   normals[0], normals[1]..   | uv[0], uv[1], ..  |
 /// |         vertices           |             normals          |        uv         |
 ///
+//
+#define MAX_VERTICES    1E6
+#define MAX_VERTEX_IDXS 1E7
+
 static VkBuffer vertex_buf_;
 static VkDeviceSize vertex_buf_offsets_[3];
 static VkDeviceMemory vertex_buf_mem_;
@@ -214,8 +218,9 @@ void load_meshes(int *nms, Mesh *meshes)
     char *dat; ///fuck not used
     
     *nms = 2;
-    Mesh *m = &meshes[0];
 
+    Mesh *m = &meshes[0];
+    /// fuck load_modes should be named 'load_mesh'
     load_model("models/iko.glb",
                 &m->n_vertices,  &_vertices, &_normals, &_uvs,
                 &m->n_vertex_indices, &_vertex_indices,
@@ -226,8 +231,8 @@ void load_meshes(int *nms, Mesh *meshes)
     m->vertex_indices = (uint16_t *) _vertex_indices;
 
     m = &meshes[1];
-    load_model("models/cube.glb",
-//     load_model("models/iko.glb",
+//     load_model("models/cube.glb",
+    load_model("models/tetraeder.glb",
                 &m->n_vertices,  &_vertices, &_normals, &_uvs,
                 &m->n_vertex_indices, &_vertex_indices,
                 &dat );
@@ -1267,49 +1272,47 @@ void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) 
     exit_if( vkCreateDescriptorSetLayout(device_, &layout_info, nullptr, descriptor_set_layout) );
 }
 
-//// we have one buffer for vertices and attributes and one for indices
-//// all meshes go into these 2 buffers
-void init_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
-                          int nm, Mesh *meshes,
-                          VkBuffer *vertex_buf,     VkDeviceMemory *vertex_buf_mem,
-                          VkBuffer *vertex_idx_buf, VkDeviceMemory *vertex_idx_buf_mem )
+/// also maps the allocated memory to vertex_ptr and vertex_idx_ptr respectively
+void alloc_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
+                           VkBuffer *vertex_buf,      VkDeviceMemory *vertex_buf_mem,
+                           void     **vertex_ptr,
+                           VkBuffer *vertex_idx_buf,  VkDeviceMemory *vertex_idx_buf_mem,
+                           void     **vertex_idx_ptr )
 {
-    int total_nv = 0, total_ni = 0;
-    for (int i=0; i < nm; i++) {
-        total_nv += meshes_[i].n_vertices;
-        total_ni += meshes_[i].n_vertex_indices;
-    }
-    VkDeviceSize vbufsize  = total_nv*(sizeof(vec3) + sizeof(vec3) + sizeof(vec2));
+    //// fuck make this calculation less sensible to change
+    const VkDeviceSize vbufsize  = MAX_VERTICES
+                                    * (sizeof(vec3) + sizeof(vec3) + sizeof(vec2)); // vertices, normals, uvs
+    const VkDeviceSize vibufsize = MAX_VERTEX_IDXS* sizeof(uint16_t); // fuck sizeof member.. 
 
-    VkDeviceSize vibufsize = total_ni * sizeof(uint16_t); // fuck sizeof member.. 
-
-    void *p;
     VkBufferUsageFlags usage =   VK_BUFFER_USAGE_TRANSFER_DST_BIT // fuck? why transfer
                                | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
     make_buf(pdev, dev, usage, SHARED_MEM_PROPS,
              vibufsize, vertex_idx_buf, vertex_idx_buf_mem);
-    vkMapMemory(dev, *vertex_idx_buf_mem, 0, vibufsize, 0, &p); /// we can directly use pvi and void**cast
-    uint16_t *pvi = (uint16_t *) p; /// fuck pvi can have the right type
+    vkMapMemory(dev, *vertex_idx_buf_mem, 0, vibufsize, 0, vertex_idx_ptr); /// we can directly use pvi and void**cast
 
     make_buf(pdev, dev, 
              VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
              vbufsize,  vertex_buf, vertex_buf_mem);
-    vkMapMemory(dev, *vertex_buf_mem, 0, vbufsize, 0, &p);
+    vkMapMemory(dev, *vertex_buf_mem, 0, vbufsize, 0, vertex_ptr);
+}
 
+void fill_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
+                          int nm, Mesh *meshes,
+                          void *vertex_ptr, void *vertex_idx_ptr )
+{
     vertex_buf_offsets_[0] = 0; // fuck global
-    vertex_buf_offsets_[1] =   total_nv*sizeof(vec3);
-    vertex_buf_offsets_[2] = 2*total_nv*sizeof(vec3);
+    vertex_buf_offsets_[1] =   MAX_VERTICES*sizeof(vec3);
+    vertex_buf_offsets_[2] = 2*MAX_VERTICES*sizeof(vec3);
 
-    char *pp = (char *) p;
+    char *pp = (char *) vertex_ptr;
     vec3 *pv = (vec3 *) (pp + vertex_buf_offsets_[0]);
     vec3 *pn = (vec3 *) (pp + vertex_buf_offsets_[1]);
     vec2 *pu = (vec2 *) (pp + vertex_buf_offsets_[2]);
 
     /// copy vertices all vertices, all normals and all uvs into 
     /// respective memory sections of vertex buffer
-    /// .. and vertex indices into other vertex index buffer
-    int akknv = 0;
-    Mesh *m = meshes_;
+
+    Mesh *m = meshes;
     for (int i=0; i<nm; i++, m++) {
         int nv = m->n_vertices;
         memcpy(pv, m->vertices, nv*sizeof(vec3));
@@ -1320,17 +1323,16 @@ void init_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
 
         memcpy(pu, m->uvs, nv*sizeof(vec2));
         pu += nv;
+    }
 
+    /// copy vertex indices into vertex index buffer
+    m = meshes;
+    char *pvi = (char *) vertex_idx_ptr;
+    for (int i=0; i<nm; i++, m++) {
         int nvi = m->n_vertex_indices;
         memcpy(pvi, m->vertex_indices, nvi*sizeof(uint16_t));
         pvi += nvi;
-
-        akknv += nv;
     }
-
-    ///fuck do this or not?
-    vkUnmapMemory(dev, *vertex_buf_mem);
-    vkUnmapMemory(dev, *vertex_idx_buf_mem);
 }
 
 void init_rendering( GLFWwindow* window,
@@ -1368,9 +1370,16 @@ void init_rendering( GLFWwindow* window,
     /// fuck 
     load_meshes(&n_meshes_, meshes_);
 
-    init_vertex_buffers( physical_device_, device_, n_meshes_, meshes_,
-                         &vertex_buf_, &vertex_buf_mem_,
-                         &vertex_idx_buf_, &vertex_idx_buf_mem_ );
+    void *vertex_ptr;
+    void *vertex_idx_ptr;
+
+    alloc_vertex_buffers( physical_device_, device_,
+                          &vertex_buf_,     &vertex_buf_mem_,     &vertex_ptr,
+                          &vertex_idx_buf_, &vertex_idx_buf_mem_, &vertex_idx_ptr );
+
+    fill_vertex_buffers( physical_device_, device_,
+                         n_meshes_, meshes_,
+                         vertex_ptr, vertex_idx_ptr );
 
     init_descriptor_set_layout(&descriptor_set_layout_);
 
