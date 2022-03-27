@@ -180,23 +180,26 @@ const VkVertexInputAttributeDescription attribute_description[3] = {
 /// fuck perhaps not use the struct. 
 typedef struct Mesh {
     int n_vertices;
-    vec3 *vertices;
-    vec3 *normals;
-    vec2 *uvs;
+    vec3 *vertices; /// fuck no need. offsets are given by number of vertices
+    vec3 *normals; /// fuck no need. offsets are given by number of vertices
+    vec2 *uvs; /// fuck no need. offsets are given by number of vertices
     int n_vertex_indices;
-    uint16_t *vertex_indices;
+    uint16_t *vertex_indices; /// fuck no need. offsets are given by number of vertices
 } Mesh;
 
 /// One buffer for all of the meshes' data. 
 /// | vertices[0], vertices[1].. |   normals[0], normals[1]..   | uv[0], uv[1], ..  |
 /// |         vertices           |             normals          |        uv         |
 ///
-//
-#define MAX_VERTICES    1E6
-#define MAX_VERTEX_IDXS 1E7
+// #define MAX_VERTICES    1000000
+// #define MAX_VERTEX_IDXS 10000000
+#define MAX_VERTICES    260
+#define MAX_VERTEX_IDXS 260
+static const VkDeviceSize VERTEX_BUF_OFFSETS[3] = {
+    0, MAX_VERTICES*sizeof(vec3), 2*MAX_VERTICES*sizeof(vec3)
+};
 
 static VkBuffer vertex_buf_;
-static VkDeviceSize vertex_buf_offsets_[3];
 static VkDeviceMemory vertex_buf_mem_;
 
 static VkBuffer vertex_idx_buf_;
@@ -207,7 +210,7 @@ static VkDeviceMemory vertex_idx_buf_mem_;
 //https://vkguide.dev/docs/gpudriven/gpu_driven_engines/
 
 int n_meshes_;
-Mesh meshes_[2]; ///fuck malloc //fuck this must be synced to universe
+Mesh meshes_[2]; ///fuck malloc //fuck this must be synced with universe
 
 /// fuck! it should work like the vulkan functions: first query for 
 /// number of things with null as second arg and the really alloc
@@ -217,11 +220,11 @@ void load_meshes(int *nms, Mesh *meshes)
     char *_vertices; char *_vertex_indices; char *_normals; char *_uvs;
     char *dat; ///fuck not used
     
-    *nms = 2;
+    *nms = 1;
 
     Mesh *m = &meshes[0];
     /// fuck load_modes should be named 'load_mesh'
-    load_model("models/iko.glb",
+    load_model("models/0_tetraeder.glb",
                 &m->n_vertices,  &_vertices, &_normals, &_uvs,
                 &m->n_vertex_indices, &_vertex_indices,
                 &dat );
@@ -231,8 +234,7 @@ void load_meshes(int *nms, Mesh *meshes)
     m->vertex_indices = (uint16_t *) _vertex_indices;
 
     m = &meshes[1];
-//     load_model("models/cube.glb",
-    load_model("models/tetraeder.glb",
+    load_model("models/1_iko.glb",
                 &m->n_vertices,  &_vertices, &_normals, &_uvs,
                 &m->n_vertex_indices, &_vertex_indices,
                 &dat );
@@ -259,6 +261,65 @@ void load_meshes(int *nms, Mesh *meshes)
 //     pos[0][0] = 0.0;
 //     pos[1][0] = 0.5;
 //     pos[2][0] =-0.5;
+
+}
+
+
+/// fuck! it should work like the vulkan functions: first query for 
+/// number of things with null as second arg and the really alloc
+///   or just let it malloc. 
+void load_meshes_into( int *nms, Mesh *meshes,
+                       char *vertex_ptr, char *vertex_idx_ptr )
+{
+    char *vertices; char *vertex_indices; char *normals; char *uvs;
+    char *dat; // fuck not used
+
+    const char *files[] = {
+        "models/1_iko.glb",
+        "models/0_tetraeder.glb",
+    };
+
+    //// fuck don't need all that
+    char *pp = (char *) vertex_ptr; // fuck we don't need pp
+    vec3 *pv = (vec3 *) (pp + VERTEX_BUF_OFFSETS[0]);
+    vec3 *pn = (vec3 *) (pp + VERTEX_BUF_OFFSETS[1]);
+    vec2 *pu = (vec2 *) (pp + VERTEX_BUF_OFFSETS[2]);
+
+///     m->vertices = (vec3 *) (vertex_ptr + VERTEX_BUF_OFFSETS[0]);
+///     m->normals  = (vec3 *) (vertex_ptr + VERTEX_BUF_OFFSETS[1]);
+///     m->uvs      = (vec2 *) (vertex_ptr + VERTEX_BUF_OFFSETS[2]);
+///     m->vertex_indices = (uint16_t *) vertex_idx_ptr;
+
+
+    *nms = arrlen(files);
+
+//     Mesh *m = meshes;
+//     for (int i=0; i<arrlen(files); i++, m++) {
+    for (int i=0; i<arrlen(files); i++) {
+        const char *fn = files[i];
+
+        Mesh *m = &(meshes[i]);
+
+        int nv, nvi;
+        load_model( fn,
+                    &nv,  &vertices, &normals, &uvs,
+                    &nvi, &vertex_indices,
+                    &dat );
+        memcpy(pv, vertices, nv*sizeof(vec3)); // fuck do not write sizeof(vec3)
+        memcpy(pn, normals,  nv*sizeof(vec3));
+        memcpy(pu, uvs,      nv*sizeof(vec2));
+
+        uint16_t *pvi = (uint16_t *) vertex_idx_ptr;
+        memcpy(pvi, vertex_indices, nvi*sizeof(uint16_t));
+
+        m->vertices = (vec3 *) vertices; pv += nv;
+        m->normals  = (vec3 *) normals;  pn += nv;
+        m->uvs      = (vec2 *) uvs;      pu += nv;
+        m->n_vertices = nv;
+
+        m->vertex_indices = (uint16_t *) vertex_indices; pvi += nvi;
+        m->n_vertex_indices = nvi;
+    }
 
 }
 
@@ -729,7 +790,8 @@ void fill_cmdbuffers(
 
             VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf};
             /// fuck actually.. can't we keep that bound?
-            vkCmdBindVertexBuffers(cmdbufs[ci], 0, arrlen(bufs), bufs, vertex_buf_offsets_); /// fuck global
+            ////hier
+            vkCmdBindVertexBuffers(cmdbufs[ci], 0, arrlen(bufs), bufs, VERTEX_BUF_OFFSETS); /// fuck global
 
             vkCmdBindIndexBuffer(cmdbufs[ci], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
 
@@ -740,10 +802,13 @@ void fill_cmdbuffers(
                 // fuck it's only one offset, take address instead of arr
                 uint32_t uniform_offsets[1] = {(uint32_t) (i*sizeof(UBO))}; /// fuck.. the narrowing cast?
 
-                dbg("record draw ting %d with mesh %d, uniform offset %u", i, t->mesh, uniform_offsets[0]);
-                dbg("\n"); printquat(t->ori);
-                dbg("\n"); printvec3(t->pos);
-                dbg("\n");
+                if (ci == 0) {
+                dbg("record draw thing %d with mesh %d, uniform offset %u\n", i, t->mesh, uniform_offsets[0]);
+                dbg("n_vertex_indices: %d\n", meshes_[mesh].n_vertex_indices);
+//                 dbg("\n"); printquat(t->ori);
+//                 dbg("\n"); printvec3(t->pos);
+//                 dbg("\n");
+                }
 
                 vkCmdBindDescriptorSets(cmdbufs[ci], VK_PIPELINE_BIND_POINT_GRAPHICS,
                                         pipe_layout, 0, 1, &descriptor_sets[ci], 1, uniform_offsets);
@@ -851,7 +916,6 @@ void init_descriptor_sets( VkDevice              dev,
     for (int i=0; i < n_layouts; ++i)
         layouts[i] = descriptor_set_layout;
 
-
     VkDescriptorSetAllocateInfo allocInfo{
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
         .descriptorPool     = descriptor_pool,
@@ -860,6 +924,7 @@ void init_descriptor_sets( VkDevice              dev,
     };
 
     exit_if( vkAllocateDescriptorSets(dev, &allocInfo, descriptor_sets) );
+
 
     for (int i=0; i < n_layouts; ++i) {
         VkDescriptorBufferInfo buffer_info {
@@ -1252,7 +1317,6 @@ void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) 
         .stageFlags      = VK_SHADER_STAGE_VERTEX_BIT,
     };
 
-
     VkDescriptorSetLayoutBinding sampler_layout_binding {
         .binding            = 1,
         .descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
@@ -1269,15 +1333,16 @@ void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) 
         .pBindings    = bindings,
     };
 
+    /// fuck device_ is global
     exit_if( vkCreateDescriptorSetLayout(device_, &layout_info, nullptr, descriptor_set_layout) );
 }
 
 /// also maps the allocated memory to vertex_ptr and vertex_idx_ptr respectively
 void alloc_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
                            VkBuffer *vertex_buf,      VkDeviceMemory *vertex_buf_mem,
-                           void     **vertex_ptr,
+                           char     **vertex_ptr,
                            VkBuffer *vertex_idx_buf,  VkDeviceMemory *vertex_idx_buf_mem,
-                           void     **vertex_idx_ptr )
+                           char     **vertex_idx_ptr )
 {
     //// fuck make this calculation less sensible to change
     const VkDeviceSize vbufsize  = MAX_VERTICES
@@ -1288,28 +1353,24 @@ void alloc_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
                                | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
     make_buf(pdev, dev, usage, SHARED_MEM_PROPS,
              vibufsize, vertex_idx_buf, vertex_idx_buf_mem);
-    vkMapMemory(dev, *vertex_idx_buf_mem, 0, vibufsize, 0, vertex_idx_ptr); /// we can directly use pvi and void**cast
+
+    vkMapMemory(dev, *vertex_idx_buf_mem, 0, vibufsize, 0, (void **) vertex_idx_ptr);
 
     make_buf(pdev, dev, 
              VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
              vbufsize,  vertex_buf, vertex_buf_mem);
-    vkMapMemory(dev, *vertex_buf_mem, 0, vbufsize, 0, vertex_ptr);
+    vkMapMemory(dev, *vertex_buf_mem, 0, vbufsize, 0, (void **) vertex_ptr);
 }
 
-void fill_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
-                          int nm, Mesh *meshes,
+void fill_vertex_buffers( int nm, Mesh *meshes,
                           void *vertex_ptr, void *vertex_idx_ptr )
 {
-    vertex_buf_offsets_[0] = 0; // fuck global
-    vertex_buf_offsets_[1] =   MAX_VERTICES*sizeof(vec3);
-    vertex_buf_offsets_[2] = 2*MAX_VERTICES*sizeof(vec3);
+    char *pp = (char *) vertex_ptr; // fuck we don't need pp
+    vec3 *pv = (vec3 *) (pp + VERTEX_BUF_OFFSETS[0]);
+    vec3 *pn = (vec3 *) (pp + VERTEX_BUF_OFFSETS[1]);
+    vec2 *pu = (vec2 *) (pp + VERTEX_BUF_OFFSETS[2]);
 
-    char *pp = (char *) vertex_ptr;
-    vec3 *pv = (vec3 *) (pp + vertex_buf_offsets_[0]);
-    vec3 *pn = (vec3 *) (pp + vertex_buf_offsets_[1]);
-    vec2 *pu = (vec2 *) (pp + vertex_buf_offsets_[2]);
-
-    /// copy vertices all vertices, all normals and all uvs into 
+    /// copy all vertices, all normals and all uvs into 
     /// respective memory sections of vertex buffer
 
     Mesh *m = meshes;
@@ -1327,7 +1388,7 @@ void fill_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
 
     /// copy vertex indices into vertex index buffer
     m = meshes;
-    char *pvi = (char *) vertex_idx_ptr;
+    uint16_t *pvi = (uint16_t *) vertex_idx_ptr;
     for (int i=0; i<nm; i++, m++) {
         int nvi = m->n_vertex_indices;
         memcpy(pvi, m->vertex_indices, nvi*sizeof(uint16_t));
@@ -1367,18 +1428,36 @@ void init_rendering( GLFWwindow* window,
 
     init_renderpass(device_);
 
-    /// fuck 
-    load_meshes(&n_meshes_, meshes_);
-
-    void *vertex_ptr;
-    void *vertex_idx_ptr;
+    char *vertex_ptr = 0; // fuck no need to be void
+    char *vertex_idx_ptr =0;
 
     alloc_vertex_buffers( physical_device_, device_,
                           &vertex_buf_,     &vertex_buf_mem_,     &vertex_ptr,
                           &vertex_idx_buf_, &vertex_idx_buf_mem_, &vertex_idx_ptr );
 
-    fill_vertex_buffers( physical_device_, device_,
-                         n_meshes_, meshes_,
+    load_meshes_into( &n_meshes_, meshes_,
+                      vertex_ptr, vertex_idx_ptr );
+
+//     char *pp = (char *) vertex_ptr;
+//     vec3 *pv = (vec3 *) (pp + VERTEX_BUF_OFFSETS[0]);
+//     vec3 *pn = (vec3 *) (pp + VERTEX_BUF_OFFSETS[1]);
+//     vec2 *pu = (vec2 *) (pp + VERTEX_BUF_OFFSETS[2]);
+//     for (int i=MAX_VERTICES; i--;pv++) {
+//         printvec3_row(*pv);
+//         printvec3_row(*pn);
+//         dbg("%f %f\n", (*pu)[0], (*pu)[1]);
+//     }
+//     Mesh *m = meshes_;
+//     for (int i=0; i<n_meshes_; i++,m++) {
+//         dbg(" %d ", m->n_vertex_indices);
+//         dbg(" %d ", m->n_vertices);
+//         dbg(" %p %p %p %p\n", *m->vertices, *m->normals, *m->uvs, m->vertex_indices);
+//     }
+
+    dbg("\nfuck fuck fuck fuck\n");
+    /// fuck 
+    load_meshes(&n_meshes_, meshes_);
+    fill_vertex_buffers( n_meshes_, meshes_,
                          vertex_ptr, vertex_idx_ptr );
 
     init_descriptor_set_layout(&descriptor_set_layout_);
@@ -1443,7 +1522,7 @@ void update_uniforms(const Universe *u, uint32_t img) {
 
 void draw(const Universe *u) {
     static float last_t;
-    dbg("draw()%f \n", last_t - glfwGetTime());
+//     dbg("draw()%f \n", last_t - glfwGetTime());
     last_t = glfwGetTime();
 
     vkWaitForFences(device_, 1, &frame_fence_[frame_], VK_TRUE, UINT64_MAX);

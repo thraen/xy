@@ -24,14 +24,15 @@ static struct timespec t0_;
 void init_universe(Universe *u) {
     clock_gettime(CLOCK_MONOTONIC, &t0_);
 
-    u->n_things = 3;
+    u->n_things = 5;
 
 //     const float r = 25.34; 
     const float r = 2.34; 
 
     Thing *t = u->things;
     for (int i=0; i < u->n_things; ++i, ++t) {
-        t->mesh = 0;
+        t->mesh = i%2;
+//         t->mesh = 0;
         float d = (float) u->n_things;
         eulerquat(d, 0, 1, 0, t->ori);
         t->pos[0] = (i+1)*r/d*sin(2*pi* i/d);
@@ -82,7 +83,7 @@ void evolve(Universe *u) {
         vec3 f;
 //         printvec3(ti->pos);
         gravity(1, ti->mass, center_universe, ti->pos, f);
-        evolve_thing(0.01, f, ti);
+        evolve_thing(0.00001, f, ti);
 
 //         if (i==0)
 //             dbg("%f %f %f\n", f[1], ti->v[2], ti->pos[2]);

@@ -71,20 +71,20 @@ int main(int argc, char **argv) {
     init_glfw_window(); /// fuck does this have to come first?
 
     init_universe(&universe_); /// fuck we perhaps need a separate one for client and server
-    int sock = init_client_sock(argc, argv);
+//     int sock = init_client_sock(argc, argv);
 
     init_rendering(window_, enable_validation, &ui_state_, &universe_);
 
     while (!glfwWindowShouldClose(window_)) {
         glfwPollEvents(); 
 
-#define MYMTU 508 // what do I know
-        int ret;
-        char buf[MYMTU];
-        ret = cl_send(sock, MYMTU, buf);
-        ret = cl_recv(sock, MYMTU, buf, &universe_);
+// #define MYMTU 508 // what do I know
+//         int ret;
+//         char buf[MYMTU];
+//         ret = cl_send(sock, MYMTU, buf);
+//         ret = cl_recv(sock, MYMTU, buf, &universe_);
 
-//         evolve(&universe_);
+        evolve(&universe_);
 
         draw(&universe_);
     }

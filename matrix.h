@@ -26,6 +26,7 @@ typedef vec4 mat4[4];
 typedef vec4 quaternion;
 
 #define printvec3(v) {fprintf(stderr, "% 2.3f\n% 2.3f\n% 2.3f\n", v[0], v[1], v[2]);}
+#define printvec3_row(v) {fprintf(stderr, "% 2.3f% 2.3f% 2.3f", v[0], v[1], v[2]);}
 
 #define printvec4(v) {fprintf(stderr, "% 2.3f\n% 2.3f\n% 2.3f\n% 2.3f\n", v[0], v[1], v[2], v[3]);}
 
