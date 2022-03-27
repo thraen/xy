@@ -573,7 +573,7 @@ void load_model( const char *fn,
     p+=header.jhdr.chunkLength;
 
     Chunk_Header bin_header;
-    memcpy(&bin_header, raw, sizeof(bin_header));
+    memcpy(&bin_header, p, sizeof(bin_header)); /// fuck ueberpruefen
 
     uint32_t json_sze  = header.jhdr.chunkLength;
     *dat = jstring + json_sze + sizeof(bin_header);
@@ -596,24 +596,8 @@ void load_model( const char *fn,
 
     Mesh m = gltf.meshes[0];
 
-    //// temp variables for retrieving data access info
-//     int ai; Accessor acc; BufferView bv;
-
-    //// vertex indices
-//     ai = m.primitives[0].indices;
-//     acc = gltf.accessors[ai];
-//     bv = gltf.bufferViews[acc.bufferView];
-
-//     *n_vertex_idxs = acc.count;
-//     *vertex_idxs   = *dat + bv.byteOffset;
-
     get_ptr(&gltf, *dat, m.primitives[0].indices,
             n_vertex_idxs, vertex_idxs);
-
-    //// vertex buffer
-//     ai = m.primitives[0].attributes.POSITION;
-//     acc = gltf.accessors[ai];
-//     bv = gltf.bufferViews[acc.bufferView];
 
     get_ptr(&gltf, *dat, m.primitives[0].attributes.POSITION,
             n_vertices, vertices);
@@ -626,67 +610,3 @@ void load_model( const char *fn,
 
     dbg("loaded model. %s with %u vertices\n", fn, *n_vertices);
 }
-
-
-/*
-
-int main(void) {
-    char *raw; size_t rawsize;
-    read_file("models/a.glb", &rawsize, &raw);
-
-    //     uint32_t *header = (uint32_t *) raw;
-    //     uint32_t version = header[1];
-    //     uint32_t len     = header[2];
-    //     printf("%u %u %lu\n", version, len,rawsize);
-
-    uint32_t *json_header = ((uint32_t *) raw) +3;
-    uint32_t json_sze  = json_header[0];
-    uint32_t json_type = json_header[1];
-
-    printf("json_sze %u, json type %.*s \n\n", json_sze, 4, (char *) &json_type);
-
-    char *jstring = raw + (5*sizeof(uint32_t)); // 3 ints header + 2 ints json header
-    printf("%.*s", json_sze, jstring);
-
-    /// fuck we generally have more than one chunk
-    uint32_t *bin_header = (uint32_t *) (jstring + json_sze);
-    uint32_t bin_sze  = bin_header[0];
-    uint32_t bin_type = bin_header[1];
-    char *dat = 2*sizeof(uint32_t) + jstring + json_sze ; /// 2 uints chunk header after json part 
-    printf("bin_sze %u, bin type %.*s \n\n", bin_sze, 4, (char *) &bin_type);
-
-    jsmn_parser p;
-    int N = 500;
-    jsmntok_t tokens[N]; // We expect no more than N JSON tokens 
-
-    jsmn_init(&p);
-
-    int n_tokens = jsmn_parse(&p, jstring, json_sze, tokens, N); // "s" is the char array holding the json c
-    dbg(" n_tokens %d\n", n_tokens);
-
-    jsmntok_t *tit = tokens;
-
-    Gltf gltf; /// fuck this is return val
-
-    parse_gltf(tit, jstring, &gltf);
-
-    show_chunck(gltf, dat);
-
-    switch (n_tokens) {
-    case JSMN_ERROR_INVAL:
-        dbg(" JSMN_ERROR_INVAL ");
-        break;
-    case JSMN_ERROR_NOMEM:
-        dbg(" JSMN_ERROR_NOMEM ");
-        break;
-    case JSMN_ERROR_PART:
-        dbg(" JSMN_ERROR_PART ");
-        break;
-    default:
-        dbg(" read it\n");
-    }
-    
-    return 0;
-}
-
-*/
