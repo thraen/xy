@@ -32,7 +32,8 @@ export DEBUG_PRINTF_TO_STDOUT=true
 
 # if [ -n "$1" ]; then
 if [ "$1" = d ]; then
-     ./generate_ninja d && ninja && gdb -q -ex run --args 127.0.0.1 xy
+#      ./generate_ninja d && ninja && gdb -q -ex run --args 127.0.0.1 xy
+     ./generate_ninja d && ninja && gdb -q -ex run --args xy 127.0.0.1
 elif [ "$1" = r ]; then
      ./generate_ninja && ninja && ./xy 127.0.0.1
 else
