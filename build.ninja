@@ -18,8 +18,8 @@ rule link_uxy
     command = clang -o $out $cxx_flags $in $ld_flags_uxy
 
 ### thrgenerated
-cxx_flags =  -g -O0 -DDEBUG   -Wno-unused-function -Wno-unused-variable -std=c++2a -Wall -Wno-sign-compare -fdiagnostics-color  
-c_flags   =  -g -O0 -DDEBUG   -Wall -Wno-sign-compare -fdiagnostics-color  
+cxx_flags =  -O1   -Wall -Wno-unused-function -Wno-unused-variable -Wno-sign-compare -std=c++2a -fdiagnostics-color  
+c_flags   =  -O1   -Wall -Wno-unused-variable -Wno-unused-function -Wno-sign-compare -fdiagnostics-color  
 ld_flags_xy   = -lvulkan -lglfw  
 ld_flags_uxy  = -lm -lfuse3 -lpthread  
 

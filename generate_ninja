@@ -25,17 +25,19 @@ function write_target() {
 # -fno-stack-protector
 ### fuck try some time with no Wno-unused
 common_cxx_flags="
+-Wall
 -Wno-unused-function
 -Wno-unused-variable
--std=c++2a
--Wall
 -Wno-sign-compare
+-std=c++2a
 -fdiagnostics-color
 "
 
 # -fno-stack-protector
 common_c_flags="
 -Wall
+-Wno-unused-variable
+-Wno-unused-function
 -Wno-sign-compare
 -fdiagnostics-color
 "
