@@ -25,6 +25,8 @@ typedef vec4 mat4[4];
 
 typedef vec4 quaternion;
 
+#define setvec3(x, y, z, v) {v[0] = x; v[1] = y; v[2] = z;};
+
 #define printvec3(v) {fprintf(stderr, "% 2.3f\n% 2.3f\n% 2.3f\n", v[0], v[1], v[2]);}
 #define printvec3_row(v) {fprintf(stderr, "% 2.3f% 2.3f% 2.3f", v[0], v[1], v[2]);}
 
@@ -180,7 +182,7 @@ void load_id4(mat4 m) {
     cpmat4(tmp, m);
 }
 
-__attribute__((optimize("unroll-loops"))) /// fuck does that even help?
+
 static inline
 void mul_v4s(const vec4 v, float s, vec4 dst) {
     for (int j=4; j--;) *dst++ = *(v++) * s;
@@ -194,14 +196,6 @@ void mulgleich_v4_in(const float s, vec4 dst) {
     dst[3] *= s; 
 }
 
-
-// __attribute__((optimize("unroll-loops"))) /// fuck does that even help?
-// static inline
-// void add_v4(vec4 v, vec4 w, vec4 dst) {
-//     for (int i=4; i--;) *dst++ = *(v++) +*(w++);
-// }
-
-__attribute__((optimize("unroll-loops"))) /// fuck does that even help?
 static inline
 void add_v4(const vec4 v, const vec4 w, vec4 dst) {
     for (int i=0; i<4;++i)
@@ -375,7 +369,6 @@ void load_perspective( float aspect_ratio,
 }
 
 /// fuck optimize, fuck unsafe for mul(a, b, a)
-__attribute__((optimize("unroll-loops"))) /// fuck does that even help? - yes, it does. 
 static inline
 void mul_m44(const mat4 m, const mat4 n, mat4 dst) {
     //// with index column first, we have:
