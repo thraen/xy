@@ -1,21 +1,21 @@
 rule cc
     depfile = $out.d
     deps = gcc
-    command = gcc -MMD -MF $out.d $c_flags -c -o $out $in
+    command = clang -MMD -MF $out.d $c_flags -c -o $out $in
 
 rule cxx
     depfile = $out.d
     deps = gcc
-    command = g++ -MMD -MF $out.d $cxx_flags -c -o $out $in
+    command = clang++ -MMD -MF $out.d $cxx_flags -c -o $out $in
 
 rule cshader
     command = glslc $in -o $out
 
 rule link_xy
-    command = g++ -o $out $cxx_flags $in $ld_flags_xy
+    command = clang++ -o $out $cxx_flags $in $ld_flags_xy
 
 rule link_uxy
-    command = gcc -o $out $cxx_flags $in $ld_flags_uxy
+    command = clang -o $out $cxx_flags $in $ld_flags_uxy
 
 ### thrgenerated
 cxx_flags =  -g -O0 -DDEBUG   -Wno-unused-function -Wno-unused-variable -std=c++2a -Wall -Wno-sign-compare -fdiagnostics-color  
