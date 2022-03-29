@@ -4,6 +4,7 @@ __archiv
 *.swp
 *.spv
 
+*.o.tmp
 
 
 compile_commands.json
