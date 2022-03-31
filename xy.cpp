@@ -84,6 +84,11 @@ int main(int argc, char **argv) {
 //         ret = cl_send(sock, MYMTU, buf);
 //         ret = cl_recv(sock, MYMTU, buf, &universe_);
 
+        setvec3( ui_state_.throttle,
+                 ui_state_.throttle,
+                 ui_state_.throttle,
+                 universe_.things[3].F )
+
         evolve(&universe_);
 
         draw(&universe_);

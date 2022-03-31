@@ -35,24 +35,59 @@ void init_universe(Universe *u) {
 //         t->mesh = 0;
         float d = (float) u->n_things;
         eulerquat(d, 0, 1, 0, t->ori);
-        t->pos[0] = (i+1)*r/d*sin(2*pi* i/d);
-        t->pos[1] = (i+1)*r/d*cos(2*pi* i/d);
-//         t->pos[2] = i*d*0.2;
-        t->pos[2] = 0;
-        t->v[0] =  0.20*t->pos[1];
-        t->v[1] = -0.20*t->pos[0];
+
+        t->x[0] = (i+1)*r/d*sin(2*pi* i/d);
+        t->x[1] = (i+1)*r/d*cos(2*pi* i/d);
+        t->x[2] = 0;
+
+        t->v[0] =  0.20*t->x[1];
+        t->v[1] = -0.20*t->x[0];
         t->v[2] = -0.0;
+
+        setvec3( 0, 0, 0, t->ω);
+        setvec3( 0, 0, 0, t->F);
+        setvec3( 0, 0, 0, t->τ);
+
         t->mass = 1;
     }
 }
 
+// https://de.wikipedia.org/wiki/Starrk%C3%B6rpersimulation
+// https://en.wikipedia.org/wiki/Rigid_body_dynamics
+// https://en.wikipedia.org/wiki/Moment_of_inertia#Point_mass
 static
 void evolve_thing(float dt, vec3 f, Thing *t) {
-    for (int i=3; i--;)
-        t->v[i] += dt * t->mass * f[i];
+    printvec3(t->F);
+    /// apply linear force
+    for (int i=3; i--;) {
+        t->v[i] += dt *  (f[i] + t->F[i]) / t->mass;
+        t->x[i] += dt * t->v[i];
+    }
 
-    for (int i=3; i--;)
-        t->pos[i] += dt * t->v[i];
+    /// apply torque: spherical thing where angular intertia moments along 
+    /// all axes are same Iⱼ = Iᵢ = Iₖ ~ m 
+    /// demtroeder 151:
+    //  T = ( dL/dt )ₖ  = ( dL/dt )ᵣ - ω × L 
+    //   
+    //  Tᵢ = Iᵢ (dωᵢ/dt) + (Iⱼ - Iₖ)ωⱼωₖ 
+
+    const float I = 1 * t->mass;
+    for (int i=3; i--;) {
+        t->ω[i] += dt * t->τ[i] / I;
+    }
+
+    // fuck we can leave them constructed and just the the angle
+//     quaternion rotx, roty, rotz;
+//     eulerquat( t->ω[0] * dt, 1, 0, 0, rotx );
+//     eulerquat( t->ω[1] * dt, 0, 1, 0, roty );
+//     eulerquat( t->ω[2] * dt, 0, 0, 1, rotz );
+
+//     conjugate_by(t->ori, rotx, t->ori);
+//     conjugate_by(t->ori, roty, t->ori);
+//     conjugate_by(t->ori, rotz, t->ori);
+
+//     for (int i=3; i--;)
+//         t->ω[i] += dt * t->τ[i] / I;
 }
 
 static const float G = 0.1;
@@ -73,7 +108,7 @@ void gravity(float M, float m, const vec3 massx, const vec3 x, vec3 f) {
 }
 
 void evolve(Universe *u) {
-    double t = now();
+//     double t = now();
 
     Thing *ti = u->things;
     for (int i = u->n_things; i--; ti++) {
@@ -81,18 +116,18 @@ void evolve(Universe *u) {
 //         vec3 f = {0,  0, 0.001*sin(0.5*t)};
 
         vec3 f;
-//         printvec3(ti->pos);
-        gravity(1, ti->mass, center_universe, ti->pos, f);
-        evolve_thing(0.00001, f, ti);
+//         printvec3(ti->x);
+        gravity(1, ti->mass, center_universe, ti->x, f);
+        evolve_thing(0.001, f, ti);
 
 //         if (i==0)
-//             dbg("%f %f %f\n", f[1], ti->v[2], ti->pos[2]);
+//             dbg("%f %f %f\n", f[1], ti->v[2], ti->x[2]);
 
 //         fuk += 0.3*sin(0.1*t);
-//         ti->pos[0] += 0.001*sin(0.5*t);
+//         ti->x[0] += 0.001*sin(0.5*t);
 //         dbg("evolve object %d", i);
 //         if (i==0)
-//             dbg("evolve object %f %f %f \n",  ti->pos[0], ti->pos[1], ti->pos[2]);
+//             dbg("evolve object %f %f %f \n",  ti->x[0], ti->x[1], ti->x[2]);
 //         dbg("evolve t % f % f \n",  t, sin(0.5*t));
     }
 //     sleep(100);

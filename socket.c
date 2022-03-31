@@ -32,8 +32,8 @@ static int n_clients_ = 0;
 static Client_Info clients_[MAX_CLIENTS];
 
 static
-void pack( const Universe *u,
-           char *buf )
+void pack_universe( const Universe *u,
+                    char *buf )
 {
     exit_if( sizeof(int) + u->n_things * sizeof(Thing) > MYMTU ); /// fuck for now
 
@@ -45,10 +45,10 @@ void pack( const Universe *u,
 }
 
 static
-void unpack( const char *buf,
-             Universe *u )
+void unpack_universe( const char *buf,
+                      Universe *u )
 {
-    dbg("unpack\n");
+    dbg("unpack_universe\n");
 
     int *n_things = &( u->n_things );
     Thing *tp  = u->things;
@@ -58,6 +58,20 @@ void unpack( const char *buf,
     dbg("%d", *n_things);
     buf += sizeof(*n_things);
     memcpy(tp, buf, *n_things * sizeof(Thing));
+}
+
+void pack_control( int thing_id, 
+                   vec3 force,
+                   vec3 torque,
+                   char *buf )
+{
+}
+
+void unpack_control( int thing_id, 
+                     vec3 force,
+                     vec3 torque,
+                     char *buf )
+{
 }
 
 /// fuck hash
@@ -156,7 +170,7 @@ int sock_server(const Universe *u) {
             dbg("sendto %d", i);
             dbg(" %s:%d\n", inet_ntoa(c->sother.sin_addr), ntohs(c->sother.sin_port));
             char sbuf[MYMTU]; // fuck no need, we have the buf
-            pack(u, sbuf);
+            pack_universe(u, sbuf);
 
             int ret = sendto(sock, sbuf, sizeof(sbuf), 0,
                              (struct sockaddr *) &c->sother, sizeof(c->sother));
@@ -174,7 +188,6 @@ int sock_server(const Universe *u) {
 
     close(sock);
 }
-
 
 #include <netdb.h>
 int init_client_sock(int argc, char **argv)
@@ -228,7 +241,7 @@ ssize_t cl_recv( int sock, int buflen, char *buf,
     exit_if( ( ret =  read(sock, buf, MYMTU) ) < 0 );
     //         ret = recv(sock, buf, MYMTU, 0);
 
-    unpack(buf, u);
+    unpack_universe(buf, u);
     return ret;
 }
 
@@ -250,9 +263,9 @@ void client(int argc, char **argv, Universe *u) {
         ret = cl_recv(sock, MYMTU, buf, u);
 
         dbg("parsed universe n=%d | %f %f %f", u->n_things, 
-                u->things[0].pos[0], 
-                u->things[0].pos[1], 
-                u->things[0].pos[2] 
+                u->things[0].x[0], 
+                u->things[0].x[1], 
+                u->things[0].x[2] 
         );
 
         usleep(1000000); /// fuck rate
