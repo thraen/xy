@@ -145,10 +145,11 @@ void conjugate_quat(const quaternion q, quaternion dst) {
 }
 
 static inline
-void conjugate_by(const quaternion q, const quaternion p, quaternion dst) {
+void conjugate_by( const quaternion q, const quaternion p,
+                   quaternion dst )
+{
     ///q p q⁻¹ 
     mul_quat(q, p, dst);
-//     invert_quat(q, q);
 
     quaternion tmp; /// fuck fuck  no need for tmp!
     conjugate_quat(q, tmp); /// fuck! only for unit quats
