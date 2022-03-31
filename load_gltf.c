@@ -558,8 +558,7 @@ typedef struct Gltf_Header {
 
 void load_model( const char *fn,
                  int *n_vertices, char **vertices, char **normal, char **uvs,
-                 int *n_vertex_idxs, char **vertex_idxs,
-                 char **dat ) 
+                 int *n_vertex_idxs, char **vertex_idxs ) 
 {
     char *raw; size_t rawsize;
     read_file(fn, &rawsize, &raw);
@@ -576,7 +575,7 @@ void load_model( const char *fn,
     memcpy(&bin_header, p, sizeof(bin_header)); /// fuck ueberpruefen
 
     uint32_t json_sze  = header.jhdr.chunkLength;
-    *dat = jstring + json_sze + sizeof(bin_header);
+    char *dat = jstring + json_sze + sizeof(bin_header);
 
     jsmn_parser parser;
     int N = 500;
@@ -592,20 +591,20 @@ void load_model( const char *fn,
 
     parse_gltf(tit, jstring, &gltf);
 
-//     show_chunck(gltf, *dat);
+//     show_chunck(gltf, dat);
 
     Mesh m = gltf.meshes[0];
 
-    get_ptr(&gltf, *dat, m.primitives[0].indices,
+    get_ptr(&gltf, dat, m.primitives[0].indices,
             n_vertex_idxs, vertex_idxs);
 
-    get_ptr(&gltf, *dat, m.primitives[0].attributes.POSITION,
+    get_ptr(&gltf, dat, m.primitives[0].attributes.POSITION,
             n_vertices, vertices);
 
-    get_ptr(&gltf, *dat, m.primitives[0].attributes.NORMAL,
+    get_ptr(&gltf, dat, m.primitives[0].attributes.NORMAL,
             n_vertices, normal);
 
-    get_ptr(&gltf, *dat, m.primitives[0].attributes.TEXCOORD_n,
+    get_ptr(&gltf, dat, m.primitives[0].attributes.TEXCOORD_n,
             n_vertices, uvs);
 
     dbg("loaded model. %s with %u vertices\n", fn, *n_vertices);

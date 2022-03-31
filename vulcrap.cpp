@@ -180,8 +180,8 @@ const VkVertexInputAttributeDescription attribute_description[3] = {
 /// fuck perhaps not use the struct. 
 typedef struct Mesh {
     int n_vertices;
-    int voffset;
-    int vioffset;
+    int vertex_offset;
+    int first_index;
     int n_vertex_indices;
 } Mesh;
 
@@ -208,14 +208,11 @@ static VkDeviceMemory vertex_idx_buf_mem_;
 int n_meshes_;
 Mesh meshes_[2]; ///fuck malloc //fuck this must be synced with universe
 
-/// fuck! it should work like the vulkan functions: first query for 
-/// number of things with null as second arg and the really alloc
-///   or just let it malloc. 
+/// fuck move to gltf bla?
 void load_meshes( int *nms, Mesh *meshes,
                   char *vertex_ptr, char *vertex_idx_ptr )
 {
     char *vertices; char *vertex_indices; char *normals; char *uvs;
-    char *dat; // fuck not used
 
     const char *files[] = {
         "models/0_tetraeder.glb",
@@ -223,38 +220,32 @@ void load_meshes( int *nms, Mesh *meshes,
     };
 
     //// fuck don't need all that
-    char *pp = (char *) vertex_ptr; // fuck we don't need pp
+    char *pp = vertex_ptr; // fuck we don't need pp
     vec3 *pv = (vec3 *) (pp + VERTEX_BUF_OFFSETS[0]);
     vec3 *pn = (vec3 *) (pp + VERTEX_BUF_OFFSETS[1]);
     vec2 *pu = (vec2 *) (pp + VERTEX_BUF_OFFSETS[2]);
 
     *nms = arrlen(files);
 
-    int akk_vioffset = 0;
-    int akk_voffset  = 0;
+    int akk_vi = 0;
+    int akk_v  = 0;
 
     // i like it more like so
-//     Mesh *m = meshes;
-//     for (int i=0; i<arrlen(files); i++, m++) {
-    for (int i=0; i<arrlen(files); i++) {
+    Mesh *m = meshes;
+    for (int i=0; i<arrlen(files); i++, m++) {
         const char *fn = files[i];
-
-        Mesh *m = &(meshes[i]);
 
         int nv, nvi;
         load_model( fn,
                     &nv,  &vertices, &normals, &uvs,
-                    &nvi, &vertex_indices,
-                    &dat );
+                    &nvi, &vertex_indices );
         memcpy(pv, vertices, nv*sizeof(vec3)); // fuck do not write sizeof(vec3)
         memcpy(pn, normals,  nv*sizeof(vec3));
         memcpy(pu, uvs,      nv*sizeof(vec2));
 
-        m->n_vertices = nv;
+        pv += nv; pn += nv; pu += nv;
 
-        pv += nv;
-        pn += nv;
-        pu += nv;
+        m->n_vertices = nv;
 
         uint16_t *pvi = (uint16_t *) vertex_idx_ptr;
         memcpy(pvi, vertex_indices, nvi*sizeof(uint16_t));
@@ -262,11 +253,11 @@ void load_meshes( int *nms, Mesh *meshes,
 
         pvi += nvi;
 
-        m->voffset  = akk_voffset;
-        m->vioffset = akk_vioffset;
+        m->vertex_offset = akk_v;
+        m->first_index   = akk_vi;
 
-        akk_voffset  += sizeof(vec3);
-        akk_vioffset += sizeof(uint16_t);
+        akk_v  += nv;
+        akk_vi += nvi;
     }
 
 // #include "testvertices.h"
@@ -756,50 +747,32 @@ void fill_cmdbuffers(
 
             VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf};
             /// fuck actually.. can't we keep that bound?
-            ////hier
-            vkCmdBindVertexBuffers(cmdbufs[ci], 0, arrlen(bufs), bufs, VERTEX_BUF_OFFSETS); /// fuck global
+
+            vkCmdBindVertexBuffers(cmdbufs[ci], 0, arrlen(bufs), bufs, VERTEX_BUF_OFFSETS); // NOLINT
 
             vkCmdBindIndexBuffer(cmdbufs[ci], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
 
             const Thing *t = u->things;
             for (int i = 0; i < u->n_things; ++i, ++t) {
                 int meshid = t->mesh;
-//                 Mesh *mesh = &(meshes_[meshid]); /// fuck oh! is copy better than pointer indirection?
+
+                Mesh *m= &(meshes_[meshid]); /// fuck oh! is copy better than pointer indirection?
 
                 // fuck it's only one offset, take address instead of arr
                 uint32_t uniform_offsets[1] = {(uint32_t) (i*sizeof(UBO))}; /// fuck.. the narrowing cast?
 
-                if (ci == 0) {
-                dbg("record draw thing %d with meshid %d, uniform offset %u\n", i, t->mesh, uniform_offsets[0]);
-                dbg("n_vertex_indices: %d\n", meshes_[meshid].n_vertex_indices);
-//                 dbg("\n"); printquat(t->ori);
-//                 dbg("\n"); printvec3(t->pos);
-//                 dbg("\n");
-                }
+//                 if (ci == 0) {
+//                 dbg("record draw thing %d with meshid %d, uniform offset %u\n", i, t->mesh, uniform_offsets[0]);
+//                 dbg("n_vertex_indices: %d\n", meshes_[meshid].n_vertex_indices);
+//                 dbg("firstIndex : %d ", m->first_index);
+//                 dbg("vertexOffset : %d\n", m->vertex_offset);
+//                 }
 
                 vkCmdBindDescriptorSets(cmdbufs[ci], VK_PIPELINE_BIND_POINT_GRAPHICS,
                                         pipe_layout, 0, 1, &descriptor_sets[ci], 1, uniform_offsets);
 
-                //// Fuck fuck the offsets are missing, the fuck
-//                 vkCmdDrawIndexed(cmdbufs[ci], meshes_[meshid].n_vertex_indices, 1, 0, 0, 0);
-
-                uint32_t  firstIndex = 0;
-                int32_t   vertexOffset = 0;
-                uint32_t  firstInstance = 0;
-                //// Fuck fuck unhardcode:
-
-                if (meshid == 0) {
-                    firstIndex = 0;
-                    vertexOffset = 0;
-                }
-                else {
-                    firstIndex = 12;
-                    vertexOffset = 12;
-                }
-                vkCmdDrawIndexed(cmdbufs[ci], meshes_[meshid].n_vertex_indices, 1,
-                        firstIndex, vertexOffset, firstInstance);
-//                 vkCmdDrawIndexed(cmdbufs[ci], mesh->n_vertex_indices, 1,
-//                         firstIndex, vertexOffset, firstInstance);
+                vkCmdDrawIndexed( cmdbufs[ci], m->n_vertex_indices, 1,
+                                  m->first_index, m->vertex_offset, 0 );
             }
         }
         vkCmdEndRenderPass(cmdbufs[ci]);
@@ -1387,22 +1360,6 @@ void init_rendering( GLFWwindow* window,
     load_meshes( &n_meshes_, meshes_,
                  vertex_ptr, vertex_idx_ptr );
 
-//     char *pp = (char *) vertex_ptr;
-//     vec3 *pv = (vec3 *) (pp + VERTEX_BUF_OFFSETS[0]);
-//     vec3 *pn = (vec3 *) (pp + VERTEX_BUF_OFFSETS[1]);
-//     vec2 *pu = (vec2 *) (pp + VERTEX_BUF_OFFSETS[2]);
-//     for (int i=MAX_VERTICES; i--;pv++) {
-//         printvec3_row(*pv);
-//         printvec3_row(*pn);
-//         dbg("%f %f\n", (*pu)[0], (*pu)[1]);
-//     }
-//     Mesh *m = meshes_;
-//     for (int i=0; i<n_meshes_; i++,m++) {
-//         dbg(" %d ", m->n_vertex_indices);
-//         dbg(" %d ", m->n_vertices);
-//         dbg(" %p %p %p %p\n", *m->vertices, *m->normals, *m->uvs, m->vertex_indices);
-//     }
-
     init_descriptor_set_layout(&descriptor_set_layout_);
 
     // fuck args and return vals
@@ -1429,7 +1386,7 @@ void update_uniforms(const Universe *u, uint32_t img) {
     //     printquat(qrotx);
     //     printmat4(rotx);
 
-        load_translation(tit->pos, ubo.M);
+        load_translation(tit->x, ubo.M);
         ubo.M[0][0] *= 0.15; /// fuck! make scale somewhere
         ubo.M[1][1] *= 0.15;
         ubo.M[2][2] *= 0.15;
@@ -1450,7 +1407,8 @@ void update_uniforms(const Universe *u, uint32_t img) {
 
         /// this can be global
         float aspect_ratio = extent_.width/(float) extent_.height;
-        load_perspective(aspect_ratio, 0.11f, 100.0f, ubo.P); // fov, clipnear, clipfar, ubo.M); load_id4(ubo.M); // fov, clipnear, clipfar, ubo.M);
+        /// fuck it is still wrong!! does it have to do with depth stencil?
+        load_perspective(aspect_ratio, 0.11f, 100.0f, ubo.P);
 
         mat4 PVM;  load_zero4(PVM);
         mul_m44__(ubo.P, ubo.V, PVM);

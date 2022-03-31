@@ -17,8 +17,7 @@ load_model( const char *fn,
             char **normals, 
             char **uvs,
             int   *n_vertex_idxs,
-            char **vertex_idxs,
-            char **dat );
+            char **vertex_idxs );
 
 #ifdef __cplusplus
 }
