@@ -21,7 +21,7 @@
 #define VK_USE_PLATFORM_LINUX_KHR    //// #define VK_USE_PLATFORM_WIN32_KHR
 #include <GLFW/glfw3.h>
 
-static Ui_State ui_state_; // fuck why global?
+static Ui_State ui_; // fuck why global?
 static Universe universe_; // fuck why global?
 
 //// fuck hm do we need them here?
@@ -53,7 +53,7 @@ void init_glfw_window() {
 
     window_ = glfwCreateWindow(600, 600, "Vulkan", nullptr, nullptr);
 
-    glfwSetWindowUserPointer(window_, &ui_state_);
+    glfwSetWindowUserPointer(window_, &ui_);
     glfwSetFramebufferSizeCallback(window_, on_framebuffer_resize);
     glfwSetKeyCallback(window_, on_key);
     glfwSetMouseButtonCallback(window_, on_mouse_button);
@@ -66,16 +66,16 @@ int main(int argc, char **argv) {
     // fuck parse args for enable-validation
     int enable_validation = true;
 
-    init_ui_state(&ui_state_);
+    init_ui_state(&ui_);
 
     init_glfw_window(); /// fuck does this have to come first?
 
     init_universe(&universe_); /// fuck we perhaps need a separate one for client and server
 //     int sock = init_client_sock(argc, argv);
 
-    init_rendering(window_, enable_validation, &ui_state_, &universe_);
+    init_rendering(window_, enable_validation, &ui_, &universe_);
 
-    while (!glfwWindowShouldClose(window_)) {
+    while (ui_.not_quit && (!glfwWindowShouldClose(window_))) {
         glfwPollEvents(); 
 
 // #define MYMTU 508 // what do I know
@@ -84,9 +84,9 @@ int main(int argc, char **argv) {
 //         ret = cl_send(sock, MYMTU, buf);
 //         ret = cl_recv(sock, MYMTU, buf, &universe_);
 
-        setvec3( ui_state_.throttle,
-                 ui_state_.throttle,
-                 ui_state_.throttle,
+        setvec3( ui_.throttle,
+                 ui_.throttle,
+                 ui_.throttle,
                  universe_.things[3].F )
 
         evolve(&universe_);

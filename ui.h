@@ -9,7 +9,7 @@
 typedef struct Ui_State {
     int w;
     int h;
-    int should_quit;
+    int not_quit;
     int mouse_mode; /// fuck make a enum
     float throttle;
 
@@ -20,7 +20,7 @@ typedef struct Ui_State {
 static
 void init_ui_state(Ui_State *ui) {
     *ui = {
-        .should_quit = false,
+        .not_quit    = 1,
         .mouse_mode  = 0,
         .camera_pos  = {0, 0, 0},
         .camera_ori  = {1.0, 0.0, 0.0, 0.0},
@@ -97,7 +97,7 @@ void on_key( GLFWwindow* window,
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
     if (key == GLFW_KEY_Q && action == GLFW_PRESS)
-        ui->should_quit = 1;
+        ui->not_quit = 0;
     else
     if (key == GLFW_KEY_W && action != GLFW_RELEASE)
         ui->camera_pos[2] -= 0.10;
