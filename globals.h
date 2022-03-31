@@ -10,6 +10,8 @@
 #define dbg(...) do { if (DBG)  printf(        __VA_ARGS__); fflush(stdout); } while (0)
 #define nfo(...) do { if (NFO)  printf(        __VA_ARGS__);                 } while (0)
 
+#define endl printf("\n");
+
 #include <stdlib.h>
 #define err_exit(...) do {fprintf(stderr, __VA_ARGS__); exit(1); } while (0)
 #define perr_exit(msg) do {perror(msg); exit(1); } while (0)
