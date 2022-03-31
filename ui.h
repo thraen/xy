@@ -11,6 +11,7 @@ typedef struct Ui_State {
     int h;
     int should_quit;
     int mouse_mode; /// fuck make a enum
+    float throttle;
 
     vec3 camera_pos;
     quaternion camera_ori; 
@@ -88,7 +89,6 @@ void on_mouse_button( GLFWwindow* window,
         ui->mouse_mode = 0;
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
     }
-        
 }
 
 static
@@ -97,17 +97,21 @@ void on_key( GLFWwindow* window,
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
     if (key == GLFW_KEY_Q && action == GLFW_PRESS)
-        ui->should_quit = true;
+        ui->should_quit = 1;
     else
     if (key == GLFW_KEY_W && action != GLFW_RELEASE)
         ui->camera_pos[2] -= 0.10;
-    else
-    if (key == GLFW_KEY_S && action != GLFW_RELEASE)
+
+    if (key == GLFW_KEY_S && action != GLFW_RELEASE) // NOLINT
         ui->camera_pos[2] += 0.10;
     else
     if (key == GLFW_KEY_A && action != GLFW_RELEASE)
         ui->camera_pos[0] += 0.10;
-    else
-    if (key == GLFW_KEY_D && action != GLFW_RELEASE)
+
+    if (key == GLFW_KEY_D && action != GLFW_RELEASE) //NOLINT
         ui->camera_pos[0] -= 0.10;
+
+    if (key == GLFW_KEY_SPACE)
+        ui->throttle = 1.00 * (action != GLFW_RELEASE);
+
 }
