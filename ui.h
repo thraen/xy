@@ -11,10 +11,13 @@ typedef struct Ui_State {
     int h;
     int not_quit;
     int mouse_mode; /// fuck make a enum
+
     float throttle;
+    int tmp;
 
     vec3 camera_pos;
     quaternion camera_ori; 
+    vec3 camera_v; // fuck remove?
 } Ui_State;
 
 static
@@ -22,10 +25,17 @@ void init_ui_state(Ui_State *ui) {
     *ui = {
         .not_quit    = 1,
         .mouse_mode  = 0,
-        .camera_pos  = {0, 0, 0},
+        .throttle    = 0.0,
+        .tmp         = 0,
+        .camera_pos  = {0, 0, 3.5},
+//         .camera_ori  = {0.0, 0.0, 0.0, -1.0},
         .camera_ori  = {1.0, 0.0, 0.0, 0.0},
+        .camera_v    = {0.0, 0.0, 0.0}
     };
 }
+
+static double last_x_ = -1;
+static double last_y_ = -1;
 
 static
 void on_mouse_move( GLFWwindow* window,
@@ -34,15 +44,15 @@ void on_mouse_move( GLFWwindow* window,
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
 
     /// fuck out of window, etc
-static double last_x = -1;
-static double last_y = -1;
 
-//     dbg("%4.1f, %4.1f  ", last_x, last_y);
-//     dbg("%4.1f, %4.1f\n", x, y);
+    dbg("last %4.1f, %4.1f\n", last_x_, last_y_);
+    dbg(" now %4.1f, %4.1f\n", x, y);
 
     if (ui->mouse_mode == 1) {
-        double dx = (last_x - x); // / (float) ui->w;
-        double dy = (last_y - y); // / (float) ui->h;
+        double dx = (last_x_ - x); // / (float) ui->w;
+        double dy = (last_y_ - y); // / (float) ui->h;
+
+        dbg("delt %4.1f, %4.1f\n", dx, dy);
 
         //// fuck not recreate
         quaternion qrotx;
@@ -51,16 +61,22 @@ static double last_y = -1;
         quaternion qroty;
         eulerquat(0.001*-dy, 1.0, 0.0, 0.0, qroty);
 
+        printvec4r(qrotx); endl;
+        printvec4r(qroty); endl;
+//         printvec4r(ui->camera_ori); endl;
+        /// conjugate! not multiply
+
+//         mul_quat(qrotx, qroty, qroty);
+//         conjugate_by(qroty, ui->camera_ori, ui->camera_ori);
+
         mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
         mul_quat(qroty, ui->camera_ori, ui->camera_ori);
+        
+//         printvec4r(ui->camera_ori); endl;
     }
 
-    last_x = x;
-    last_y = y;
-
-//     double cursor_x, cursor_y;
-//     glfwGetCursorPos(window, &cursor_x, &cursor_y);
-//     dbg("cursor_x %f, cursor_y %f", cursor_x, cursor_y);
+    last_x_ = x;
+    last_y_ = y;
 }
 
 static
@@ -78,17 +94,39 @@ void on_mouse_button( GLFWwindow* window,
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
     if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
+        dbg("no--------------------------------------------------\n");
         /// fuck make an enum
         ui->mouse_mode = 1;
 
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
         //         if (glfwRawMouseMotionSupported())
-        glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+        glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);//fuck: this isn't disabled. so we can also set it up once at init?
     }
     else {
         ui->mouse_mode = 0;
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+        // Next line is because after glfwSetInputMode(..NORMAL), the next 
+        // x, y mouse event will be at the point of the visual cursor. 
+        // This will be the place where the cursor was last seen - generally 
+        // different from last_x set with GLFW_CURSOR_DISABLED.
+        glfwGetCursorPos(window, &last_x_, &last_y_);
     }
+}
+
+static void blah(Ui_State *ui, float ds, int i) {
+    mat4 tmp;
+    load_id4(tmp);
+    quatrot_mat4(ui->camera_ori, tmp, tmp);
+
+    printvec4r(ui->camera_ori); endl;
+    printvec3r(ui->camera_pos); endl;
+    printmat4(tmp); endl;
+
+    ui->camera_pos[0] += tmp[i][0]*ds;
+    ui->camera_pos[1] += tmp[i][1]*ds;
+    ui->camera_pos[2] -= tmp[i][2]*ds; /// fuck: forward in z-direction is different than xy
+
+    printvec3r(ui->camera_pos); endl;
 }
 
 static
@@ -98,20 +136,24 @@ void on_key( GLFWwindow* window,
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
     if (key == GLFW_KEY_Q && action == GLFW_PRESS)
         ui->not_quit = 0;
-    else
+        
+    ui->camera_v[2]= 0;
     if (key == GLFW_KEY_W && action != GLFW_RELEASE)
-        ui->camera_pos[2] -= 0.10;
-
+        blah(ui, +0.1, 2);
+    else
     if (key == GLFW_KEY_S && action != GLFW_RELEASE) // NOLINT
-        ui->camera_pos[2] += 0.10;
+        blah(ui, -0.1, 2);
+
+    if (key == GLFW_KEY_D && action != GLFW_RELEASE) //NOLINT
+        ui->camera_pos[0] -= 0.10;
     else
     if (key == GLFW_KEY_A && action != GLFW_RELEASE)
         ui->camera_pos[0] += 0.10;
 
-    if (key == GLFW_KEY_D && action != GLFW_RELEASE) //NOLINT
-        ui->camera_pos[0] -= 0.10;
 
-    if (key == GLFW_KEY_SPACE)
+    if (key == GLFW_KEY_SPACE) //NOLINT
         ui->throttle = 1.00 * (action != GLFW_RELEASE);
 
+    if (key == GLFW_KEY_U)
+        ui->tmp = ((ui->tmp+1) %3);
 }
