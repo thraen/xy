@@ -25,29 +25,22 @@ static struct timespec t0_;
 void init_universe(Universe *u) {
     clock_gettime(CLOCK_MONOTONIC, &t0_);
 
-    u->n_things = 1;
 
 //     const float r = 25.34; 
     const float r = 2.34; 
 
-    vec3 pos[7] = {
-        { 0, 0, 0},
+    vec3 pos[] = {
+        { 0, 0, 0.1}, /// gravity singularity at 0
         { 1, 0, 0},
         { 0, 1, 0},
         {-1, 0, 0},
         { 0,-1, 0},
-        { 0, 0,-1},
-        { 0, 0, 1},
-//         { 1, 0, 0},
-//         { 0, 1, 0},
 //         { 0, 0,-1},
-//         { 1, 0, 0},
-//         { 0,-1, 0},
-//         { 0, 0, 1},
-//         {-1, 0, 0},
-//         { 0, 1, 0},
 //         { 0, 0, 1},
     };
+    u->n_things = arrlen(pos);
+
+    u->n_things = 1000;
 
     Thing *t = u->things;
     for (int i=0; i < u->n_things; ++i, ++t) {
@@ -61,18 +54,17 @@ void init_universe(Universe *u) {
 
 //         eulerquat(0, 1, 0, 0, t->ori);
 //         eulerquat(d, 0, 1, 0, t->ori);
-//
 //         eulerquat(0, 1/sqrt(3), 1/sqrt(3), 1/sqrt(3), t->ori);
 //         eulerquat(0, 1, 1, -1, t->ori);
         
-        memcpy(t->x, pos[i], sizeof(pos));
+//         memcpy(t->x, pos[i], sizeof(pos));
 
-//         t->x[0] = (i+1)*r/d*sin(2*pi* i/d);
-//         t->x[1] = (i+1)*r/d*cos(2*pi* i/d);
-//         t->x[2] = 0;
+        t->x[0] = (i+3)*r /d *sin(2*pi* i/d);
+        t->x[1] = (i+3)*r /d *cos(2*pi* i/d);
+        t->x[2] = 0;
 
-        t->v[0] =  0.20*t->x[1];
-        t->v[1] = -0.20*t->x[0];
+        t->v[0] =  0.28*t->x[1];
+        t->v[1] = -0.28*t->x[0];
         t->v[2] = -0.0;
 
         setvec3( 0, 0, 0, t->ω);
@@ -151,6 +143,7 @@ void gravity(float M, float m, const vec3 massx, const vec3 x, vec3 f) {
 //     printvec3(f);
     float rsquare = dot3(f, f);
 //     dbg("%d\n", rsquare);
+    if (rsquare < 0.0002) return;
 
     for (int i=3; i--;) {
         f[i] *= -G*m*M/rsquare ;
@@ -168,7 +161,7 @@ void evolve(Universe *u) {
         vec3 f;
 //         printvec3(ti->x);
         gravity(1, ti->mass, center_universe, ti->x, f);
-        evolve_thing(0.0000001, f, ti);
+        evolve_thing(0.005, f, ti);
 
 //         if (i==0)
 //             dbg("%f %f %f\n", f[1], ti->v[2], ti->x[2]);

@@ -1372,7 +1372,8 @@ void init_rendering( GLFWwindow* window,
 /// fuck this all is wasteful
 void update_uniforms(const Universe *u, uint32_t img) {
     char *p;
-    vkMapMemory(device_, uniform_bufs_mem_[img], 0, n_meshes_*sizeof(UBO), 0, (void **) &p);
+    /// fuck globals
+    vkMapMemory(device_, uniform_bufs_mem_[img], 0, u->n_things*sizeof(UBO), 0, (void **) &p);
 
     const Thing *tit = u->things;
     for (int i = 0; i < u->n_things; ++i, ++tit) {
@@ -1419,12 +1420,12 @@ void update_uniforms(const Universe *u, uint32_t img) {
 }
 
 void draw(const Universe *u) {
-//     static float last_t;
-//     float dt = glfwGetTime() - last_t;
-//     static float running_dt = dt;
-//     running_dt = (running_dt*1000 + dt)/1001;
-//     dbg("draw()%2.5f %2.5f\n", dt, running_dt);
-//     last_t = glfwGetTime();
+    static float last_t;
+    float dt = glfwGetTime() - last_t;
+    static float running_dt = dt;
+    running_dt = (running_dt*1000 + dt)/1001;
+    dbg("draw()%2.5f %2.5f\n", dt, running_dt);
+    last_t = glfwGetTime();
 
     vkWaitForFences(device_, 1, &frame_fence_[frame_], VK_TRUE, UINT64_MAX);
 
