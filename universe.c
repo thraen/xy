@@ -40,7 +40,7 @@ void init_universe(Universe *u) {
     };
     u->n_things = arrlen(pos);
 
-    u->n_things = 1000;
+//     u->n_things = 10;
 
     Thing *t = u->things;
     for (int i=0; i < u->n_things; ++i, ++t) {
@@ -57,11 +57,11 @@ void init_universe(Universe *u) {
 //         eulerquat(0, 1/sqrt(3), 1/sqrt(3), 1/sqrt(3), t->ori);
 //         eulerquat(0, 1, 1, -1, t->ori);
         
-//         memcpy(t->x, pos[i], sizeof(pos));
+        memcpy(t->x, pos[i], sizeof(pos));
 
-        t->x[0] = (i+3)*r /d *sin(2*pi* i/d);
-        t->x[1] = (i+3)*r /d *cos(2*pi* i/d);
-        t->x[2] = 0;
+//         t->x[0] = (i+3)*r /d *sin(2*pi* i/d);
+//         t->x[1] = (i+3)*r /d *cos(2*pi* i/d);
+//         t->x[2] = 0;
 
         t->v[0] =  0.28*t->x[1];
         t->v[1] = -0.28*t->x[0];
@@ -161,7 +161,7 @@ void evolve(Universe *u) {
         vec3 f;
 //         printvec3(ti->x);
         gravity(1, ti->mass, center_universe, ti->x, f);
-        evolve_thing(0.005, f, ti);
+        evolve_thing(0.000001, f, ti);
 
 //         if (i==0)
 //             dbg("%f %f %f\n", f[1], ti->v[2], ti->x[2]);
