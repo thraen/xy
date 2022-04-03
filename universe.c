@@ -21,24 +21,55 @@ static struct timespec t0_;
 // }
 #include "time.h"
 
+
 void init_universe(Universe *u) {
     clock_gettime(CLOCK_MONOTONIC, &t0_);
 
-    u->n_things = 5;
+    u->n_things = 1;
 
 //     const float r = 25.34; 
     const float r = 2.34; 
+
+    vec3 pos[7] = {
+        { 0, 0, 0},
+        { 1, 0, 0},
+        { 0, 1, 0},
+        {-1, 0, 0},
+        { 0,-1, 0},
+        { 0, 0,-1},
+        { 0, 0, 1},
+//         { 1, 0, 0},
+//         { 0, 1, 0},
+//         { 0, 0,-1},
+//         { 1, 0, 0},
+//         { 0,-1, 0},
+//         { 0, 0, 1},
+//         {-1, 0, 0},
+//         { 0, 1, 0},
+//         { 0, 0, 1},
+    };
 
     Thing *t = u->things;
     for (int i=0; i < u->n_things; ++i, ++t) {
         t->mesh = i%2;
 //         t->mesh = 0;
         float d = (float) u->n_things;
-        eulerquat(d, 0, 1, 0, t->ori);
 
-        t->x[0] = (i+1)*r/d*sin(2*pi* i/d);
-        t->x[1] = (i+1)*r/d*cos(2*pi* i/d);
-        t->x[2] = 0;
+        setvec4(0, 0, 0, 1, t->ori);
+//         setvec4(0, 0, 1, 0, t->ori);
+//         setvec4(0, 1/sqrt(3), 1/sqrt(3), -1/sqrt(3), t->ori);
+
+//         eulerquat(0, 1, 0, 0, t->ori);
+//         eulerquat(d, 0, 1, 0, t->ori);
+//
+//         eulerquat(0, 1/sqrt(3), 1/sqrt(3), 1/sqrt(3), t->ori);
+//         eulerquat(0, 1, 1, -1, t->ori);
+        
+        memcpy(t->x, pos[i], sizeof(pos));
+
+//         t->x[0] = (i+1)*r/d*sin(2*pi* i/d);
+//         t->x[1] = (i+1)*r/d*cos(2*pi* i/d);
+//         t->x[2] = 0;
 
         t->v[0] =  0.20*t->x[1];
         t->v[1] = -0.20*t->x[0];
@@ -57,7 +88,7 @@ void init_universe(Universe *u) {
 // https://en.wikipedia.org/wiki/Moment_of_inertia#Point_mass
 static
 void evolve_thing(float dt, vec3 f, Thing *t) {
-    printvec3(t->F);
+//     printvec3(t->F);
     /// apply linear force
     for (int i=3; i--;) {
         t->v[i] += dt *  (f[i] + t->F[i]) / t->mass;
@@ -74,17 +105,36 @@ void evolve_thing(float dt, vec3 f, Thing *t) {
     const float I = 1 * t->mass;
     for (int i=3; i--;) {
         t->ω[i] += dt * t->τ[i] / I;
+//         t->ω[i] += dt * 1000.1;
+//         t->ω[i] = 1.0;
     }
 
+//     t->ω[0] = 1.0;
+
     // fuck we can leave them constructed and just the the angle
-//     quaternion rotx, roty, rotz;
-//     eulerquat( t->ω[0] * dt, 1, 0, 0, rotx );
+    quaternion rotx, roty, rotz;
+
+//     t->ori[0] += t->ω[0] * dt;
+    eulerquat( t->ω[0] * dt, 1, 0, 0, rotx );
+    eulerquat( t->ω[1] * dt, 0, 1, 0, roty );
+    eulerquat( t->ω[2] * dt, 0, 0, 1, rotz );
+
 //     eulerquat( t->ω[1] * dt, 0, 1, 0, roty );
 //     eulerquat( t->ω[2] * dt, 0, 0, 1, rotz );
 
-//     conjugate_by(t->ori, rotx, t->ori);
-//     conjugate_by(t->ori, roty, t->ori);
-//     conjugate_by(t->ori, rotz, t->ori);
+//     dbg("ω ") ; printvec3r( t->ω ) endl;
+
+    conjugate_by( rotx, t->ori, t->ori);
+    conjugate_by( roty, t->ori, t->ori);
+    conjugate_by( rotz, t->ori, t->ori);
+//     conjugate_by( t->ori, rotx, t->ori);
+
+//     dbg("rot") ;printquat(rotx); endl;
+//     dbg("ori"); printquat( t->ori); endl;
+//     dbg("tmp") ;printquat(tmp); endl;
+
+//     conjugate_by( roty, t->ori, t->ori);
+//     conjugate_by( rotz, t->ori, t->ori);
 
 //     for (int i=3; i--;)
 //         t->ω[i] += dt * t->τ[i] / I;
@@ -118,7 +168,7 @@ void evolve(Universe *u) {
         vec3 f;
 //         printvec3(ti->x);
         gravity(1, ti->mass, center_universe, ti->x, f);
-        evolve_thing(0.001, f, ti);
+        evolve_thing(0.0000001, f, ti);
 
 //         if (i==0)
 //             dbg("%f %f %f\n", f[1], ti->v[2], ti->x[2]);

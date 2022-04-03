@@ -12,7 +12,7 @@
 
 //// COLUMN MAJOR memory layout
 //// COLUMN first indexing, A[j] is the j-column
-//// HOWEVER: * we print row wise
+//// HOWEVER: * we print matrices row wise
 ////          * we use macros to define the matrices row wise
 ////  matrix multiplication order shall be defined by f ° g = M_f * M_g
 
@@ -25,22 +25,26 @@ typedef vec4 mat4[4];
 
 typedef vec4 quaternion;
 
-#define setvec3(x, y, z, v) {v[0] = x; v[1] = y; v[2] = z;};
+#define setvec3(x, y, z, d) {d[0] = x; d[1] = y; d[2] = z;}
+
+#define setvec4(x, y, z, w, d) {d[0] = x; d[1] = y; d[2] = z; d[3] = w;}
 
 #define printvec3(v) {fprintf(stderr, "% 2.3f\n% 2.3f\n% 2.3f\n", v[0], v[1], v[2]);}
-#define printvec3_row(v) {fprintf(stderr, "% 2.3f% 2.3f% 2.3f", v[0], v[1], v[2]);}
+#define printvec3r(v) {fprintf(stderr, "% 2.3f% 2.3f% 2.3f", v[0], v[1], v[2]);}
 
 #define printvec4(v) {fprintf(stderr, "% 2.3f\n% 2.3f\n% 2.3f\n% 2.3f\n", v[0], v[1], v[2], v[3]);}
+#define printvec4r(v) {fprintf(stderr, "% 2.3f % 2.3f % 2.3f % 2.3f", v[0], v[1], v[2], v[3]);}
 
-#define print4vec4(v0, v1, v2, v3)  \
+#define print4vec4(v0, v1, v2, v3) { \
     fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[0], v1[0], v2[0], v3[0]);\
     fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[1], v1[1], v2[1], v3[1]);\
     fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[2], v1[2], v2[2], v3[2]);\
-    fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[3], v1[3], v2[3], v3[3]);
+    fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[3], v1[3], v2[3], v3[3]);\
+}
 
 #define printmat4(m) print4vec4(m[0], m[1], m[2], m[3])
 
-#define printquat(q) fprintf(stderr, "% 1.2f + % 1.2f i + % 1.2f j + % 1.2f k", q[0], q[1], q[2], q[3]);
+#define printquat(q) fprintf(stderr, "% 1.2f + % 1.2f i + % 1.2f j + % 1.2f k", q[0], q[1], q[2], q[3])
 
 #include <stdio.h>
 // void printvec4s(int n, vec4 v0, ...) {
@@ -80,11 +84,11 @@ void diff3(const vec3 v, const vec3 w, vec3 dst) {
 }
 
 static inline 
-void eulerquat(float phi, float x, float y, float z,
+void eulerquat(float φ, float x, float y, float z,
                quaternion dst)
 {
-    float sh = sin(phi*0.5f);
-    dst[0] = cos(phi*0.5f);
+    float sh = sin(φ * 0.5f);
+    dst[0] = cos(φ * 0.5f);
     dst[1] = x*sh;
     dst[2] = y*sh;
     dst[3] = z*sh;
@@ -136,6 +140,16 @@ void invert_quat(const quaternion q, quaternion dst) {
 }
 
 static inline
+void normalize_quat(quaternion q) {
+    float a = q[0], b = q[1], c = q[2], d = q[3];
+    float norm = 1/(a*a + b*b + c*c + d*d);
+    q[0] /= norm;
+    q[1] /= norm;
+    q[2] /= norm;
+    q[3] /= norm;
+}
+
+static inline
 void conjugate_quat(const quaternion q, quaternion dst) {
     float a = q[0], b = q[1], c = q[2], d = q[3];
     dst[0] =  a;
@@ -144,11 +158,11 @@ void conjugate_quat(const quaternion q, quaternion dst) {
     dst[3] = -d;
 }
 
+/// calculates q p q⁻¹ 
 static inline
 void conjugate_by( const quaternion q, const quaternion p,
                    quaternion dst )
 {
-    ///q p q⁻¹ 
     mul_quat(q, p, dst);
 
     quaternion tmp; /// fuck fuck  no need for tmp!
@@ -156,8 +170,9 @@ void conjugate_by( const quaternion q, const quaternion p,
     mul_quat(dst, tmp, dst);
 }
 
+/// expects unit quaternion
 static inline
-void quatrot_mat4(const quaternion unit_q, mat4 m, mat4 dst) {
+void quatrot_mat4(const quaternion q, mat4 m, mat4 dst) {
     ///q p q⁻¹ 
     quaternion tmp;
     quaternion tmp2; /// fuck need the tmp?
@@ -166,7 +181,7 @@ void quatrot_mat4(const quaternion unit_q, mat4 m, mat4 dst) {
         tmp[1] = m[j][0];
         tmp[2] = m[j][1];
         tmp[3] = m[j][2];
-        conjugate_by(unit_q, tmp, tmp2);
+        conjugate_by(q, tmp, tmp2);
         dst[j][0] = tmp2[1];
         dst[j][1] = tmp2[2];
         dst[j][2] = tmp2[3];
@@ -174,6 +189,7 @@ void quatrot_mat4(const quaternion unit_q, mat4 m, mat4 dst) {
 }
 
 static inline void cpmat4(mat4 s, mat4 d)  {
+    /// fuck isn't sizeof(s) the same?
     memcpy(d, s, 16*sizeof(float));
 }
 

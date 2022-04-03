@@ -45,14 +45,14 @@ void on_mouse_move( GLFWwindow* window,
 
     /// fuck out of window, etc
 
-    dbg("last %4.1f, %4.1f\n", last_x_, last_y_);
-    dbg(" now %4.1f, %4.1f\n", x, y);
+//     dbg("last %4.1f, %4.1f\n", last_x_, last_y_);
+//     dbg(" now %4.1f, %4.1f\n", x, y);
 
     if (ui->mouse_mode == 1) {
         double dx = (last_x_ - x); // / (float) ui->w;
         double dy = (last_y_ - y); // / (float) ui->h;
 
-        dbg("delt %4.1f, %4.1f\n", dx, dy);
+//         dbg("delt %4.1f, %4.1f\n", dx, dy);
 
         //// fuck not recreate
         quaternion qrotx;
@@ -66,15 +66,16 @@ void on_mouse_move( GLFWwindow* window,
 //         printvec4r(ui->camera_ori); endl;
         /// conjugate! not multiply
 
+        /// fuck this is righter.
 //         mul_quat(qrotx, qroty, qroty);
 //         conjugate_by(qroty, ui->camera_ori, ui->camera_ori);
 
+        //// fuck! it's wronger. 
         mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
         mul_quat(qroty, ui->camera_ori, ui->camera_ori);
         
 //         printvec4r(ui->camera_ori); endl;
     }
-
     last_x_ = x;
     last_y_ = y;
 }
@@ -94,7 +95,6 @@ void on_mouse_button( GLFWwindow* window,
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
     if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
-        dbg("no--------------------------------------------------\n");
         /// fuck make an enum
         ui->mouse_mode = 1;
 

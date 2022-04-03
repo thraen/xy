@@ -556,12 +556,12 @@ void init_pipeline( VkDevice dev,
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
         .depthClampEnable         = VK_FALSE,
         .rasterizerDiscardEnable  = VK_FALSE,
-//         .polygonMode              = VK_POLYGON_MODE_FILL, //  here
-        .polygonMode              = VK_POLYGON_MODE_LINE, //  here
+        .polygonMode              = VK_POLYGON_MODE_FILL, //  here
+//         .polygonMode              = VK_POLYGON_MODE_LINE, //  here
 //         .cullMode                 = VK_CULL_MODE_BACK_BIT,
-        .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
-//         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
-//         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE,
+//         .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
+        .frontFace                = VK_FRONT_FACE_CLOCKWISE,
+//         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE, /// fuck why doens't that make a difference?
         .depthBiasEnable          = VK_FALSE,
         .depthBiasConstantFactor  = 0.0f, //  Optional
         .depthBiasClamp           = 0.0f, //  Optional
@@ -821,7 +821,6 @@ void init_uniform_buffers( const Universe *u,
                            VkBuffer uniform_buf[],
                            VkDeviceMemory uniform_buf_mem[] )
 {
-    /// fuck globals may uninitialized!!!!
     VkDeviceSize size = u->n_things * sizeof(UBO);
 
     //// fuck what is with alignment
@@ -1380,17 +1379,14 @@ void update_uniforms(const Universe *u, uint32_t img) {
         UBO ubo;
         double t = glfwGetTime();
 
-        quaternion qrotx;
-        eulerquat(0.5*t, 1.0, 0.0, 0.0, qrotx);
-
-    //     printquat(qrotx);
-    //     printmat4(rotx);
-
         load_translation(tit->x, ubo.M);
-        ubo.M[0][0] *= 0.15; /// fuck! make scale somewhere
-        ubo.M[1][1] *= 0.15;
-        ubo.M[2][2] *= 0.15;
-        quatrot_mat4(qrotx, ubo.M, ubo.M);
+        ubo.M[0][0] *= 0.035; /// fuck! make scale somewhere
+        ubo.M[1][1] *= 0.035;
+        ubo.M[2][2] *= 0.035;
+
+//         quaternion qrotx;
+//         eulerquat(2.0*t, 1.0, 0.0, 0.0, qrotx);
+//         quatrot_mat4(qrotx, ubo.M, ubo.M);
 
         quatrot_mat4(tit->ori, ubo.M, ubo.M);
         
@@ -1402,6 +1398,7 @@ void update_uniforms(const Universe *u, uint32_t img) {
         quatrot_mat4(ui_->camera_ori, ubo.V, ubo.V);
 
         mul_m44__(ubo.V, Vt1, ubo.V);
+
 
         ///// Perspective
 
@@ -1422,9 +1419,12 @@ void update_uniforms(const Universe *u, uint32_t img) {
 }
 
 void draw(const Universe *u) {
-    static float last_t;
-//     dbg("draw()%f \n", last_t - glfwGetTime());
-    last_t = glfwGetTime();
+//     static float last_t;
+//     float dt = glfwGetTime() - last_t;
+//     static float running_dt = dt;
+//     running_dt = (running_dt*1000 + dt)/1001;
+//     dbg("draw()%2.5f %2.5f\n", dt, running_dt);
+//     last_t = glfwGetTime();
 
     vkWaitForFences(device_, 1, &frame_fence_[frame_], VK_TRUE, UINT64_MAX);
 

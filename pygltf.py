@@ -7,7 +7,7 @@ import miniball
 import numpy
 
 gltf = GLTF2()
-filename = "models/square.glb"
+filename = "models/0_tetraeder.glb"
 gltf = GLTF2().load(filename)
 
 
