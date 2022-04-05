@@ -30,11 +30,15 @@ void init_universe(Universe *u) {
     const float r = 2.34; 
 
     vec3 pos[] = {
-        { 0, 0, 0.1}, /// gravity singularity at 0
+        { 0, 0, 0}, /// gravity singularity at 0
         { 1, 0, 0},
         { 0, 1, 0},
         {-1, 0, 0},
         { 0,-1, 0},
+        { 1, 0,-1},
+        { 0, 1,-1},
+        {-1, 0,-1},
+        { 0,-1,-1},
 //         { 0, 0,-1},
 //         { 0, 0, 1},
     };
@@ -44,8 +48,8 @@ void init_universe(Universe *u) {
 
     Thing *t = u->things;
     for (int i=0; i < u->n_things; ++i, ++t) {
-        t->mesh = i%2;
-//         t->mesh = 0;
+//         t->mesh = (i)%2;
+        t->mesh = 0;
         float d = (float) u->n_things;
 
         setvec4(0, 0, 0, 1, t->ori);
@@ -96,37 +100,43 @@ void evolve_thing(float dt, vec3 f, Thing *t) {
 
     const float I = 1 * t->mass;
     for (int i=3; i--;) {
-        t->ω[i] += dt * t->τ[i] / I;
+//         t->ω[i] += dt * t->τ[i] / I;
 //         t->ω[i] += dt * 1000.1;
-//         t->ω[i] = 1.0;
+//         if (t->τ[i] > 0) dbg("%d", i);
+
+        t->ω[i] = 100.0 * t->τ[i]; // fuck only for testing
     }
 
 //     t->ω[0] = 1.0;
 
-    // fuck we can leave them constructed and just the the angle
+    // fuck we can leave them constructed and just use the angle
     quaternion rotx, roty, rotz;
-
-//     t->ori[0] += t->ω[0] * dt;
     eulerquat( t->ω[0] * dt, 1, 0, 0, rotx );
     eulerquat( t->ω[1] * dt, 0, 1, 0, roty );
     eulerquat( t->ω[2] * dt, 0, 0, 1, rotz );
+
+
+    quaternion tmp;
+    setvec4(1, 0, 0, 0, tmp);
+    mul_quat( rotx, tmp, tmp);
+    mul_quat( roty, tmp, tmp);
+    mul_quat( rotz, tmp, tmp);
+
+    conjugate_by( tmp, t->ori, t->ori);
 
 //     eulerquat( t->ω[1] * dt, 0, 1, 0, roty );
 //     eulerquat( t->ω[2] * dt, 0, 0, 1, rotz );
 
 //     dbg("ω ") ; printvec3r( t->ω ) endl;
 
-    conjugate_by( rotx, t->ori, t->ori);
-    conjugate_by( roty, t->ori, t->ori);
-    conjugate_by( rotz, t->ori, t->ori);
-//     conjugate_by( t->ori, rotx, t->ori);
+//     conjugate_by( rotx, t->ori, t->ori);
+//     conjugate_by( roty, t->ori, t->ori);
+//     conjugate_by( rotz, t->ori, t->ori);
 
 //     dbg("rot") ;printquat(rotx); endl;
 //     dbg("ori"); printquat( t->ori); endl;
 //     dbg("tmp") ;printquat(tmp); endl;
 
-//     conjugate_by( roty, t->ori, t->ori);
-//     conjugate_by( rotz, t->ori, t->ori);
 
 //     for (int i=3; i--;)
 //         t->ω[i] += dt * t->τ[i] / I;

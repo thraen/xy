@@ -12,7 +12,8 @@ typedef struct Ui_State {
     int not_quit;
     int mouse_mode; /// fuck make a enum
 
-    float throttle;
+    float throttle; //fuck, make vec3?
+    vec3 torque;
     int tmp;
 
     vec3 camera_pos;
@@ -26,6 +27,7 @@ void init_ui_state(Ui_State *ui) {
         .not_quit    = 1,
         .mouse_mode  = 0,
         .throttle    = 0.0,
+        .torque      = {0, 0, 0},
         .tmp         = 0,
         .camera_pos  = {0, 0, 3.5},
 //         .camera_ori  = {0.0, 0.0, 0.0, -1.0},
@@ -52,7 +54,10 @@ void on_mouse_move( GLFWwindow* window,
         double dx = (last_x_ - x); // / (float) ui->w;
         double dy = (last_y_ - y); // / (float) ui->h;
 
-//         dbg("delt %4.1f, %4.1f\n", dx, dy);
+//         if (fabs(dx) < 4) dx = 0;
+//         if (fabs(dy) < 4) dy = 0;
+
+        dbg("delt %4.1f, %4.1f\n", dx, dy);
 
         //// fuck not recreate
         quaternion qrotx;
@@ -61,20 +66,34 @@ void on_mouse_move( GLFWwindow* window,
         quaternion qroty;
         eulerquat(0.001*-dy, 1.0, 0.0, 0.0, qroty);
 
-        printvec4r(qrotx); endl;
-        printvec4r(qroty); endl;
+//         printvec4r(qrotx); endl;
+//         printvec4r(qroty); endl;
+        endl;
 //         printvec4r(ui->camera_ori); endl;
         /// conjugate! not multiply
 
         /// fuck this is righter.
+
+//         quaternion qroty_;
+//         eulerquat(0.001*-dy, 1.0, 0.0, 0.0, qroty_); endl;
+//         quaternion bla; setvec4(0, 1, 0, 0, bla);
+//         conjugate_by(qrotx, bla, bla);
+//         eulerquat(0.001*-dy, bla[1], bla[2], bla[3], qroty);
+//         printvec4r(qroty);
+//         printvec4r(qroty_);
+//         eulerquat(0.001*dx, 0.0, 1.0, 0.0, qrotx);
+
+        mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
+        mul_quat(qroty, ui->camera_ori, ui->camera_ori);
+
 //         mul_quat(qrotx, qroty, qroty);
 //         conjugate_by(qroty, ui->camera_ori, ui->camera_ori);
 
-        //// fuck! it's wronger. 
-        mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
-        mul_quat(qroty, ui->camera_ori, ui->camera_ori);
+//         //// fuck! it's wronger. 
+//         mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
+//         mul_quat(qroty, ui->camera_ori, ui->camera_ori);
         
-//         printvec4r(ui->camera_ori); endl;
+        printvec4r(ui->camera_ori); endl;
     }
     last_x_ = x;
     last_y_ = y;
@@ -129,12 +148,19 @@ static void blah(Ui_State *ui, float ds, int i) {
     printvec3r(ui->camera_pos); endl;
 }
 
+static void blub(Ui_State *ui, float ds) {
+    quaternion qrotz;
+    eulerquat(ds, 0.0, 0.0, 1.0, qrotz);
+    mul_quat(qrotz, ui->camera_ori, ui->camera_ori);
+    printvec4r(ui->camera_ori); endl;
+}
+
 static
 void on_key( GLFWwindow* window,
              int key, int scancode, int action, int mods )
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
-    if (key == GLFW_KEY_Q && action == GLFW_PRESS)
+    if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
         ui->not_quit = 0;
         
     ui->camera_v[2]= 0;
@@ -144,16 +170,30 @@ void on_key( GLFWwindow* window,
     if (key == GLFW_KEY_S && action != GLFW_RELEASE) // NOLINT
         blah(ui, -0.1, 2);
 
-    if (key == GLFW_KEY_D && action != GLFW_RELEASE) //NOLINT
-        ui->camera_pos[0] -= 0.10;
+    if (key == GLFW_KEY_D && action != GLFW_RELEASE) // NOLINT
+        blah(ui, -0.1, 0);
     else
     if (key == GLFW_KEY_A && action != GLFW_RELEASE)
-        ui->camera_pos[0] += 0.10;
+        blah(ui, +0.1, 0);
+
+    if (key == GLFW_KEY_Q && action != GLFW_RELEASE) // NOLINT
+        blub(ui, +0.01);
+    else
+    if (key == GLFW_KEY_E && action != GLFW_RELEASE)
+        blub(ui, -0.01);
 
 
     if (key == GLFW_KEY_SPACE) //NOLINT
         ui->throttle = 1.00 * (action != GLFW_RELEASE);
 
-    if (key == GLFW_KEY_U)
+    if (key == GLFW_KEY_J)
+        ui->torque[0] = 50.0 * (action != GLFW_RELEASE);
+    if (key == GLFW_KEY_K)
+        ui->torque[1] = 50.0 * (action != GLFW_RELEASE);
+    if (key == GLFW_KEY_L)
+        ui->torque[2] = 50.0 * (action != GLFW_RELEASE);
+
+    if (key == GLFW_KEY_O)
         ui->tmp = ((ui->tmp+1) %3);
 }
+

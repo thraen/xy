@@ -20,6 +20,7 @@ static Ui_State *ui_;
 #include <GLFW/glfw3native.h>
 
 #include <string.h> // memcopy
+#include <assert.h>
 
 ////
 //// Conventions:  fuck fill this. 
@@ -205,8 +206,9 @@ static VkDeviceMemory vertex_idx_buf_mem_;
 //https://zeux.io/2020/02/27/writing-an-efficient-vulkan-renderer/
 //https://vkguide.dev/docs/gpudriven/gpu_driven_engines/
 
+#define MAX_MESHES 1000
 int n_meshes_;
-Mesh meshes_[2]; ///fuck malloc //fuck this must be synced with universe
+Mesh meshes_[MAX_MESHES]; ///fuck malloc //fuck this must be synced with universe
 
 /// fuck move to gltf bla?
 void load_meshes( int *nms, Mesh *meshes,
@@ -215,17 +217,18 @@ void load_meshes( int *nms, Mesh *meshes,
     char *vertices; char *vertex_indices; char *normals; char *uvs;
 
     const char *files[] = {
-        "models/0_tetraeder.glb",
+//         "models/0_tetraeder.glb",
         "models/1_iko.glb",
+//         "models/2_cube.glb",
     };
+    *nms = arrlen(files);
+    assert(*nms < MAX_MESHES);
 
     //// fuck don't need all that
     char *pp = vertex_ptr; // fuck we don't need pp
     vec3 *pv = (vec3 *) (pp + VERTEX_BUF_OFFSETS[0]);
     vec3 *pn = (vec3 *) (pp + VERTEX_BUF_OFFSETS[1]);
     vec2 *pu = (vec2 *) (pp + VERTEX_BUF_OFFSETS[2]);
-
-    *nms = arrlen(files);
 
     int akk_vi = 0;
     int akk_v  = 0;
@@ -1420,12 +1423,12 @@ void update_uniforms(const Universe *u, uint32_t img) {
 }
 
 void draw(const Universe *u) {
-    static float last_t;
-    float dt = glfwGetTime() - last_t;
-    static float running_dt = dt;
-    running_dt = (running_dt*1000 + dt)/1001;
-    dbg("draw()%2.5f %2.5f\n", dt, running_dt);
-    last_t = glfwGetTime();
+//     static float last_t;
+//     float dt = glfwGetTime() - last_t;
+//     static float running_dt = dt;
+//     running_dt = (running_dt*1000 + dt)/1001;
+//     dbg("draw()%2.5f %2.5f\n", dt, running_dt);
+//     last_t = glfwGetTime();
 
     vkWaitForFences(device_, 1, &frame_fence_[frame_], VK_TRUE, UINT64_MAX);
 

@@ -61,6 +61,8 @@ void init_glfw_window() {
     glfwSetScrollCallback(window_, on_mouse_scroll);
 }
 
+// #include <string.h> // fuck temp remove
+
 int main(int argc, char **argv) {
     ///fuck rename
     // fuck parse args for enable-validation
@@ -89,7 +91,13 @@ int main(int argc, char **argv) {
 //                  ui_.throttle,
 //                  universe_.things[3].F )
 
-        universe_.things[0].τ[ui_.tmp] = ui_.throttle;
+//         universe_.things[0].τ[ui_.tmp] = ui_.torque[0];
+//         universe_.things[0].τ[ui_.tmp] = ui_.torque[1];
+//         universe_.things[0].τ[ui_.tmp] = ui_.torque[2];
+
+        memcpy(&universe_.things[ui_.tmp].τ, &ui_.torque, sizeof(vec3));
+
+//         universe_.things[0].τ[ui_.tmp] = ui_.throttle;
 
         evolve(&universe_);
 
