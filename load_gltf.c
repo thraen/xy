@@ -7,7 +7,7 @@
 #undef DBG
 #define DBG 1
 
-#include <stdio.h>   // FILE etc in read_file 
+#include <stdio.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -19,23 +19,27 @@
 #define MAX_BUFFERVIEWS 4
 #define MAX_BUFFERS 1
 
-/// fuck all structs unitiialized!
-/// fuck we read the whole file. we don't have to read all the binary parts 
-
-/// fuck that one could be shared
-static void read_file(const char *fn, size_t *sze, char **ret) {
+static void read_file( const char *fn, size_t *bufsize, char **buf )
+{
     FILE *f;
     dbg("read_file %s\n", fn);
     exit_if(! (f = fopen(fn, "rb")) );
 
     fseek(f, 0, SEEK_END);
-    *sze = ftell(f);
+    size_t filesize = ftell(f);
     fseek(f, 0, SEEK_SET);
 
-    *ret = (char*) malloc( (*sze)* sizeof(*ret) );
+    if ( filesize > *bufsize ) {
+        dbg("realloc read file buffer from %lu ", *bufsize);
+        while (filesize > *bufsize)
+            *bufsize *= 2;
+        dbg(" to %lu\n", *bufsize);
+        free(*buf);
+        *buf = (char*) malloc(*bufsize); ///// fuck! no free!
+    }
 
-    dbg("reading %lu byte from %s\n", *sze, fn);
-    if ( *sze != fread(*ret, sizeof(char), *sze, f) )
+    dbg("reading %lu bytes from %s\n", filesize, fn);
+    if ( filesize != fread(*buf, sizeof(char), filesize, f) )
         err_exit("error reading file %s\n", fn);
 
     fclose(f);
@@ -474,7 +478,6 @@ void parse_gltf( jsmntok_t *tit, const char *jstring,
             /// fast forward to next key, recognized by being direct child of 0th token
             while(tit->parent != 0) { /*printf(".");*/ tit++;
             };
-//             printf("\n");
         }
     }
 }
@@ -560,7 +563,10 @@ void load_model( const char *fn,
                  int *n_vertices, char **vertices, char **normal, char **uvs,
                  int *n_vertex_idxs, char **vertex_idxs ) 
 {
-    char *raw; size_t rawsize;
+static size_t rawsize = 1<<20; // Megabyte
+static char *raw = NULL;
+    raw = (char*) malloc(rawsize);
+
     read_file(fn, &rawsize, &raw);
     char *p = raw;
 
@@ -607,5 +613,5 @@ void load_model( const char *fn,
     get_ptr(&gltf, dat, m.primitives[0].attributes.TEXCOORD_n,
             n_vertices, uvs);
 
-    dbg("loaded model. %s with %u vertices\n", fn, *n_vertices);
+    dbg("loaded model. %s with %u vertices and %u indices\n", fn, *n_vertices, *n_vertex_idxs);
 }

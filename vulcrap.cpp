@@ -210,16 +210,42 @@ static VkDeviceMemory vertex_idx_buf_mem_;
 int n_meshes_;
 Mesh meshes_[MAX_MESHES]; ///fuck malloc //fuck this must be synced with universe
 
-/// fuck move to gltf bla?
+void print_mesh_mem(int n, Mesh *meshes, char *vertex_ptr, char *vertex_idx_ptr) {
+    Mesh *m = meshes;
+    for (int i=0; i<n; i++, m++) {
+        dbg("look at Mesh %d:\n", i);
+        dbg(" it has %u vertices and %u indices\n", m->n_vertices, m->n_vertex_indices);
+        dbg(" vertex_offset %d. first_index %d\n", m->vertex_offset, m->first_index);
+
+        vec3 *vp = (vec3 *) vertex_ptr;
+        vp += (m->vertex_offset);
+        for (int k=0; k < m->n_vertices; k++, vp++) {
+//             dbg(" % f % f % f\n", (*vp)[0], (*vp)[1], (*vp)[2]);
+            printvec3r(*vp);endl;
+        }
+
+        uint16_t *vpi;
+        vpi = ((uint16_t *) vertex_idx_ptr) + m->first_index;
+        for (int k=0; k < m->n_vertex_indices; k++, vpi++) {
+            vp =  (vec3 *) vertex_ptr + m->vertex_offset + *vpi;
+            dbg("%u: ", (*vpi));
+            printvec3r(*vp);endl;
+        }
+        dbg("---------------------------\n");
+    }
+
+}
+
+/// fuck move to gltf bla
 void load_meshes( int *nms, Mesh *meshes,
                   char *vertex_ptr, char *vertex_idx_ptr )
 {
     char *vertices; char *vertex_indices; char *normals; char *uvs;
 
     const char *files[] = {
-//         "models/0_tetraeder.glb",
+        "models/2_cube.glb",
         "models/1_iko.glb",
-//         "models/2_cube.glb",
+//         "models/0_tetraeder.glb",
     };
     *nms = arrlen(files);
     assert(*nms < MAX_MESHES);
@@ -229,6 +255,8 @@ void load_meshes( int *nms, Mesh *meshes,
     vec3 *pv = (vec3 *) (pp + VERTEX_BUF_OFFSETS[0]);
     vec3 *pn = (vec3 *) (pp + VERTEX_BUF_OFFSETS[1]);
     vec2 *pu = (vec2 *) (pp + VERTEX_BUF_OFFSETS[2]);
+
+    uint16_t *pvi = (uint16_t *) vertex_idx_ptr;
 
     int akk_vi = 0;
     int akk_v  = 0;
@@ -242,6 +270,7 @@ void load_meshes( int *nms, Mesh *meshes,
         load_model( fn,
                     &nv,  &vertices, &normals, &uvs,
                     &nvi, &vertex_indices );
+
         memcpy(pv, vertices, nv*sizeof(vec3)); // fuck do not write sizeof(vec3)
         memcpy(pn, normals,  nv*sizeof(vec3));
         memcpy(pu, uvs,      nv*sizeof(vec2));
@@ -250,10 +279,8 @@ void load_meshes( int *nms, Mesh *meshes,
 
         m->n_vertices = nv;
 
-        uint16_t *pvi = (uint16_t *) vertex_idx_ptr;
         memcpy(pvi, vertex_indices, nvi*sizeof(uint16_t));
         m->n_vertex_indices = nvi;
-
         pvi += nvi;
 
         m->vertex_offset = akk_v;
@@ -261,7 +288,9 @@ void load_meshes( int *nms, Mesh *meshes,
 
         akk_v  += nv;
         akk_vi += nvi;
+        dbg("end load_model %s akk_v %d akk_vi %d\n",fn, akk_v, akk_vi);
     }
+    print_mesh_mem(*nms, meshes, vertex_ptr, vertex_idx_ptr);
 
 // #include "testvertices.h"
 //     *nv=arrlen(vertices__);
@@ -559,11 +588,11 @@ void init_pipeline( VkDevice dev,
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
         .depthClampEnable         = VK_FALSE,
         .rasterizerDiscardEnable  = VK_FALSE,
-        .polygonMode              = VK_POLYGON_MODE_FILL, //  here
-//         .polygonMode              = VK_POLYGON_MODE_LINE, //  here
+//         .polygonMode              = VK_POLYGON_MODE_FILL, //  here
+        .polygonMode              = VK_POLYGON_MODE_LINE, //  here
 //         .cullMode                 = VK_CULL_MODE_BACK_BIT,
-//         .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
-        .frontFace                = VK_FRONT_FACE_CLOCKWISE,
+        .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
+//         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
 //         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE, /// fuck why doens't that make a difference?
         .depthBiasEnable          = VK_FALSE,
         .depthBiasConstantFactor  = 0.0f, //  Optional
@@ -764,12 +793,12 @@ void fill_cmdbuffers(
                 // fuck it's only one offset, take address instead of arr
                 uint32_t uniform_offsets[1] = {(uint32_t) (i*sizeof(UBO))}; /// fuck.. the narrowing cast?
 
-//                 if (ci == 0) {
-//                 dbg("record draw thing %d with meshid %d, uniform offset %u\n", i, t->mesh, uniform_offsets[0]);
-//                 dbg("n_vertex_indices: %d\n", meshes_[meshid].n_vertex_indices);
-//                 dbg("firstIndex : %d ", m->first_index);
-//                 dbg("vertexOffset : %d\n", m->vertex_offset);
-//                 }
+                if (ci == 0) {
+                    dbg("record draw thing %d with meshid %d, uniform offset %u\n", i, t->mesh, uniform_offsets[0]);
+                    dbg("n_vertex_indices: %d\n", meshes_[meshid].n_vertex_indices);
+                    dbg("firstIndex : %d ", m->first_index);
+                    dbg("vertexOffset : %d\n", m->vertex_offset);
+                }
 
                 vkCmdBindDescriptorSets(cmdbufs[ci], VK_PIPELINE_BIND_POINT_GRAPHICS,
                                         pipe_layout, 0, 1, &descriptor_sets[ci], 1, uniform_offsets);

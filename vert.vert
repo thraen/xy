@@ -17,11 +17,12 @@ layout(binding = 0) uniform UniformBufferObject {
 } ubo;
 
 layout(location = 0) in vec3 in_pos;
-layout(location = 1) in vec3 in_col; // attention: doubles need to slots. location increments step 2 then
+layout(location = 1) in vec3 in_nor; // attention: doubles need to slots. location increments step 2 then
 layout(location = 2) in vec2 in_uv;
 
 layout(location = 0) out vec3 out_col;
 layout(location = 1) out vec2 out_uv;
+
 
 # define printvec4(v) debugPrintfEXT("% 1.2v4f\n", v);
 
@@ -33,8 +34,28 @@ layout(location = 1) out vec2 out_uv;
 
 # define printmat4(m) print4vec4(m[0], m[1], m[2], m[3])
 
-void main() {
+uint xorshift32(uint x)
+{
+	x ^= x << 13;
+	x ^= x >> 17;
+	x ^= x << 5;
+	return x;
+}
 
+float frand(uint n) {
+    const uint seed = 6;
+    uint r = seed +n;
+
+    for (int i=0; i<n; i++) {
+        r = xorshift32(r);
+    }
+//     return mod(10.1*r, 1.0);
+    return 0.1*(r%10);
+}
+
+
+
+void main() {
 
 //     gl_Position = vec4(positions[gl_VertexIndex], 0.0, 1.0);
 //     fragColor = colors[gl_VertexIndex];
@@ -57,13 +78,31 @@ void main() {
 //     debugPrintfEXT("% 1.2f  ", gl_Position.z);
 //     vec4 fuck = ubo.M* vec4(1, 0, 0, 1);
 
-    if (in_pos.y < 0.0 && in_pos.x < -0.3 && in_col.r > 0)  {
+//     if (in_pos.y < 0.0 && in_pos.x < -0.3 && in_nor.r > 0)  {
 //         printmat4(ubo.M);
 //     debugPrintfEXT("% 1.2f  ", 3.4);
+//     }
 
-    }
+//     const vec3 light = vec3(10,0,0);
+//     vec3 d = (light - gl_Position.xyz) / abs(light - gl_Position.xyz);
+//     vec4 bla = ubo.M*vec4(in_nor, 0);
+//     float c = min(1,max(0.01, 30*dot(bla.xyz, d)));
+//     out_col = vec3(c,c,c);
 
-    out_col = in_col;
+    const float pi = 0.1429;
+    const float pa = 0.9348;
+    const float po = 0.3948;
+    float c1 = mod(gl_VertexIndex*pi,1.0);
+    float c2 = mod(gl_VertexIndex*pa,1.0);
+    float c3 = mod(gl_VertexIndex*po,1.0);
+
+//     float c1 = frand(gl_VertexIndex);
+//     float c2 = frand(gl_VertexIndex+1);
+//     float c3 = frand(gl_VertexIndex+2);
+    out_col = vec3(c1,c2,c3);
+
+//     float c = 1;
+
     out_uv  = in_uv;
 }
 
