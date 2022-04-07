@@ -58,7 +58,7 @@ for primitive in mesh.primitives:
             + vi_accessor.byteOffset : vi_buffer_view.byteOffset
             + vi_buffer_view.byteLength
         ],
-        dtype="int",
+        dtype="ushort",
         count=vi_accessor.count,
     ).reshape((-1, 3))
     print(vertex_indices)
