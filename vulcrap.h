@@ -10,7 +10,7 @@ struct Universe;
 
 void init_rendering( GLFWwindow  *window,
                      bool enable_validation,
-                     Ui_State *ui_state,
+                     const Ui_State *ui_state,
                      const Universe *u );
 
 void draw(const Universe *);

@@ -8,7 +8,7 @@
 #include "vulkan_util.h"
 
 #include "ui.h"
-static Ui_State *ui_;
+static const Ui_State *ui_;
 
 #include "universe.h"
 
@@ -308,7 +308,7 @@ void load_meshes( int *nms, Mesh *meshes,
 //     pos[2][0] =-0.5;
 }
 
-/// fuck globals camel
+/// fuck globals
 /// fuck move to util
 void make_image( VkDevice dev,
                  uint32_t w, uint32_t h, VkFormat fmt, VkImageTiling tiling,
@@ -1117,11 +1117,6 @@ void createTextureImage(VkDevice dev) {
 
 }
 
-
-/// fuck same as init_chain_views? - yes
-/// fuck camel 
-//
-
 /// fuck camel
 void createTextureSampler(VkDevice dev, VkSampler *sampler) {
     VkSamplerCreateInfo samplerInfo {
@@ -1256,7 +1251,6 @@ void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
 
         init_cmdbuffers(device_, n_chain_images_, cmdpool_, cmdbuffers_);
 
-
         /// fuck clean up
         createTextureImage(device_);
         make_2d_img_view( device_, texture_image_, 
@@ -1294,7 +1288,9 @@ void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
     );
 }
 
-void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) {
+void init_descriptor_set_layout( VkDevice dev,
+                                 VkDescriptorSetLayout *descriptor_set_layout )
+{
     VkDescriptorSetLayoutBinding ubo_layout_binding {
         .binding = 0,
 //         .descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
@@ -1319,8 +1315,7 @@ void init_descriptor_set_layout( VkDescriptorSetLayout *descriptor_set_layout ) 
         .pBindings    = bindings,
     };
 
-    /// fuck device_ is global
-    exit_if( vkCreateDescriptorSetLayout(device_, &layout_info, nullptr, descriptor_set_layout) );
+    exit_if( vkCreateDescriptorSetLayout(dev, &layout_info, nullptr, descriptor_set_layout) );
 }
 
 /// also maps the allocated memory to vertex_ptr and vertex_idx_ptr respectively
@@ -1350,7 +1345,7 @@ void alloc_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
 
 void init_rendering( GLFWwindow* window,
                      bool enable_validation,
-                     Ui_State *ui_state, // fuck isn't that const?
+                     const Ui_State *ui_state, // fuck isn't that const?
                      const Universe *u
                      )
 {
@@ -1380,7 +1375,7 @@ void init_rendering( GLFWwindow* window,
 
     init_renderpass(device_);
 
-    char *vertex_ptr = 0; // fuck no need to be void
+    char *vertex_ptr = 0;
     char *vertex_idx_ptr =0;
 
     alloc_vertex_buffers( physical_device_, device_,
@@ -1390,7 +1385,7 @@ void init_rendering( GLFWwindow* window,
     load_meshes( &n_meshes_, meshes_,
                  vertex_ptr, vertex_idx_ptr );
 
-    init_descriptor_set_layout(&descriptor_set_layout_);
+    init_descriptor_set_layout(device_, &descriptor_set_layout_);
 
     // fuck args and return vals
     reinit_chain_and_dependencies(u, ui_->w, ui_->h);
@@ -1436,7 +1431,6 @@ void update_uniforms(const Universe *u, uint32_t img) {
 
         /// this can be global
         float aspect_ratio = extent_.width/(float) extent_.height;
-        /// fuck it is still wrong!! does it have to do with depth stencil?
         load_perspective(aspect_ratio, 0.11f, 100.0f, ubo.P);
 
         mat4 PVM;  load_zero4(PVM);
@@ -1447,7 +1441,7 @@ void update_uniforms(const Universe *u, uint32_t img) {
         memcpy(p, &ubo, sizeof(UBO));
         p+= sizeof(UBO);
     }
-    vkUnmapMemory(device_, uniform_bufs_mem_[img]); // fuck ass on teh internet said we could keepit mapped
+    vkUnmapMemory(device_, uniform_bufs_mem_[img]); // fuck internet said we could keepit mapped
 }
 
 void draw(const Universe *u) {
@@ -1466,8 +1460,7 @@ void draw(const Universe *u) {
                                 image_available_[frame_], VK_NULL_HANDLE,
                                 &idx);
 
-    if (res == VK_ERROR_OUT_OF_DATE_KHR) {
-        /// fuck this can as well happen in the glfw callback
+    if (res == VK_ERROR_OUT_OF_DATE_KHR) { // window resize
         dbg("draw() VK_ERROR_OUT_OF_DATE_KHR early out\n");
         reinit_chain_and_dependencies(u, ui_->w, ui_->h);
         return;
@@ -1475,7 +1468,7 @@ void draw(const Universe *u) {
     else 
         exit_if(res != VK_SUCCESS && res != VK_SUBOPTIMAL_KHR);
 
-    update_uniforms(u, idx); /// fuck where exactly does that need to go?
+    update_uniforms(u, idx);
     
     if (chain_fence_[idx] != VK_NULL_HANDLE)
         vkWaitForFences(device_, 1, &chain_fence_[idx], VK_TRUE, UINT64_MAX);
@@ -1483,8 +1476,7 @@ void draw(const Universe *u) {
     // Mark the image as now being in use by this frame
     chain_fence_[idx] = frame_fence_[frame_]; /// fuck isn't this trivially 'signaled' at this point?
 
-    /// we want to wait before writing to the color attachment
-    /// fuck, if we only use one, why have an array
+    /// wait before writing to the color attachment
     VkSemaphore wait_semaphores[]   = { image_available_[frame_] };
     VkPipelineStageFlags wait_mask[] = {
         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
@@ -1495,12 +1487,12 @@ void draw(const Universe *u) {
     ///FUCK fuck search for waitStages[] in tutorial
     VkSubmitInfo submit_info {
         .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
-        .waitSemaphoreCount   = arrlen(wait_semaphores), // NOLINT (clang false warning)
+        .waitSemaphoreCount   = arrlen(wait_semaphores), // NOLINT
         .pWaitSemaphores      = wait_semaphores,
-        .pWaitDstStageMask    = wait_mask,
+        .pWaitDstStageMask    = wait_mask, // must be as large as waitSemaphoreCount
         .commandBufferCount   = 1,
         .pCommandBuffers      = &cmdbuffers_[idx],
-        .signalSemaphoreCount = arrlen(signal_semaphores), // NOLINT (clang false warning)
+        .signalSemaphoreCount = arrlen(signal_semaphores), // NOLINT
         .pSignalSemaphores    = signal_semaphores,
     };
 
