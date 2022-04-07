@@ -210,6 +210,7 @@ static VkDeviceMemory vertex_idx_buf_mem_;
 int n_meshes_;
 Mesh meshes_[MAX_MESHES]; ///fuck malloc //fuck this must be synced with universe
 
+/// fuck remove or move to util
 void print_mesh_mem(int n, Mesh *meshes, char *vertex_ptr, char *vertex_idx_ptr) {
     Mesh *m = meshes;
     for (int i=0; i<n; i++, m++) {
@@ -220,7 +221,6 @@ void print_mesh_mem(int n, Mesh *meshes, char *vertex_ptr, char *vertex_idx_ptr)
         vec3 *vp = (vec3 *) vertex_ptr;
         vp += (m->vertex_offset);
         for (int k=0; k < m->n_vertices; k++, vp++) {
-//             dbg(" % f % f % f\n", (*vp)[0], (*vp)[1], (*vp)[2]);
             printvec3r(*vp);endl;
         }
 
@@ -228,12 +228,10 @@ void print_mesh_mem(int n, Mesh *meshes, char *vertex_ptr, char *vertex_idx_ptr)
         vpi = ((uint16_t *) vertex_idx_ptr) + m->first_index;
         for (int k=0; k < m->n_vertex_indices; k++, vpi++) {
             vp =  (vec3 *) vertex_ptr + m->vertex_offset + *vpi;
-            dbg("%u: ", (*vpi));
-            printvec3r(*vp);endl;
+            dbg("%u: ", (*vpi)); printvec3r(*vp);endl;
         }
         dbg("---------------------------\n");
     }
-
 }
 
 /// fuck move to gltf bla
@@ -243,18 +241,17 @@ void load_meshes( int *nms, Mesh *meshes,
     char *vertices; char *vertex_indices; char *normals; char *uvs;
 
     const char *files[] = {
-        "models/2_cube.glb",
+        "models/0_tetraeder.glb",
         "models/1_iko.glb",
-//         "models/0_tetraeder.glb",
+        "models/2_cube.glb",
     };
     *nms = arrlen(files);
     assert(*nms < MAX_MESHES);
 
     //// fuck don't need all that
-    char *pp = vertex_ptr; // fuck we don't need pp
-    vec3 *pv = (vec3 *) (pp + VERTEX_BUF_OFFSETS[0]);
-    vec3 *pn = (vec3 *) (pp + VERTEX_BUF_OFFSETS[1]);
-    vec2 *pu = (vec2 *) (pp + VERTEX_BUF_OFFSETS[2]);
+    vec3 *pv = (vec3 *) (vertex_ptr + VERTEX_BUF_OFFSETS[0]);
+    vec3 *pn = (vec3 *) (vertex_ptr + VERTEX_BUF_OFFSETS[1]);
+    vec2 *pu = (vec2 *) (vertex_ptr + VERTEX_BUF_OFFSETS[2]);
 
     uint16_t *pvi = (uint16_t *) vertex_idx_ptr;
 
@@ -271,15 +268,15 @@ void load_meshes( int *nms, Mesh *meshes,
                     &nv,  &vertices, &normals, &uvs,
                     &nvi, &vertex_indices );
 
-        memcpy(pv, vertices, nv*sizeof(vec3)); // fuck do not write sizeof(vec3)
-        memcpy(pn, normals,  nv*sizeof(vec3));
-        memcpy(pu, uvs,      nv*sizeof(vec2));
+        memcpy(pv, vertices, nv*sizeof(*pv));
+        memcpy(pn, normals,  nv*sizeof(*pn));
+        memcpy(pu, uvs,      nv*sizeof(*pu));
 
         pv += nv; pn += nv; pu += nv;
 
         m->n_vertices = nv;
 
-        memcpy(pvi, vertex_indices, nvi*sizeof(uint16_t));
+        memcpy(pvi, vertex_indices, nvi*sizeof(*pvi)); ///fucko do not write sizeof(type)
         m->n_vertex_indices = nvi;
         pvi += nvi;
 
@@ -288,7 +285,6 @@ void load_meshes( int *nms, Mesh *meshes,
 
         akk_v  += nv;
         akk_vi += nvi;
-        dbg("end load_model %s akk_v %d akk_vi %d\n",fn, akk_v, akk_vi);
     }
     print_mesh_mem(*nms, meshes, vertex_ptr, vertex_idx_ptr);
 
@@ -314,9 +310,10 @@ void load_meshes( int *nms, Mesh *meshes,
 
 /// fuck globals camel
 /// fuck move to util
-void createImage(uint32_t w, uint32_t h, VkFormat fmt, VkImageTiling tiling,
+void make_image( VkDevice dev,
+                 uint32_t w, uint32_t h, VkFormat fmt, VkImageTiling tiling,
                  VkImageUsageFlags  usage, VkMemoryPropertyFlags  props,
-                 VkImage           *image, VkDeviceMemory        *imageMemory)
+                 VkImage           *image, VkDeviceMemory        *imageMemory )
 {
     VkImageCreateInfo imageInfo {
         .sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
@@ -332,10 +329,10 @@ void createImage(uint32_t w, uint32_t h, VkFormat fmt, VkImageTiling tiling,
         .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
         //         .initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED, // fuck acutally we'd need this when we write directly to the image?. but it works anyways
     };
-    exit_if( vkCreateImage(device_, &imageInfo, nullptr, image) );
+    exit_if( vkCreateImage(dev, &imageInfo, nullptr, image) );
 
     VkMemoryRequirements requirements;
-    vkGetImageMemoryRequirements(device_, *image, &requirements);
+    vkGetImageMemoryRequirements(dev, *image, &requirements);
     dbg(" image requirements: size %lu, align %lu \n", requirements.size, requirements.alignment);
 
     VkMemoryAllocateInfo allocInfo{};
@@ -343,9 +340,9 @@ void createImage(uint32_t w, uint32_t h, VkFormat fmt, VkImageTiling tiling,
     allocInfo.allocationSize = requirements.size;
     allocInfo.memoryTypeIndex = find_memtype(physical_device_, requirements.memoryTypeBits, props);
 
-    exit_if( vkAllocateMemory(device_, &allocInfo, nullptr, imageMemory) );
+    exit_if( vkAllocateMemory(dev, &allocInfo, nullptr, imageMemory) );
 
-    vkBindImageMemory(device_, *image, *imageMemory, 0);
+    vkBindImageMemory(dev, *image, *imageMemory, 0);
 }
 
 /// fuck should we keep that? it does not do much
@@ -545,7 +542,7 @@ void init_pipeline( VkDevice dev,
     VkVertexInputBindingDescription bind_descriptions[] =
         {vertex_bind_description, normal_bind_description, uv_bind_description};
 
-    VkPipelineVertexInputStateCreateInfo vert_input_info{
+    VkPipelineVertexInputStateCreateInfo vert_input_info {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
         .vertexBindingDescriptionCount   = arrlen(bind_descriptions),
         .pVertexBindingDescriptions      = bind_descriptions,
@@ -553,7 +550,7 @@ void init_pipeline( VkDevice dev,
         .pVertexAttributeDescriptions    = attribute_description,
     };
 
-    VkPipelineInputAssemblyStateCreateInfo assembly_info{
+    VkPipelineInputAssemblyStateCreateInfo assembly_info {
         .sType    = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
         .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
         .primitiveRestartEnable = VK_FALSE,
@@ -567,7 +564,7 @@ void init_pipeline( VkDevice dev,
         .height = (float)  extent.height,
         .minDepth = 0.0f,
         ////////////// for some reason 0-1 is better than -1, 1
-        //// fuck, and for some reason, -1, 0 is even better. we should do that
+        //// fuck, and for some reason, -1, 0 is even better?
         .maxDepth = 1.0f,
     };
 
@@ -813,15 +810,17 @@ void fill_cmdbuffers(
     }
 }
 
-/// fuck camel globals
-void createDepthResources( VkDevice dev, VkExtent2D extent,
-                           VkImage *depth_img,
-                           VkDeviceMemory *depth_img_mem,
-                           VkImageView *depth_img_view )
+void make_depth_image( VkDevice dev, VkExtent2D extent,
+                       VkImage *depth_img,
+                       VkDeviceMemory *depth_img_mem,
+                       VkImageView *depth_img_view )
 {
-    createImage(extent.width, extent.height, DEPTH_IMG_FORMAT, VK_IMAGE_TILING_OPTIMAL,
-                VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-                depth_img, depth_img_mem);
+    make_image( dev, extent.width, extent.height,
+                DEPTH_IMG_FORMAT,
+                VK_IMAGE_TILING_OPTIMAL,
+                VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                depth_img, depth_img_mem );
 
     make_2d_img_view(dev, *depth_img, DEPTH_IMG_FORMAT, VK_IMAGE_ASPECT_DEPTH_BIT,
                      depth_img_view);
@@ -1048,7 +1047,7 @@ void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayo
 }
 
 /// fuck camel globals arg returns
-void createTextureImage() {
+void createTextureImage(VkDevice dev) {
     int w = 3; 
     int h = 3;
     VkDeviceSize img_sze = w * h * 4;
@@ -1091,11 +1090,11 @@ void createTextureImage() {
     VkImageUsageFlags usage =   VK_IMAGE_USAGE_TRANSFER_DST_BIT
                               | VK_IMAGE_USAGE_SAMPLED_BIT;
 
-    createImage(w, h, VK_FORMAT_R8G8B8A8_SRGB, 
+    make_image( dev, w, h, VK_FORMAT_R8G8B8A8_SRGB, 
 //                 VK_IMAGE_TILING_OPTIMAL,   // this needs a staging buffer
                 VK_IMAGE_TILING_LINEAR, // fuck this is not optimal, but we can write directly into it
                 usage, SHARED_MEM_PROPS, 
-                &texture_image_, &texture_image_mem_);
+                &texture_image_, &texture_image_mem_ ); ///fuck globals
 
 
 
@@ -1245,7 +1244,7 @@ void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
     /// for the viewports and scissor rectangles.
     init_pipeline(device_, descriptor_set_layout_, extent_);
 
-    createDepthResources(device_, extent_, &depthImage, &depthImageMemory, &depthImageView); // fuck camel
+    make_depth_image(device_, extent_, &depthImage, &depthImageMemory, &depthImageView); // fuck camel
 
     init_frambuffers( device_,
                       chain_views_, n_chain_images_, depthImageView,
@@ -1259,7 +1258,7 @@ void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
 
 
         /// fuck clean up
-        createTextureImage();
+        createTextureImage(device_);
         make_2d_img_view( device_, texture_image_, 
                           VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT,
                          &texture_image_view_ );
@@ -1478,7 +1477,6 @@ void draw(const Universe *u) {
 
     update_uniforms(u, idx); /// fuck where exactly does that need to go?
     
-    /// fuck doesn't this imply the other fences?
     if (chain_fence_[idx] != VK_NULL_HANDLE)
         vkWaitForFences(device_, 1, &chain_fence_[idx], VK_TRUE, UINT64_MAX);
 
