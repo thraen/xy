@@ -210,30 +210,6 @@ static VkDeviceMemory vertex_idx_buf_mem_;
 int n_meshes_;
 Mesh meshes_[MAX_MESHES]; ///fuck malloc //fuck this must be synced with universe
 
-/// fuck remove or move to util
-void print_mesh_mem(int n, Mesh *meshes, char *vertex_ptr, char *vertex_idx_ptr) {
-    Mesh *m = meshes;
-    for (int i=0; i<n; i++, m++) {
-        dbg("look at Mesh %d:\n", i);
-        dbg(" it has %u vertices and %u indices\n", m->n_vertices, m->n_vertex_indices);
-        dbg(" vertex_offset %d. first_index %d\n", m->vertex_offset, m->first_index);
-
-        vec3 *vp = (vec3 *) vertex_ptr;
-        vp += (m->vertex_offset);
-        for (int k=0; k < m->n_vertices; k++, vp++) {
-            printvec3r(*vp);endl;
-        }
-
-        uint16_t *vpi;
-        vpi = ((uint16_t *) vertex_idx_ptr) + m->first_index;
-        for (int k=0; k < m->n_vertex_indices; k++, vpi++) {
-            vp =  (vec3 *) vertex_ptr + m->vertex_offset + *vpi;
-            dbg("%u: ", (*vpi)); printvec3r(*vp);endl;
-        }
-        dbg("---------------------------\n");
-    }
-}
-
 /// fuck move to gltf bla
 void load_meshes( int *nms, Mesh *meshes,
                   char *vertex_ptr, char *vertex_idx_ptr )
@@ -286,7 +262,6 @@ void load_meshes( int *nms, Mesh *meshes,
         akk_v  += nv;
         akk_vi += nvi;
     }
-    print_mesh_mem(*nms, meshes, vertex_ptr, vertex_idx_ptr);
 
 // #include "testvertices.h"
 //     *nv=arrlen(vertices__);
@@ -740,7 +715,6 @@ void fill_cmdbuffers(
                         const VkFramebuffer   framebuffers[],
                         const VkDescriptorSet descriptor_sets[],
                         VkBuffer          vertex_buf,
-                        /// fuck we need the len of the indices
                         VkBuffer          vertex_idx_buf,
                         VkRenderPass      render_pass,
                         VkExtent2D        extent,
