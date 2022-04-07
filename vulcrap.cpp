@@ -707,7 +707,7 @@ void init_cmdbuffers( VkDevice dev,
     exit_if( vkAllocateCommandBuffers(dev, &alloc_info, cmdbufs) );
 }
 
-void fill_cmdbuffers(
+void record_cmdbuffers(
                         const Universe   *u,
                         uint32_t n_buffers, // one cmdbuffer per framebuffer
                         const VkFramebuffer   framebuffers[],
@@ -721,7 +721,7 @@ void fill_cmdbuffers(
                         VkCommandBuffer  *cmdbufs
                         )
 {
-    dbg("fill_cmdbuffers()\n");
+    dbg("record_cmdbuffers()\n");
     for (size_t ci = 0; ci < n_buffers; ci++) {
         VkCommandBufferBeginInfo begin_info{};
         begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -1245,7 +1245,7 @@ void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
         vkResetCommandPool(device_, cmdpool_, 0);
     }
 
-    fill_cmdbuffers(
+    record_cmdbuffers(
             u, 
             n_chain_images_, 
             framebuffers_,
