@@ -62,32 +62,17 @@ static void printoktyp(jsmntype_t typ) {
 } 
 
 static int jsontoi(jsmntok_t tok, const char *str) {
+    int s = tok.start;
     int ret = 0;
-    const char *c0 = str+tok.start;
-    int s = 1;
-    if (*c0 == '-') {
-        s = -1;
-        c0++;
+    int sign = 1;
+    if (str[s] == '-') {
+        sign = -1;
+        s++;
     }
-
-    const char *c = str+tok.end-1;
-    int z=1;
-    for(;c>=c0; c--, z*=10) ret +=(*c - '0')*z;
-    return ret*s;
+    while (s<tok.end)
+      ret = ret*10 + str[s++] - '0';
+    return ret*sign;
 };
-
-/// fuck try molle's function and use it
-// static int mojsontoi(jsmntok_t tok, const char *str) {
-//     int s = tok.start;
-//     int ret = 0;
-//     int sign = 1;
-//     if (*str == '-') {
-//         sign = -1;
-//         s++;
-//     }
-//     while (s<tok.end) ret += ret*10 + (str[s++] - '0');
-//     return ret*sign;
-// };
 
 static void printok(jsmntok_t tok, const char *jstring) {
     printoktyp(tok.type);
