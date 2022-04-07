@@ -114,7 +114,6 @@ static VkFence chain_fence_[BUFSIZE_CHAIN]; /// fence chain images against being
 
 static int frame_ = 0; /// the frame of the N_FLYING_FRAMES we are currently operating on
 
-/// fuck array structs?
 static VkBuffer uniform_bufs_[BUFSIZE_CHAIN]; // fuck why per image?
 static VkDeviceMemory uniform_bufs_mem_[BUFSIZE_CHAIN]; /// fuck we should probably allocate once for all
 
@@ -234,7 +233,6 @@ void load_meshes( int *nms, Mesh *meshes,
     int akk_vi = 0;
     int akk_v  = 0;
 
-    // i like it more like so
     Mesh *m = meshes;
     for (int i=0; i<arrlen(files); i++, m++) {
         const char *fn = files[i];
