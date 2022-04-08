@@ -6,12 +6,12 @@
 /// there are instance extensions,  device extensions, layer extensions, device-layer extensions
 static const char* REQUIRED_DEVICE_EXTENSIONS[1] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
 
-bool select_present_mode(VkPhysicalDevice device, VkSurfaceKHR surface, 
+int select_present_mode(VkPhysicalDevice device, VkSurfaceKHR surface, 
                          VkPresentModeKHR *ret)
 {
     uint32_t n;
     vkGetPhysicalDeviceSurfacePresentModesKHR(device, surface, &n, nullptr);
-    if (n == 0) return false;
+    if (n == 0) return 0;
 
     /// this one is guaranteed to be available, we may prefer another ... 
     *ret = VK_PRESENT_MODE_FIFO_KHR;
@@ -28,15 +28,15 @@ bool select_present_mode(VkPhysicalDevice device, VkSurfaceKHR surface,
             break;
         }
     }
-    return true;
+    return 1;
 }
 
-bool q_familiy_idxs_initialized(uint32_t* q_family_indices){
+int q_familiy_idxs_initialized(uint32_t* q_family_indices){
     return    q_family_indices[graphics]   < UINT32_MAX
            && q_family_indices[presenting] < UINT32_MAX;
 }
 
-bool select_q_family_indices(VkPhysicalDevice device, VkSurfaceKHR surface,
+int select_q_family_indices(VkPhysicalDevice device, VkSurfaceKHR surface,
                              uint32_t* indices) {
     uint32_t n = 0;
     vkGetPhysicalDeviceQueueFamilyProperties(device, &n, nullptr);
@@ -52,7 +52,7 @@ bool select_q_family_indices(VkPhysicalDevice device, VkSurfaceKHR surface,
 
         /// We also need to find at least one queue family that supports presenting
         /// to the surface provided
-        VkBool32 supports_presenting = false;
+        VkBool32 supports_presenting = 0;
         vkGetPhysicalDeviceSurfaceSupportKHR(device, i, surface, &supports_presenting);
         if (supports_presenting)
             indices[presenting] = i;
@@ -61,7 +61,7 @@ bool select_q_family_indices(VkPhysicalDevice device, VkSurfaceKHR surface,
     return q_familiy_idxs_initialized(indices);
 }
 
-bool check_device_extensions(VkPhysicalDevice device) {
+int check_device_extensions(VkPhysicalDevice device) {
     uint32_t n_available_ext;
     exit_if( vkEnumerateDeviceExtensionProperties(device, nullptr, &n_available_ext, nullptr) );
 
@@ -71,12 +71,12 @@ bool check_device_extensions(VkPhysicalDevice device) {
     VkExtensionProperties available_exts[n_available_ext];
     vkEnumerateDeviceExtensionProperties(device, nullptr, &n_available_ext, available_exts);
 
-    bool chk;
+    int chk;
     for (int i=0; i < arrlen(REQUIRED_DEVICE_EXTENSIONS); ++i) {
-        chk = false;
+        chk = 0;
         for (int j=0; j < n_available_ext; ++j) {
             if( !strcmp(REQUIRED_DEVICE_EXTENSIONS[i], available_exts[j].extensionName) ) {
-                chk = true; break;
+                chk = 1; break;
             }
         }
         if (!chk) break;
@@ -121,7 +121,7 @@ void make_debug_create_info(VkDebugUtilsMessengerCreateInfoEXT *info)
 }
 
 
-void init_instance( bool enable_validation, 
+void init_instance( int enable_validation, 
                     uint32_t n_required_exts, const char **required_exts,
                     VkInstance *ret )
 {
@@ -239,11 +239,11 @@ void select_physical_device( VkSurfaceKHR surface,
 
         dbg(" checking device %d: %s:\n", i, props.deviceName);
 
-        bool good_queues = select_q_family_indices(devices[i], surface,
+        int good_queues = select_q_family_indices(devices[i], surface,
                                                    q_family_indices);
         dbg(" good_queues_ %d", good_queues);
 
-        bool good_exts = check_device_extensions(devices[i]);
+        int good_exts = check_device_extensions(devices[i]);
         dbg(" good_exts %d\n", good_exts);
 
         /// we now know that we have swapchain support since we required it in 
@@ -251,7 +251,7 @@ void select_physical_device( VkSurfaceKHR surface,
 
         // fuck consider moving that  to init_swap_chain?
         //  -> is it 1time only and is it relevant for device selection
-        bool good_present_mode = select_present_mode(devices[i], surface,
+        int good_present_mode = select_present_mode(devices[i], surface,
                                                      present_mode);
         dbg(" good_present_mode %d\n", good_present_mode);
 

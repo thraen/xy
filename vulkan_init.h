@@ -5,15 +5,15 @@
 
 enum {graphics, presenting};
 
-bool select_present_mode(VkPhysicalDevice device, VkSurfaceKHR surface, 
+int select_present_mode(VkPhysicalDevice device, VkSurfaceKHR surface, 
                          VkPresentModeKHR *ret);
 
-bool select_q_family_indices(VkPhysicalDevice device, VkSurfaceKHR surface,
+int select_q_family_indices(VkPhysicalDevice device, VkSurfaceKHR surface,
                              uint32_t* indices);
 
-bool check_device_extensions(VkPhysicalDevice device);
+int check_device_extensions(VkPhysicalDevice device);
 
-void init_instance( bool enable_validation, 
+void init_instance( int enable_validation, 
                     uint32_t n_required_exts, const char **required_exts,
                     VkInstance *ret );
 
