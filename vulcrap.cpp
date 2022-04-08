@@ -415,7 +415,7 @@ void init_chain_views( VkDevice dev,
     }
 }
 
-void init_renderpass(VkDevice dev) {
+void init_renderpass(VkDevice dev, VkRenderPass *render_pass) {
     dbg("init_renderpass\n");
 
     VkAttachmentDescription color_attachment {
@@ -483,14 +483,16 @@ void init_renderpass(VkDevice dev) {
         .pDependencies   = &dependency,
     };
 
-    exit_if( vkCreateRenderPass(dev, &pass_info, nullptr, &render_pass_) );
+    exit_if( vkCreateRenderPass(dev, &pass_info, nullptr, render_pass) );
 }
 
 /// fuck split
-/// fuck globals
 void init_pipeline( VkDevice dev,
                     VkDescriptorSetLayout descriptor_set_layout,
-                    VkExtent2D extent )
+                    VkExtent2D extent,
+                    VkRenderPass render_pass,
+                    VkPipelineLayout *pipe_layout,
+                    VkPipeline *pipe )
 {
     VkShaderModule vert = load_shader(dev, "vert.spv");
     VkShaderModule frag = load_shader(dev, "frag.spv");
@@ -529,22 +531,16 @@ void init_pipeline( VkDevice dev,
         .primitiveRestartEnable = VK_FALSE,
     };
 
-    /// all this has to be reflected in perspective matrix
-    VkViewport viewport{
+    VkViewport viewport { /// has to be reflected in perspective matrix
         .x = 0.0f,
         .y = 0.0f,
         .width  = (float)  extent.width,
         .height = (float)  extent.height,
-        .minDepth = 0.0f,
-        ////////////// for some reason 0-1 is better than -1, 1
-        //// fuck, and for some reason, -1, 0 is even better?
-        .maxDepth = 1.0f,
+        .minDepth = 0.0f, // controls clip space z. we use z in [0-1]
+        .maxDepth = 1.0f, // fuck: would z in [-1, 0] give better float distribution?
     };
 
-    VkRect2D scissor{
-        .offset = {0, 0},
-        .extent = extent,
-    };
+    VkRect2D scissor { .offset = {0, 0}, .extent = extent };
 
     VkPipelineViewportStateCreateInfo viewport_info {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
@@ -571,11 +567,10 @@ void init_pipeline( VkDevice dev,
         .lineWidth                = 1.0f,
     };
 
-    /// fuck doit
-    VkPipelineMultisampleStateCreateInfo multisample_info{
+    VkPipelineMultisampleStateCreateInfo multisample_info { // fuck const
         .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
-        .rasterizationSamples  = VK_SAMPLE_COUNT_1_BIT,
-        .sampleShadingEnable   = VK_FALSE,
+        .rasterizationSamples  = VK_SAMPLE_COUNT_1_BIT,  //// fuck we are not doing multisampling
+        .sampleShadingEnable   = VK_FALSE,               //// fuck we are not doing multisampling
         .minSampleShading      = 1.0f, // Optional
         .pSampleMask           = nullptr, // Optional
         .alphaToCoverageEnable = VK_FALSE, // Optional
@@ -589,7 +584,7 @@ void init_pipeline( VkDevice dev,
                           | VK_COLOR_COMPONENT_B_BIT 
                           | VK_COLOR_COMPONENT_A_BIT,
     };
-    VkPipelineColorBlendAttachmentState att_states[1] = {blend_attachment_info};
+    VkPipelineColorBlendAttachmentState att_states[1] = { blend_attachment_info };
 
     VkPipelineColorBlendStateCreateInfo blend_info {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
@@ -611,9 +606,9 @@ void init_pipeline( VkDevice dev,
         .pSetLayouts            = &descriptor_set_layout,
     };
 
-    exit_if( vkCreatePipelineLayout(dev, &layout_info, nullptr, &pipe_layout_) );
+    exit_if( vkCreatePipelineLayout(dev, &layout_info, nullptr, pipe_layout) );
 
-    VkPipelineDepthStencilStateCreateInfo depthStencil {
+    VkPipelineDepthStencilStateCreateInfo depths_stencil_info { // fuck const
         .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
         .depthTestEnable       = VK_TRUE,
         .depthWriteEnable      = VK_TRUE,
@@ -621,7 +616,6 @@ void init_pipeline( VkDevice dev,
         .depthBoundsTestEnable = VK_FALSE,
         .stencilTestEnable     = VK_FALSE,
     };
-
 
     VkGraphicsPipelineCreateInfo pipe_info {
         .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
@@ -632,24 +626,19 @@ void init_pipeline( VkDevice dev,
         .pViewportState      = &viewport_info,
         .pRasterizationState = &raster_info,
         .pMultisampleState   = &multisample_info,
-        .pDepthStencilState  = &depthStencil,
+        .pDepthStencilState  = &depths_stencil_info,
         .pColorBlendState    = &blend_info,
-        // .pDynamicState       = &dynamic_state_info,
+        // .pDynamicState       = &dynamic_state_info, /// fuck consider using it for eg viewport
         .pDynamicState       = nullptr,
-        .layout              = pipe_layout_,
-        .renderPass          = render_pass_,
+        .layout              = *pipe_layout,
+        .renderPass          = render_pass,
         .subpass             = 0,
     };
 
-    /// fuck need?
-    //     VkPipelineCacheCreateInfo cache_info = 
-    //         {.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
-    //     exit_if( vkCreatePipelineCache(dev, &cache_info, NULL, &pipe_cache_) );
-
-    VkPipelineCache  pipe_cache_ = VK_NULL_HANDLE; // fuck need?
+    VkPipelineCache  pipe_cache = VK_NULL_HANDLE; // fuck need?
 
     exit_if(
-        vkCreateGraphicsPipelines(dev, pipe_cache_, 1, &pipe_info, NULL, &pipe_) );
+        vkCreateGraphicsPipelines(dev, pipe_cache, 1, &pipe_info, NULL, pipe) );
 
     vkDestroyShaderModule(dev, frag, nullptr);
     vkDestroyShaderModule(dev, vert, nullptr);
@@ -775,6 +764,8 @@ void record_cmdbuffers(
                 vkCmdDrawIndexed( cmdbufs[ci], m->n_vertex_indices, 1,
                                   m->first_index, m->vertex_offset, 0 );
             }
+
+
         }
         vkCmdEndRenderPass(cmdbufs[ci]);
 
@@ -807,12 +798,14 @@ void init_semaphores(VkDevice dev) {
     };
 
     for (int i=0; i<N_FLYING_FRAMES; i++) {
+    ///fuck globals
         exit_if(vkCreateSemaphore(dev, &sinfo, nullptr, &image_available_[i]));
         exit_if(vkCreateSemaphore(dev, &sinfo, nullptr, &render_finished_[i]));
 
         exit_if(vkCreateFence(dev, &finfo, nullptr, &frame_fence_[i]));
     }
 
+    ///fuck globals
     for (int i=0; i < n_chain_images_; ++i)
         chain_fence_[i] = VK_NULL_HANDLE;
 }
@@ -874,15 +867,14 @@ void init_descriptor_sets( VkDevice              dev,
     for (int i=0; i < n_layouts; ++i)
         layouts[i] = descriptor_set_layout;
 
-    VkDescriptorSetAllocateInfo allocInfo{
+    VkDescriptorSetAllocateInfo info{
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
         .descriptorPool     = descriptor_pool,
         .descriptorSetCount = n_layouts,
         .pSetLayouts        = layouts,
     };
 
-    exit_if( vkAllocateDescriptorSets(dev, &allocInfo, descriptor_sets) );
-
+    exit_if( vkAllocateDescriptorSets(dev, &info, descriptor_sets) );
 
     for (int i=0; i < n_layouts; ++i) {
         VkDescriptorBufferInfo buffer_info {
@@ -1209,7 +1201,8 @@ void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
     /// pipeline creation, so the pipeline also needs to be rebuilt. 
     /// !! fuck It is possible to avoid recreating this by using dynamic state 
     /// for the viewports and scissor rectangles.
-    init_pipeline(device_, descriptor_set_layout_, extent_);
+    init_pipeline( device_, descriptor_set_layout_, extent_, render_pass_,
+                   &pipe_layout_, &pipe_ );
 
     make_depth_image(device_, extent_, &depthImage, &depthImageMemory, &depthImageView); // fuck camel
 
@@ -1345,7 +1338,7 @@ void init_rendering( GLFWwindow* window,
     init_logical_device_and_queues( physical_device_, q_family_indices_,
                                     &graphics_queue_, &presenting_queue_, &device_ );
 
-    init_renderpass(device_);
+    init_renderpass(device_, &render_pass_);
 
     char *vertex_ptr = 0;
     char *vertex_idx_ptr =0;
