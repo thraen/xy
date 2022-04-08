@@ -18,24 +18,24 @@ rule link_uxy
     command = clang -o $out $cxx_flags $in $ld_flags_uxy
 
 ### thrgenerated
-cxx_flags =  -g -O0 -DDEBUG   -Wall -Wno-unused-function -Wno-unused-variable -Wno-sign-compare -std=c++2a -fdiagnostics-color  
-c_flags   =  -g -O0 -DDEBUG   -Wall -Wno-unused-variable -Wno-unused-function -Wno-sign-compare -fdiagnostics-color  
+cxx_flags =  -O1   -Wall -Wno-unused-function -Wno-unused-variable -Wno-sign-compare -std=c++2a -fdiagnostics-color  
+c_flags   =  -O1   -Wall -Wno-unused-variable -Wno-unused-function -Wno-sign-compare -fdiagnostics-color  
 ld_flags_xy   = -lvulkan -lglfw  
 ld_flags_uxy  = -lm -lfuse3 -lpthread  
 
 build frag.spv: cshader frag.frag
 build vert.spv: cshader vert.vert
 
-build shader.o: cxx shader.cpp
 build vulcrap.o: cxx vulcrap.cpp
 build vulkan_init.o: cxx vulkan_init.cpp
 build xy.o: cxx xy.cpp
 
 build fuse.o: cc fuse.c
 build load_gltf.o: cc load_gltf.c
+build shader.o: cc shader.c
 build socket.o: cc socket.c
 build universe.o: cc universe.c
 build uxy.o: cc uxy.c
 
-build xy: link_xy shader.o vulcrap.o vulkan_init.o xy.o load_gltf.o socket.o universe.o
+build xy: link_xy vulcrap.o vulkan_init.o xy.o load_gltf.o shader.o socket.o universe.o
 build uxy: link_uxy fuse.o socket.o universe.o uxy.o

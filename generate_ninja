@@ -51,7 +51,6 @@ ld_flags_xy="-lvulkan -lglfw "
 ld_flags_uxy="-lm -lfuse3 -lpthread "
 
 xy_cxx_src="
-shader.cpp
 vul*.cpp
 xy.cpp
 "
@@ -59,6 +58,7 @@ xy.cpp
 ##fuck need universe direct dependency?
 xy_c_src="
 load_gltf.c
+shader.c
 socket.c
 universe.c
 "

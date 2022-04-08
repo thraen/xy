@@ -1,5 +1,8 @@
-#ifndef SHADER_H
-#define SHADER_H
+#pragma once
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 #include <vulkan/vulkan.h>
 
@@ -8,4 +11,6 @@ VkShaderModule load_shader(
     const char *fn
 );
 
-#endif //SHADER_H
+#ifdef __cplusplus
+}
+#endif

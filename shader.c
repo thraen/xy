@@ -28,7 +28,7 @@ VkShaderModule load_shader(VkDevice dev, const char *fn) {
 
     VkShaderModule module;
 
-    VkShaderModuleCreateInfo create_info {
+    VkShaderModuleCreateInfo create_info = {
         .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
         .pNext = NULL,
         .flags = 0,
