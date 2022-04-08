@@ -429,7 +429,7 @@ void init_renderpass(VkDevice dev, VkRenderPass *render_pass) {
         .finalLayout    = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
     };
 
-    VkAttachmentReference color_attachment_ref {// fuck camel
+    VkAttachmentReference color_attachment_ref {
         .attachment    = 0,
         .layout        = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
     };
@@ -486,12 +486,22 @@ void init_renderpass(VkDevice dev, VkRenderPass *render_pass) {
     exit_if( vkCreateRenderPass(dev, &pass_info, nullptr, render_pass) );
 }
 
-/// fuck split
+void init_pipeline_layout( VkDevice dev,
+                           VkDescriptorSetLayout descriptor_set_layout,
+                           VkPipelineLayout *pipe_layout )
+{
+    VkPipelineLayoutCreateInfo layout_info {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+        .setLayoutCount         = 1,
+        .pSetLayouts            = &descriptor_set_layout,
+    };
+    exit_if( vkCreatePipelineLayout(dev, &layout_info, nullptr, pipe_layout) );
+}
+
 void init_pipeline( VkDevice dev,
-                    VkDescriptorSetLayout descriptor_set_layout,
                     VkExtent2D extent,
                     VkRenderPass render_pass,
-                    VkPipelineLayout *pipe_layout,
+                    VkPipelineLayout pipe_layout,
                     VkPipeline *pipe )
 {
     VkShaderModule vert = load_shader(dev, "vert.spv");
@@ -550,23 +560,6 @@ void init_pipeline( VkDevice dev,
         .pScissors     = &scissor,
     };
 
-    VkPipelineRasterizationStateCreateInfo raster_info{
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
-        .depthClampEnable         = VK_FALSE,
-        .rasterizerDiscardEnable  = VK_FALSE,
-//         .polygonMode              = VK_POLYGON_MODE_FILL, //  here
-        .polygonMode              = VK_POLYGON_MODE_LINE, //  here
-//         .cullMode                 = VK_CULL_MODE_BACK_BIT,
-        .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
-//         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
-//         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE, /// fuck why doens't that make a difference?
-        .depthBiasEnable          = VK_FALSE,
-        .depthBiasConstantFactor  = 0.0f, //  Optional
-        .depthBiasClamp           = 0.0f, //  Optional
-        .depthBiasSlopeFactor     = 0.0f, //  Optional
-        .lineWidth                = 1.0f,
-    };
-
     VkPipelineMultisampleStateCreateInfo multisample_info { // fuck const
         .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
         .rasterizationSamples  = VK_SAMPLE_COUNT_1_BIT,  //// fuck we are not doing multisampling
@@ -592,6 +585,15 @@ void init_pipeline( VkDevice dev,
         .pAttachments = att_states,
     };
 
+    VkPipelineDepthStencilStateCreateInfo depths_stencil_info { // fuck const
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+        .depthTestEnable       = VK_TRUE,
+        .depthWriteEnable      = VK_TRUE,
+        .depthCompareOp        = VK_COMPARE_OP_LESS,
+        .depthBoundsTestEnable = VK_FALSE,
+        .stencilTestEnable     = VK_FALSE,
+    };
+
     /// fuck do we need this?
     //     VkDynamicState dynamic_state[] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_LINE_WIDTH };
     //     VkPipelineDynamicStateCreateInfo dynamic_state_info {
@@ -600,21 +602,21 @@ void init_pipeline( VkDevice dev,
     //         .pDynamicStates    = dynamic_state,
     //     };
 
-    VkPipelineLayoutCreateInfo layout_info{
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-        .setLayoutCount         = 1,
-        .pSetLayouts            = &descriptor_set_layout,
-    };
-
-    exit_if( vkCreatePipelineLayout(dev, &layout_info, nullptr, pipe_layout) );
-
-    VkPipelineDepthStencilStateCreateInfo depths_stencil_info { // fuck const
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
-        .depthTestEnable       = VK_TRUE,
-        .depthWriteEnable      = VK_TRUE,
-        .depthCompareOp        = VK_COMPARE_OP_LESS,
-        .depthBoundsTestEnable = VK_FALSE,
-        .stencilTestEnable     = VK_FALSE,
+    VkPipelineRasterizationStateCreateInfo raster_info {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+        .depthClampEnable         = VK_FALSE,
+        .rasterizerDiscardEnable  = VK_FALSE,
+//         .polygonMode              = VK_POLYGON_MODE_FILL, //  here
+        .polygonMode              = VK_POLYGON_MODE_LINE, //  here
+//         .cullMode                 = VK_CULL_MODE_BACK_BIT,
+        .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
+//         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
+//         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE, /// fuck why doens't that make a difference?
+        .depthBiasEnable          = VK_FALSE,
+        .depthBiasConstantFactor  = 0.0f, //  Optional
+        .depthBiasClamp           = 0.0f, //  Optional
+        .depthBiasSlopeFactor     = 0.0f, //  Optional
+        .lineWidth                = 1.0f,
     };
 
     VkGraphicsPipelineCreateInfo pipe_info {
@@ -630,7 +632,7 @@ void init_pipeline( VkDevice dev,
         .pColorBlendState    = &blend_info,
         // .pDynamicState       = &dynamic_state_info, /// fuck consider using it for eg viewport
         .pDynamicState       = nullptr,
-        .layout              = *pipe_layout,
+        .layout              = pipe_layout,
         .renderPass          = render_pass,
         .subpass             = 0,
     };
@@ -735,9 +737,7 @@ void record_cmdbuffers(
         {
             vkCmdBindPipeline(cmdbufs[ci], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
 
-            VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf};
-            /// fuck actually.. can't we keep that bound?
-
+            VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf}; /// fuck keep that bound?
             vkCmdBindVertexBuffers(cmdbufs[ci], 0, arrlen(bufs), bufs, VERTEX_BUF_OFFSETS); // NOLINT
 
             vkCmdBindIndexBuffer(cmdbufs[ci], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
@@ -746,7 +746,7 @@ void record_cmdbuffers(
             for (int i = 0; i < u->n_things; ++i, ++t) {
                 int meshid = t->mesh;
 
-                Mesh *m= &(meshes_[meshid]); /// fuck oh! is copy better than pointer indirection?
+                Mesh *m= &(meshes_[meshid]); /// fuck is copy better than pointer indirection?
 
                 // fuck it's only one offset, take address instead of arr
                 uint32_t uniform_offsets[1] = {(uint32_t) (i*sizeof(UBO))}; /// fuck.. the narrowing cast?
@@ -765,9 +765,7 @@ void record_cmdbuffers(
                                   m->first_index, m->vertex_offset, 0 );
             }
 
-
-        }
-        vkCmdEndRenderPass(cmdbufs[ci]);
+        } vkCmdEndRenderPass(cmdbufs[ci]);
 
         exit_if( vkEndCommandBuffer(cmdbufs[ci]) );
     }
@@ -1123,7 +1121,6 @@ void clean_swapchain() {
         vkDestroyFramebuffer(device_, framebuffers_[i], nullptr);
 
     vkDestroyPipeline(device_, pipe_, nullptr);
-    vkDestroyPipelineLayout(device_, pipe_layout_, nullptr);
 
     for (int i=0; i < n_chain_images_; i++)
         vkDestroyImageView(device_, chain_views_[i], nullptr);
@@ -1152,6 +1149,7 @@ void vulkan_cleanup() {
     vkDestroyImageView(device_, texture_image_view_, nullptr);
 
     vkDestroyDescriptorSetLayout(device_, descriptor_set_layout_, nullptr);
+    vkDestroyPipelineLayout(device_, pipe_layout_, nullptr);
 
     vkDestroyBuffer(device_, vertex_buf_, nullptr);
     vkFreeMemory(device_, vertex_buf_mem_, nullptr);
@@ -1201,8 +1199,8 @@ void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
     /// pipeline creation, so the pipeline also needs to be rebuilt. 
     /// !! fuck It is possible to avoid recreating this by using dynamic state 
     /// for the viewports and scissor rectangles.
-    init_pipeline( device_, descriptor_set_layout_, extent_, render_pass_,
-                   &pipe_layout_, &pipe_ );
+    init_pipeline( device_, extent_, render_pass_,
+                   pipe_layout_, &pipe_ );
 
     make_depth_image(device_, extent_, &depthImage, &depthImageMemory, &depthImageView); // fuck camel
 
@@ -1351,6 +1349,8 @@ void init_rendering( GLFWwindow* window,
                  vertex_ptr, vertex_idx_ptr );
 
     init_descriptor_set_layout(device_, &descriptor_set_layout_);
+
+    init_pipeline_layout( device_, descriptor_set_layout_, &pipe_layout_ );
 
     // fuck args and return vals
     reinit_chain_and_dependencies(u, ui_->w, ui_->h);
