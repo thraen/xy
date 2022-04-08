@@ -1,15 +1,18 @@
-#ifndef VULKAN_INIT_H
-#define VULKAN_INIT_H
+#pragma once
 
 #include <vulkan/vulkan.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 enum {graphics, presenting};
 
 int select_present_mode(VkPhysicalDevice device, VkSurfaceKHR surface, 
-                         VkPresentModeKHR *ret);
+                        VkPresentModeKHR *ret);
 
 int select_q_family_indices(VkPhysicalDevice device, VkSurfaceKHR surface,
-                             uint32_t* indices);
+                            uint32_t* indices);
 
 int check_device_extensions(VkPhysicalDevice device);
 
@@ -33,4 +36,6 @@ void init_logical_device_and_queues( VkPhysicalDevice physical_device,
                                      VkQueue *presenting_queue,
                                      VkDevice *device );
 
+#ifdef __cplusplus
+}
 #endif

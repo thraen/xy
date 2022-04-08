@@ -10,7 +10,7 @@ int select_present_mode(VkPhysicalDevice device, VkSurfaceKHR surface,
                          VkPresentModeKHR *ret)
 {
     uint32_t n;
-    vkGetPhysicalDeviceSurfacePresentModesKHR(device, surface, &n, nullptr);
+    vkGetPhysicalDeviceSurfacePresentModesKHR(device, surface, &n, NULL);
     if (n == 0) return 0;
 
     /// this one is guaranteed to be available, we may prefer another ... 
@@ -39,7 +39,7 @@ int q_familiy_idxs_initialized(uint32_t* q_family_indices){
 int select_q_family_indices(VkPhysicalDevice device, VkSurfaceKHR surface,
                              uint32_t* indices) {
     uint32_t n = 0;
-    vkGetPhysicalDeviceQueueFamilyProperties(device, &n, nullptr);
+    vkGetPhysicalDeviceQueueFamilyProperties(device, &n, NULL);
 
     VkQueueFamilyProperties qfamily_properties[n];
     vkGetPhysicalDeviceQueueFamilyProperties(device, &n, qfamily_properties);
@@ -63,13 +63,13 @@ int select_q_family_indices(VkPhysicalDevice device, VkSurfaceKHR surface,
 
 int check_device_extensions(VkPhysicalDevice device) {
     uint32_t n_available_ext;
-    exit_if( vkEnumerateDeviceExtensionProperties(device, nullptr, &n_available_ext, nullptr) );
+    exit_if( vkEnumerateDeviceExtensionProperties(device, NULL, &n_available_ext, NULL) );
 
     exit_if(n_available_ext == 0);
 
     dbg(" (has %d available exts)", n_available_ext);
     VkExtensionProperties available_exts[n_available_ext];
-    vkEnumerateDeviceExtensionProperties(device, nullptr, &n_available_ext, available_exts);
+    vkEnumerateDeviceExtensionProperties(device, NULL, &n_available_ext, available_exts);
 
     int chk;
     for (int i=0; i < arrlen(REQUIRED_DEVICE_EXTENSIONS); ++i) {
@@ -126,7 +126,7 @@ void init_instance( int enable_validation,
                     VkInstance *ret )
 {
     dbg("init_instance\n");
-    VkApplicationInfo           appinfo{};
+    VkApplicationInfo           appinfo = {};
     appinfo.sType               = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     appinfo.pApplicationName    = "xy";
     appinfo.applicationVersion  = VK_MAKE_VERSION(1, 0, 0);
@@ -134,7 +134,7 @@ void init_instance( int enable_validation,
     appinfo.engineVersion       = VK_MAKE_VERSION(1, 0, 0);
     appinfo.apiVersion          = VK_API_VERSION_1_0; // fuck 1.0??
 
-    VkInstanceCreateInfo        instance_info {
+    VkInstanceCreateInfo        instance_info  = {
         .sType            = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
         .pApplicationInfo = &appinfo,
         .enabledLayerCount        = 0,
@@ -184,7 +184,7 @@ void init_instance( int enable_validation,
     else
         instance_info.enabledLayerCount = 0;
 
-    exit_if( vkCreateInstance(&instance_info, nullptr, ret) ) ;
+    exit_if( vkCreateInstance(&instance_info, NULL, ret) ) ;
 }
 
 /// fuck camel fuck c++ func, does it need to be a funcion anyways?
@@ -193,8 +193,9 @@ VkResult CreateDebugUtilsMessengerEXT( VkInstance instance,
                                        const VkAllocationCallbacks *pAllocator,
                                        VkDebugUtilsMessengerEXT *pDebugMessenger )
 {
-    auto func = (PFN_vkCreateDebugUtilsMessengerEXT) vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT");
-    if (func != nullptr) {
+    PFN_vkCreateDebugUtilsMessengerEXT
+    func = (PFN_vkCreateDebugUtilsMessengerEXT) vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT");
+    if (func != NULL) {
         return func(instance, pCreateInfo, pAllocator, pDebugMessenger);
     } else {
         return VK_ERROR_EXTENSION_NOT_PRESENT;
@@ -206,7 +207,7 @@ void init_debug_msgs(VkInstance instance, VkDebugUtilsMessengerEXT *messenger)
     VkDebugUtilsMessengerCreateInfoEXT debug_info;
     make_debug_create_info(&debug_info);
 
-    exit_if( CreateDebugUtilsMessengerEXT(instance, &debug_info, nullptr, & *messenger) );
+    exit_if( CreateDebugUtilsMessengerEXT(instance, &debug_info, NULL, & *messenger) );
 }
 
 
@@ -223,7 +224,7 @@ void select_physical_device( VkSurfaceKHR surface,
 {
     dbg("select_physical_device\n");
     uint32_t n_devices = 0;
-    vkEnumeratePhysicalDevices(instance, &n_devices, nullptr);
+    vkEnumeratePhysicalDevices(instance, &n_devices, NULL);
 
     dbg("we found %u physical vulcan devices.\n", n_devices);
 
@@ -262,7 +263,7 @@ void select_physical_device( VkSurfaceKHR surface,
         }
     }
 
-    if (*physical_device == nullptr)
+    if (*physical_device == NULL)
         err_exit("failed to find physical device");
 }
 
@@ -282,7 +283,7 @@ void init_logical_device_and_queues( VkPhysicalDevice physical_device,
 
     float queuePriority = 1.0;
     for (int i=0; i<n_qs; ++i) {
-        VkDeviceQueueCreateInfo q_create_info {};
+        VkDeviceQueueCreateInfo q_create_info = {};
 
         q_create_info.sType             = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
         q_create_info.queueFamilyIndex  = (i == 0) ?
@@ -294,9 +295,9 @@ void init_logical_device_and_queues( VkPhysicalDevice physical_device,
         q_create_infos[i] = q_create_info;
     }
 
-    VkPhysicalDeviceFeatures device_features {};
+    VkPhysicalDeviceFeatures device_features = {};
 
-    VkDeviceCreateInfo device_create_info {
+    VkDeviceCreateInfo device_create_info = {
         .sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
         .queueCreateInfoCount    = n_qs,
         .pQueueCreateInfos       = q_create_infos,
@@ -305,7 +306,7 @@ void init_logical_device_and_queues( VkPhysicalDevice physical_device,
         .pEnabledFeatures        = &device_features,
     };
 
-    exit_if( vkCreateDevice(physical_device, &device_create_info, nullptr, device) );
+    exit_if( vkCreateDevice(physical_device, &device_create_info, NULL, device) );
 
     vkGetDeviceQueue(*device, q_family_indices[graphics],   0, graphics_queue  );
     vkGetDeviceQueue(*device, q_family_indices[presenting], 0, presenting_queue);

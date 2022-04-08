@@ -61,6 +61,7 @@ load_gltf.c
 shader.c
 socket.c
 universe.c
+vul*.c
 "
 
 uxy_c_src="

@@ -27,7 +27,6 @@ build frag.spv: cshader frag.frag
 build vert.spv: cshader vert.vert
 
 build vulcrap.o: cxx vulcrap.cpp
-build vulkan_init.o: cxx vulkan_init.cpp
 build xy.o: cxx xy.cpp
 
 build fuse.o: cc fuse.c
@@ -36,6 +35,7 @@ build shader.o: cc shader.c
 build socket.o: cc socket.c
 build universe.o: cc universe.c
 build uxy.o: cc uxy.c
+build vulkan_init.o: cc vulkan_init.c
 
-build xy: link_xy vulcrap.o vulkan_init.o xy.o load_gltf.o shader.o socket.o universe.o
+build xy: link_xy vulcrap.o xy.o load_gltf.o shader.o socket.o universe.o vulkan_init.o
 build uxy: link_uxy fuse.o socket.o universe.o uxy.o
