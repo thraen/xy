@@ -58,7 +58,7 @@ float frand(uint n) {
 void main() {
 
 //     gl_Position = vec4(positions[gl_VertexIndex], 0.0, 1.0);
-//     fragColor = colors[gl_VertexIndex];
+//     out_col = in_nor[gl_VertexIndex];
 
 //     gl_Position = vec4(in_pos, 1.0);
 
@@ -89,20 +89,21 @@ void main() {
 //     float c = min(1,max(0.01, 30*dot(bla.xyz, d)));
 //     out_col = vec3(c,c,c);
 
-    const float pi = 0.1429;
-    const float pa = 0.9348;
-    const float po = 0.3948;
-    float c1 = mod(gl_VertexIndex*pi,1.0);
-    float c2 = mod(gl_VertexIndex*pa,1.0);
-    float c3 = mod(gl_VertexIndex*po,1.0);
+//     const float pi = 0.1429;
+//     const float pa = 0.9348;
+//     const float po = 0.3948;
+//     float c1 = mod(gl_VertexIndex*pi,1.0);
+//     float c2 = mod(gl_VertexIndex*pa,1.0);
+//     float c3 = mod(gl_VertexIndex*po,1.0);
 
 //     float c1 = frand(gl_VertexIndex);
 //     float c2 = frand(gl_VertexIndex+1);
 //     float c3 = frand(gl_VertexIndex+2);
-    out_col = vec3(c1,c2,c3);
+//     out_col = vec3(c1,c2,c3);
 
 //     float c = 1;
 
+    out_col = in_nor;
     out_uv  = in_uv;
 }
 

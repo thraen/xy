@@ -219,12 +219,11 @@ void load_meshes( int *nms, Mesh *meshes,
     int nv, nvi;
 
     const char *files[] = {
-        "models/0_tetraeder.glb",
-        "models/1_iko.glb",
-        "models/2_cube.glb",
+//         "models/0_tetraeder.glb",
+//         "models/1_iko.glb",
+//         "models/2_cube.glb",
     };
-    *nms = arrlen(files);
-    assert(*nms < MAX_MESHES);
+    *nms = arrlen(files); assert(*nms < MAX_MESHES);
 
     //// fuck don't need all that
     vec3 *pv = (vec3 *) (vertex_ptr + VERTEX_BUF_OFFSETS[0]);
@@ -264,23 +263,30 @@ void load_meshes( int *nms, Mesh *meshes,
         akk_vi += nvi;
     }
 
-//     *nv=arrlen(vertices__);
-//     *vertices = vertices__;
-//     *nvi = arrlen(vertex_indices__);
-//     *vertex_indices = vertex_indices__;
-//     *normals = vertex_colours__;
-//     *uvs = vertex_uvs__;
-//     for (int k=0; k<240; k++) {
-//         (*vertices)[k][0] += 1.3;
-//     }
+    /// fuck hardcoded meshes
+    nv  = arrlen(kosy_vertices);
+    nvi = arrlen(kosy_vertex_indices);
+    vertex_indices = (char *) kosy_vertex_indices;
+    vertices = (char *) kosy_vertices;
+    normals  = (char *) kosy_vertex_colours;
+    uvs      = (char *) kosy_uvs;
 
-//     eulerquat(0, 0, 0, 0, ori[0]);
-//     eulerquat(0, 0, 0, 0, ori[1]);
-//     eulerquat(0, 0, 0, 0, ori[2]);
+    memcpy(pv, vertices, nv*sizeof(*pv));
+    memcpy(pn, normals,  nv*sizeof(*pn));
+    memcpy(pu, uvs,      nv*sizeof(*pu));
+    memcpy(pvi, vertex_indices, nvi*sizeof(*pvi)); ///fucko do not write sizeof(type)
 
-//     pos[0][0] = 0.0;
-//     pos[1][0] = 0.5;
-//     pos[2][0] =-0.5;
+    (*nms)++; assert(*nms < MAX_MESHES);
+
+    m->n_vertices = nv;
+    m->n_vertex_indices = nvi;
+    m->vertex_offset = akk_v;
+    m->first_index   = akk_vi;
+
+    pv += nv; pn += nv; pu += nv;
+    pvi += nvi;
+    akk_v  += nv;
+    akk_vi += nvi;
 }
 
 /// fuck globals
@@ -608,11 +614,11 @@ void init_pipeline( VkDevice dev,
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
         .depthClampEnable         = VK_FALSE,
         .rasterizerDiscardEnable  = VK_FALSE,
-//         .polygonMode              = VK_POLYGON_MODE_FILL, //  here
-        .polygonMode              = VK_POLYGON_MODE_LINE, //  here
-//         .cullMode                 = VK_CULL_MODE_BACK_BIT,
-        .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
-//         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
+        .polygonMode              = VK_POLYGON_MODE_FILL, //  here
+//         .polygonMode              = VK_POLYGON_MODE_LINE, //  here
+        .cullMode                 = VK_CULL_MODE_BACK_BIT,
+//         .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
+        .frontFace                = VK_FRONT_FACE_CLOCKWISE,
 //         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE, /// fuck why doens't that make a difference?
         .depthBiasEnable          = VK_FALSE,
         .depthBiasConstantFactor  = 0.0f, //  Optional
@@ -1400,6 +1406,10 @@ void update_uniforms(const Universe *u, uint32_t img) {
         /// this can be global
         float aspect_ratio = extent_.width/(float) extent_.height;
         load_perspective(aspect_ratio, 0.11f, 100.0f, ubo.P);
+
+//         load_id4(ubo.M); //// fuck
+//         load_id4(ubo.V); //// fuck
+//         load_id4(ubo.P); //// fuck
 
         mat4 PVM;  load_zero4(PVM);
         mul_m44__(ubo.P, ubo.V, PVM);
