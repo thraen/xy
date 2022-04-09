@@ -2,10 +2,6 @@
 
 #include <vulkan/vulkan.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 enum {graphics, presenting};
 
 int select_present_mode(VkPhysicalDevice device, VkSurfaceKHR surface, 
@@ -36,6 +32,3 @@ void init_logical_device_and_queues( VkPhysicalDevice physical_device,
                                      VkQueue *presenting_queue,
                                      VkDevice *device );
 
-#ifdef __cplusplus
-}
-#endif

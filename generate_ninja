@@ -23,17 +23,6 @@ function write_target() {
 }
 
 # -fno-stack-protector
-### fuck try some time with no Wno-unused
-common_cxx_flags="
--Wall
--Wno-unused-function
--Wno-unused-variable
--Wno-sign-compare
--std=c++2a
--fdiagnostics-color
-"
-
-# -fno-stack-protector
 common_c_flags="
 -Wall
 -Wno-unused-variable
@@ -47,12 +36,8 @@ dbg_flags=" -g -O0 -DDEBUG "
 Ndbg_flags=" -O1 " ## fuck: everything > O1 crashes when validation layers are used!
 
 # -lm  
-ld_flags_xy="-lvulkan -lglfw "
+ld_flags_xy="-lm -lvulkan -lglfw "
 ld_flags_uxy="-lm -lfuse3 -lpthread "
-
-xy_cxx_src="
-xy.cpp
-"
 
 ##fuck need universe direct dependency?
 xy_c_src="
@@ -61,6 +46,7 @@ shader.c
 socket.c
 universe.c
 vul*.c
+xy.c
 "
 
 uxy_c_src="
@@ -77,7 +63,6 @@ shader_src="
 
 ### force wildcard expansion on file lists and 
 ### ensure that files are there
-xy_cxx_src=$(ls $xy_cxx_src)
 xy_c_src=$(ls $xy_c_src)
 uxy_c_src=$(ls $uxy_c_src)
 shader_src=$(ls $shader_src)
@@ -86,13 +71,9 @@ shader_src=$(ls $shader_src)
 
 {
 if [[ "$configure_debug" == true ]]; then
-    echo "cxx_flags = $dbg_flags $common_cxx_flags"  | tr '\n' ' '
-    echo
     echo "c_flags   = $dbg_flags $common_c_flags"    | tr '\n' ' '
     echo
 else
-    echo "cxx_flags = $Ndbg_flags $common_cxx_flags" | tr '\n' ' '
-    echo
     echo "c_flags   = $Ndbg_flags $common_c_flags"   | tr '\n' ' '
     echo
 fi
@@ -104,21 +85,17 @@ echo
 } 2>&1 | tee -a build0.ninja
 
 
-all_cxx="$xy_cxx_src $uxy_cxx_src"
-all_cxx=$(echo "$all_cxx" | xargs -n 1 | sort -u | xargs)
-
 all_c="$xy_c_src $uxy_c_src"
 all_c=$(echo "$all_c" | xargs -n 1 | sort -u | xargs)
 
 write_target cshader .spv $shader_src
 
-write_target cxx .o $all_cxx
 write_target cc  .o $all_c
 
-xy_obs="${xy_cxx_src//.cpp/.o} ${xy_c_src//.c/.o}"
+xy_obs="${xy_c_src//.c/.o}"
 echo build xy: link_xy $xy_obs >> build0.ninja
 
-uxy_obs="${uxy_cxx_src//.cpp/.o} ${uxy_c_src//.c/.o}"
+uxy_obs="${uxy_c_src//.c/.o}"
 echo build uxy: link_uxy $uxy_obs >> build0.ninja
 
 mv build.ninja last.build.ninja

@@ -1,9 +1,5 @@
 #pragma once
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 #include "matrix.h"
 
 #define MAX_TINGS 10000
@@ -27,9 +23,3 @@ typedef struct Universe {
 
 void evolve(Universe *);
 void init_universe(Universe *u);
-
-// void get_tings(int *n_tings, Ting **t);
-
-#ifdef __cplusplus
-}
-#endif

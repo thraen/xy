@@ -1,10 +1,6 @@
 #ifndef LOAD_GLTF_H
 #define LOAD_GLTF_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 // load first mesh of a glb file of
 // which we assume that indices are
 // uint16_t, vertices are vec3 float
@@ -18,9 +14,5 @@ load_model( const char *fn,
             char **uvs,
             int   *n_vertex_idxs,
             char **vertex_idxs );
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif

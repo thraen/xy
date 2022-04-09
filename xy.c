@@ -51,7 +51,7 @@ void init_glfw_window() {
 
     glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE); /// forbid resizing, see below
 
-    window_ = glfwCreateWindow(600, 600, "Vulkan", nullptr, nullptr);
+    window_ = glfwCreateWindow(600, 600, "Vulkan", NULL, NULL);
 
     glfwSetWindowUserPointer(window_, &ui_);
     glfwSetFramebufferSizeCallback(window_, on_framebuffer_resize);
@@ -66,7 +66,7 @@ void init_glfw_window() {
 int main(int argc, char **argv) {
     ///fuck rename
     // fuck parse args for enable-validation
-    int enable_validation = true;
+    int enable_validation = 1;
 
     init_ui_state(&ui_);
 

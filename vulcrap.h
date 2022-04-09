@@ -1,10 +1,5 @@
 #pragma once
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-
 // void create_instance();
 void init_glfw_window();
 
@@ -15,13 +10,10 @@ struct Universe;
 
 void init_rendering( GLFWwindow  *window,
                      int enable_validation,
-                     const Ui_State *ui_state,
-                     const Universe *u );
+                     const struct Ui_State *ui_state,
+                     const struct Universe *u );
 
-void draw(const Universe *);
+void draw(const struct Universe *);
 
 void vulkan_cleanup();
 
-#ifdef __cplusplus
-}
-#endif
