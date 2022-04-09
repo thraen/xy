@@ -51,7 +51,6 @@ ld_flags_xy="-lvulkan -lglfw "
 ld_flags_uxy="-lm -lfuse3 -lpthread "
 
 xy_cxx_src="
-vul*.cpp
 xy.cpp
 "
 

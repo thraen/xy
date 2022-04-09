@@ -32,13 +32,13 @@ void make_buf( VkPhysicalDevice pdev, VkDevice dev,
                VkBuffer *buf,
                VkDeviceMemory *buf_mem )
 {
-    VkBufferCreateInfo buf_info {
+    VkBufferCreateInfo buf_info = {
         .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
         .size = size,
         .usage = usage,
         .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
     };
-    exit_if( vkCreateBuffer(dev, &buf_info, nullptr, buf) );
+    exit_if( vkCreateBuffer(dev, &buf_info, NULL, buf) );
 
     VkMemoryRequirements requirements;
     vkGetBufferMemoryRequirements(dev, *buf, &requirements);
@@ -48,18 +48,19 @@ void make_buf( VkPhysicalDevice pdev, VkDevice dev,
 
     if (idx < 0) err_exit("find_memtype() .. failed");
     
-    VkMemoryAllocateInfo alloc_info {
+    VkMemoryAllocateInfo alloc_info = {
         .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
         .allocationSize  = requirements.size,
         .memoryTypeIndex = (uint32_t) idx,
     };
 
-    exit_if( vkAllocateMemory(dev, &alloc_info, nullptr, buf_mem) );
+    exit_if( vkAllocateMemory(dev, &alloc_info, NULL, buf_mem) );
 
     vkBindBufferMemory(dev, *buf, *buf_mem, 0);
 }
 
-inline int clamp(int d, int min, int max) {
+static inline
+int clamp(int d, int min, int max) {
   const double t = d < min ? min : d;
   return t > max ? max : t;
 }
@@ -77,7 +78,7 @@ VkExtent2D clamp_extent(VkSurfaceCapabilitiesKHR cap, float realw, float realh)
                        cap.minImageExtent.width,  cap.maxImageExtent.width);
     uint32_t h = clamp((uint32_t) realh,
                        cap.minImageExtent.height, cap.maxImageExtent.height);
-    return { w, h };
+    return (VkExtent2D) { w, h };
 }
 
 #endif

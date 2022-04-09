@@ -51,7 +51,7 @@ static VkInstance instance_;
 
 static VkDebugUtilsMessengerEXT debug_messenger_;
 
-static VkPhysicalDevice physical_device_ = nullptr;
+static VkPhysicalDevice physical_device_ = NULL;
 static VkDevice         device_;
 static VkSurfaceKHR     surface_;
 
@@ -66,7 +66,7 @@ const VkMemoryPropertyFlags SHARED_MEM_PROPS =   VK_MEMORY_PROPERTY_HOST_VISIBLE
 // const VkFormat DEPTH_IMG_FORMAT  = VK_FORMAT_D32_SFLOAT_S8_UINT; /// fuck this should be queried?
 const VkFormat DEPTH_IMG_FORMAT  = VK_FORMAT_D32_SFLOAT; /// fuck this should be queried?
 
-static VkSwapchainKHR   chain_ = nullptr;
+static VkSwapchainKHR   chain_ = NULL;
 
 static VkQueue          graphics_queue_;
 static VkQueue          presenting_queue_;
@@ -128,28 +128,28 @@ static VkDeviceMemory depthImageMemory;
 static VkImageView depthImageView;
 
 //fuck
-struct UBO {
+typedef struct UBO {
     mat4 M;
     mat4 V;
     mat4 P;
-};
+} UBO;
 
 enum BindingN { VERTEX_BINDING = 0, NORMAL_BINDING = 1, UV_BINDING = 2 };
 
 // fuck move
-const VkVertexInputBindingDescription vertex_bind_description {
+const VkVertexInputBindingDescription vertex_bind_description = {
     .binding   = VERTEX_BINDING,
     .stride    = sizeof(vec3),
     .inputRate = VK_VERTEX_INPUT_RATE_VERTEX,
 };
 
-const VkVertexInputBindingDescription normal_bind_description {
+const VkVertexInputBindingDescription normal_bind_description = {
     .binding   = NORMAL_BINDING,
     .stride    = sizeof(vec3),
     .inputRate = VK_VERTEX_INPUT_RATE_VERTEX,
 };
 
-const VkVertexInputBindingDescription uv_bind_description {
+const VkVertexInputBindingDescription uv_bind_description = {
     .binding   = UV_BINDING,
     .stride    = sizeof(vec2),
     .inputRate = VK_VERTEX_INPUT_RATE_VERTEX,
@@ -288,7 +288,7 @@ void make_image( VkDevice dev,
                  VkImageUsageFlags  usage, VkMemoryPropertyFlags  props,
                  VkImage           *image, VkDeviceMemory        *imageMemory )
 {
-    VkImageCreateInfo imageInfo {
+    VkImageCreateInfo imageInfo = {
         .sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
         .imageType     = VK_IMAGE_TYPE_2D,
         .format        = fmt,
@@ -302,18 +302,18 @@ void make_image( VkDevice dev,
         .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
         //         .initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED, // fuck acutally we'd need this when we write directly to the image?. but it works anyways
     };
-    exit_if( vkCreateImage(dev, &imageInfo, nullptr, image) );
+    exit_if( vkCreateImage(dev, &imageInfo, NULL, image) );
 
     VkMemoryRequirements requirements;
     vkGetImageMemoryRequirements(dev, *image, &requirements);
     dbg(" image requirements: size %lu, align %lu \n", requirements.size, requirements.alignment);
 
-    VkMemoryAllocateInfo allocInfo{};
+    VkMemoryAllocateInfo allocInfo = {};
     allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     allocInfo.allocationSize = requirements.size;
     allocInfo.memoryTypeIndex = find_memtype(physical_device_, requirements.memoryTypeBits, props);
 
-    exit_if( vkAllocateMemory(dev, &allocInfo, nullptr, imageMemory) );
+    exit_if( vkAllocateMemory(dev, &allocInfo, NULL, imageMemory) );
 
     vkBindImageMemory(dev, *image, *imageMemory, 0);
 }
@@ -324,7 +324,7 @@ void make_2d_img_view( VkDevice dev,
                        VkImage img, VkFormat fmt, VkImageAspectFlags aspect_mask,
                        VkImageView *ret )
 {
-    VkImageViewCreateInfo info {
+    VkImageViewCreateInfo info = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
         .image = img,
         .viewType = VK_IMAGE_VIEW_TYPE_2D,
@@ -337,7 +337,7 @@ void make_2d_img_view( VkDevice dev,
             .layerCount       = 1,
         },
     };
-    exit_if( vkCreateImageView(dev, &info, nullptr, ret) );
+    exit_if( vkCreateImageView(dev, &info, NULL, ret) );
 }
 
 void init_swap_chain( VkPhysicalDevice physical_device,
@@ -357,7 +357,7 @@ void init_swap_chain( VkPhysicalDevice physical_device,
 
     *extent = clamp_extent(cap, w, h);
 
-    VkSwapchainCreateInfoKHR create_info {
+    VkSwapchainCreateInfoKHR create_info = {
         .sType            = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
         .surface          = surface,
         .minImageCount    = min_images,
@@ -388,12 +388,12 @@ void init_swap_chain( VkPhysicalDevice physical_device,
     else {
         create_info.imageSharingMode      = VK_SHARING_MODE_EXCLUSIVE;
         create_info.queueFamilyIndexCount = 0; // Optional
-        create_info.pQueueFamilyIndices   = nullptr; // Optional
+        create_info.pQueueFamilyIndices   = NULL; // Optional
     }
 
-    exit_if( vkCreateSwapchainKHR(device, &create_info, nullptr, &chain_) );
+    exit_if( vkCreateSwapchainKHR(device, &create_info, NULL, &chain_) );
 
-    vkGetSwapchainImagesKHR(device, chain_, &n_chain_images_, nullptr);
+    vkGetSwapchainImagesKHR(device, chain_, &n_chain_images_, NULL);
 
     dbg(" requested %u images. got %u\n", min_images, n_chain_images_);
 
@@ -418,7 +418,7 @@ void init_chain_views( VkDevice dev,
 void init_renderpass(VkDevice dev, VkRenderPass *render_pass) {
     dbg("init_renderpass\n");
 
-    VkAttachmentDescription color_attachment {
+    VkAttachmentDescription color_attachment = {
         .format         = IMG_FORMAT,
         .samples        = VK_SAMPLE_COUNT_1_BIT,
         .loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR,
@@ -429,12 +429,12 @@ void init_renderpass(VkDevice dev, VkRenderPass *render_pass) {
         .finalLayout    = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
     };
 
-    VkAttachmentReference color_attachment_ref {
+    VkAttachmentReference color_attachment_ref = {
         .attachment    = 0,
         .layout        = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
     };
 
-    VkAttachmentDescription depth_attachment {
+    VkAttachmentDescription depth_attachment = {
         .format         = DEPTH_IMG_FORMAT,
         .samples        = VK_SAMPLE_COUNT_1_BIT,
         .loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR,
@@ -445,12 +445,12 @@ void init_renderpass(VkDevice dev, VkRenderPass *render_pass) {
         .finalLayout    = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
     };
 
-    VkAttachmentReference  depth_attachment_ref { // fuck camel
+    VkAttachmentReference  depth_attachment_ref = { // fuck camel
         .attachment = 1,
         .layout     = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
     };
 
-    VkSubpassDescription subpass {
+    VkSubpassDescription subpass = {
         .pipelineBindPoint       = VK_PIPELINE_BIND_POINT_GRAPHICS,
         .colorAttachmentCount    = 1,     ///  ->  shader
         .pColorAttachments       = &color_attachment_ref,
@@ -459,7 +459,7 @@ void init_renderpass(VkDevice dev, VkRenderPass *render_pass) {
 
     /// fuck the subpass dependency is probably not needed. see
     /// https://www.reddit.com/r/vulkan/comments/701qqz/vk_subpass_external_presentation_question/
-    VkSubpassDependency dependency {
+    VkSubpassDependency dependency = {
         .srcSubpass    = VK_SUBPASS_EXTERNAL,
         .dstSubpass    = 0,
         .srcStageMask  = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
@@ -473,7 +473,7 @@ void init_renderpass(VkDevice dev, VkRenderPass *render_pass) {
 
     VkAttachmentDescription attachments[2] = {color_attachment, depth_attachment};
 
-    VkRenderPassCreateInfo pass_info{
+    VkRenderPassCreateInfo pass_info = {
         .sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
         .attachmentCount = arrlen(attachments),
         .pAttachments    = attachments,
@@ -483,19 +483,19 @@ void init_renderpass(VkDevice dev, VkRenderPass *render_pass) {
         .pDependencies   = &dependency,
     };
 
-    exit_if( vkCreateRenderPass(dev, &pass_info, nullptr, render_pass) );
+    exit_if( vkCreateRenderPass(dev, &pass_info, NULL, render_pass) );
 }
 
 void init_pipeline_layout( VkDevice dev,
                            VkDescriptorSetLayout descriptor_set_layout,
                            VkPipelineLayout *pipe_layout )
 {
-    VkPipelineLayoutCreateInfo layout_info {
+    VkPipelineLayoutCreateInfo layout_info = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
         .setLayoutCount         = 1,
         .pSetLayouts            = &descriptor_set_layout,
     };
-    exit_if( vkCreatePipelineLayout(dev, &layout_info, nullptr, pipe_layout) );
+    exit_if( vkCreatePipelineLayout(dev, &layout_info, NULL, pipe_layout) );
 }
 
 void init_pipeline( VkDevice dev,
@@ -507,15 +507,15 @@ void init_pipeline( VkDevice dev,
     VkShaderModule vert = load_shader(dev, "vert.spv");
     VkShaderModule frag = load_shader(dev, "frag.spv");
 
-    VkPipelineShaderStageCreateInfo vert_info {
+    VkPipelineShaderStageCreateInfo vert_info = {
         .sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
         .stage  = VK_SHADER_STAGE_VERTEX_BIT,
         .module = vert,
         .pName  = "main",
-        .pSpecializationInfo = nullptr, // shader constants
+        .pSpecializationInfo = NULL, // shader constants
     };
 
-    VkPipelineShaderStageCreateInfo frag_info {
+    VkPipelineShaderStageCreateInfo frag_info = {
         .sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
         .stage  = VK_SHADER_STAGE_FRAGMENT_BIT,
         .module = frag,
@@ -527,7 +527,7 @@ void init_pipeline( VkDevice dev,
     VkVertexInputBindingDescription bind_descriptions[] =
         {vertex_bind_description, normal_bind_description, uv_bind_description};
 
-    VkPipelineVertexInputStateCreateInfo vert_input_info {
+    VkPipelineVertexInputStateCreateInfo vert_input_info = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
         .vertexBindingDescriptionCount   = arrlen(bind_descriptions),
         .pVertexBindingDescriptions      = bind_descriptions,
@@ -535,13 +535,13 @@ void init_pipeline( VkDevice dev,
         .pVertexAttributeDescriptions    = attribute_description,
     };
 
-    VkPipelineInputAssemblyStateCreateInfo assembly_info {
+    VkPipelineInputAssemblyStateCreateInfo assembly_info = {
         .sType    = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
         .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
         .primitiveRestartEnable = VK_FALSE,
     };
 
-    VkViewport viewport { /// has to be reflected in perspective matrix
+    VkViewport viewport = { /// has to be reflected in perspective matrix
         .x = 0.0f,
         .y = 0.0f,
         .width  = (float)  extent.width,
@@ -550,9 +550,9 @@ void init_pipeline( VkDevice dev,
         .maxDepth = 1.0f, // fuck: would z in [-1, 0] give better float distribution?
     };
 
-    VkRect2D scissor { .offset = {0, 0}, .extent = extent };
+    VkRect2D scissor = { .offset = {0, 0}, .extent = extent };
 
-    VkPipelineViewportStateCreateInfo viewport_info {
+    VkPipelineViewportStateCreateInfo viewport_info = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
         .viewportCount = 1,
         .pViewports    = &viewport,
@@ -560,17 +560,17 @@ void init_pipeline( VkDevice dev,
         .pScissors     = &scissor,
     };
 
-    VkPipelineMultisampleStateCreateInfo multisample_info { // fuck const
+    VkPipelineMultisampleStateCreateInfo multisample_info = { // fuck const
         .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
         .rasterizationSamples  = VK_SAMPLE_COUNT_1_BIT,  //// fuck we are not doing multisampling
         .sampleShadingEnable   = VK_FALSE,               //// fuck we are not doing multisampling
         .minSampleShading      = 1.0f, // Optional
-        .pSampleMask           = nullptr, // Optional
+        .pSampleMask           = NULL, // Optional
         .alphaToCoverageEnable = VK_FALSE, // Optional
         .alphaToOneEnable      = VK_FALSE, // Optional
     };
     
-    VkPipelineColorBlendAttachmentState blend_attachment_info {
+    VkPipelineColorBlendAttachmentState blend_attachment_info = {
         .blendEnable    = VK_FALSE,
         .colorWriteMask =   VK_COLOR_COMPONENT_R_BIT  
                           | VK_COLOR_COMPONENT_G_BIT 
@@ -579,13 +579,13 @@ void init_pipeline( VkDevice dev,
     };
     VkPipelineColorBlendAttachmentState att_states[1] = { blend_attachment_info };
 
-    VkPipelineColorBlendStateCreateInfo blend_info {
+    VkPipelineColorBlendStateCreateInfo blend_info = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
         .attachmentCount = 1,
         .pAttachments = att_states,
     };
 
-    VkPipelineDepthStencilStateCreateInfo depths_stencil_info { // fuck const
+    VkPipelineDepthStencilStateCreateInfo depths_stencil_info = { // fuck const
         .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
         .depthTestEnable       = VK_TRUE,
         .depthWriteEnable      = VK_TRUE,
@@ -602,7 +602,7 @@ void init_pipeline( VkDevice dev,
     //         .pDynamicStates    = dynamic_state,
     //     };
 
-    VkPipelineRasterizationStateCreateInfo raster_info {
+    VkPipelineRasterizationStateCreateInfo raster_info = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
         .depthClampEnable         = VK_FALSE,
         .rasterizerDiscardEnable  = VK_FALSE,
@@ -619,7 +619,7 @@ void init_pipeline( VkDevice dev,
         .lineWidth                = 1.0f,
     };
 
-    VkGraphicsPipelineCreateInfo pipe_info {
+    VkGraphicsPipelineCreateInfo pipe_info = {
         .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
         .stageCount          = arrlen(shader_stages),
         .pStages             = shader_stages,
@@ -631,7 +631,7 @@ void init_pipeline( VkDevice dev,
         .pDepthStencilState  = &depths_stencil_info,
         .pColorBlendState    = &blend_info,
         // .pDynamicState       = &dynamic_state_info, /// fuck consider using it for eg viewport
-        .pDynamicState       = nullptr,
+        .pDynamicState       = NULL,
         .layout              = pipe_layout,
         .renderPass          = render_pass,
         .subpass             = 0,
@@ -642,8 +642,8 @@ void init_pipeline( VkDevice dev,
     exit_if(
         vkCreateGraphicsPipelines(dev, pipe_cache, 1, &pipe_info, NULL, pipe) );
 
-    vkDestroyShaderModule(dev, frag, nullptr);
-    vkDestroyShaderModule(dev, vert, nullptr);
+    vkDestroyShaderModule(dev, frag, NULL);
+    vkDestroyShaderModule(dev, vert, NULL);
 }
 
 void init_frambuffers( VkDevice      dev,         
@@ -655,7 +655,7 @@ void init_frambuffers( VkDevice      dev,
     for (size_t i = 0; i < n_views; ++i) {
         VkImageView attachments[] = { chain_views[i], depth_img_view };
 
-        VkFramebufferCreateInfo fb_info{
+        VkFramebufferCreateInfo fb_info = {
             .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
                 .renderPass      = render_pass,
                 .attachmentCount = arrlen(attachments), // NOLINT
@@ -666,7 +666,7 @@ void init_frambuffers( VkDevice      dev,
         };
 
         exit_if(
-            vkCreateFramebuffer(dev, &fb_info, nullptr, &framebuffers[i]) );
+            vkCreateFramebuffer(dev, &fb_info, NULL, &framebuffers[i]) );
     };
 }
 
@@ -675,12 +675,12 @@ void init_cmdpool( VkDevice dev,
                    VkCommandPool   *cmdpool )
 {
     dbg("init_cmdpool\n");
-    VkCommandPoolCreateInfo pool_info{
+    VkCommandPoolCreateInfo pool_info = {
         .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
         .flags = 0, /// hier Optional 
         .queueFamilyIndex = q_family_indices_[graphics],
     };
-    exit_if ( vkCreateCommandPool(dev, &pool_info, nullptr, cmdpool) );
+    exit_if ( vkCreateCommandPool(dev, &pool_info, NULL, cmdpool) );
 }
 
 void init_cmdbuffers( VkDevice dev, 
@@ -688,7 +688,7 @@ void init_cmdbuffers( VkDevice dev,
                       VkCommandPool    cmdpool,
                       VkCommandBuffer *cmdbufs )
 {
-    VkCommandBufferAllocateInfo alloc_info {
+    VkCommandBufferAllocateInfo alloc_info = {
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
         .commandPool        = cmdpool,
         .level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
@@ -714,7 +714,7 @@ void record_cmdbuffers(
 {
     dbg("record_cmdbuffers()\n");
     for (size_t ci = 0; ci < n_buffers; ci++) {
-        VkCommandBufferBeginInfo begin_info{};
+        VkCommandBufferBeginInfo begin_info = {};
         begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
         exit_if( vkBeginCommandBuffer(cmdbufs[ci], &begin_info) );
@@ -724,7 +724,7 @@ void record_cmdbuffers(
             { .depthStencil = {1.0f, 0}           }, //fuck?
         };
 
-        VkRenderPassBeginInfo pass_begin_info {
+        VkRenderPassBeginInfo pass_begin_info = {
             .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
             .renderPass      = render_pass,
             .framebuffer     = framebuffers[ci],
@@ -788,19 +788,19 @@ void make_depth_image( VkDevice dev, VkExtent2D extent,
 }
 
 void init_semaphores(VkDevice dev) {
-    VkSemaphoreCreateInfo sinfo { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
+    VkSemaphoreCreateInfo sinfo = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
 
-    VkFenceCreateInfo finfo {
+    VkFenceCreateInfo finfo = {
         .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
         .flags = VK_FENCE_CREATE_SIGNALED_BIT,
     };
 
     for (int i=0; i<N_FLYING_FRAMES; i++) {
     ///fuck globals
-        exit_if(vkCreateSemaphore(dev, &sinfo, nullptr, &image_available_[i]));
-        exit_if(vkCreateSemaphore(dev, &sinfo, nullptr, &render_finished_[i]));
+        exit_if(vkCreateSemaphore(dev, &sinfo, NULL, &image_available_[i]));
+        exit_if(vkCreateSemaphore(dev, &sinfo, NULL, &render_finished_[i]));
 
-        exit_if(vkCreateFence(dev, &finfo, nullptr, &frame_fence_[i]));
+        exit_if(vkCreateFence(dev, &finfo, NULL, &frame_fence_[i]));
     }
 
     ///fuck globals
@@ -833,20 +833,20 @@ void init_descriptor_pool( VkDevice dev, uint32_t n,
 {
     _assert(n != -1);
 
-    VkDescriptorPoolSize pool_size[2] {
+    VkDescriptorPoolSize pool_size[2] = {
 //         { .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,         .descriptorCount = n, },
         { .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, .descriptorCount = n, },
         { .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = n, }
     };
 
-    VkDescriptorPoolCreateInfo info{
+    VkDescriptorPoolCreateInfo info = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
         .maxSets       = n,
         .poolSizeCount = arrlen(pool_size),
         .pPoolSizes    = pool_size,
     };
 
-    exit_if( vkCreateDescriptorPool(dev, &info, nullptr, pool) );
+    exit_if( vkCreateDescriptorPool(dev, &info, NULL, pool) );
 }
 
 void init_descriptor_sets( VkDevice              dev,
@@ -865,7 +865,7 @@ void init_descriptor_sets( VkDevice              dev,
     for (int i=0; i < n_layouts; ++i)
         layouts[i] = descriptor_set_layout;
 
-    VkDescriptorSetAllocateInfo info{
+    VkDescriptorSetAllocateInfo info = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
         .descriptorPool     = descriptor_pool,
         .descriptorSetCount = n_layouts,
@@ -875,20 +875,20 @@ void init_descriptor_sets( VkDevice              dev,
     exit_if( vkAllocateDescriptorSets(dev, &info, descriptor_sets) );
 
     for (int i=0; i < n_layouts; ++i) {
-        VkDescriptorBufferInfo buffer_info {
+        VkDescriptorBufferInfo buffer_info = {
             .buffer = uniform_bufs[i],
             .offset = 0,
 //             .range  = n_meshes_*sizeof(UBO), //fuck global, maybe fuck uninitialized
             .range  = sizeof(UBO), //fuck global, maybe fuck uninitialized
         };
 
-        VkDescriptorImageInfo image_info{
+        VkDescriptorImageInfo image_info = {
             .sampler     = sampler,
             .imageView   = img_view,
             .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
         };
 
-        VkWriteDescriptorSet write_sets[2] {
+        VkWriteDescriptorSet write_sets[2] = {
           { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
             .dstSet           = descriptor_sets[i],
             .dstBinding       = 0,
@@ -908,14 +908,14 @@ void init_descriptor_sets( VkDevice              dev,
           }
         };
 
-        vkUpdateDescriptorSets(dev, arrlen(write_sets), write_sets, 0, nullptr);
+        vkUpdateDescriptorSets(dev, arrlen(write_sets), write_sets, 0, NULL);
     }
 }
 
 /// fuck move to util or scrp
 /// used in staging
 VkCommandBuffer beginSingleTimeCommands(VkDevice dev, VkCommandPool cmdpool) {
-    VkCommandBufferAllocateInfo allocInfo {
+    VkCommandBufferAllocateInfo allocInfo = {
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
         .commandPool        = cmdpool,
         .level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
@@ -925,7 +925,7 @@ VkCommandBuffer beginSingleTimeCommands(VkDevice dev, VkCommandPool cmdpool) {
     VkCommandBuffer cmdbuf;
     vkAllocateCommandBuffers(dev, &allocInfo, &cmdbuf);
 
-    VkCommandBufferBeginInfo beginInfo{
+    VkCommandBufferBeginInfo beginInfo = {
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
         .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
     };
@@ -941,7 +941,7 @@ void endSingleTimeCommands( VkDevice dev, VkQueue q,
 {
     vkEndCommandBuffer(cmdbuf);
 
-    VkSubmitInfo submitInfo{};
+    VkSubmitInfo submitInfo = {};
     submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     submitInfo.commandBufferCount = 1;
     submitInfo.pCommandBuffers = &cmdbuf;
@@ -956,7 +956,7 @@ void endSingleTimeCommands( VkDevice dev, VkQueue q,
 void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout) {
     VkCommandBuffer commandBuffer = beginSingleTimeCommands(device_, cmdpool_);
 
-    VkImageMemoryBarrier barrier{};
+    VkImageMemoryBarrier barrier = {};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
     barrier.oldLayout = oldLayout;
     barrier.newLayout = newLayout;
@@ -1001,8 +1001,8 @@ void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayo
     vkCmdPipelineBarrier( commandBuffer,
             sourceStage, destinationStage,
             0,
-            0, nullptr,
-            0, nullptr,
+            0, NULL,
+            0, NULL,
             1, &barrier );
 
     endSingleTimeCommands(device_, graphics_queue_, cmdpool_, commandBuffer);
@@ -1074,14 +1074,14 @@ void createTextureImage(VkDevice dev) {
 //     copyBufferToImage(stagingBuffer, textureImage, static_cast<uint32_t>(texWidth), static_cast<uint32_t>(texHeight));
 //     transitionImageLayout(texture_image_, VK_FORMAT_R8G8B8A8_SRGB,
 //                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-//     vkDestroyBuffer(device, stagingBuffer, nullptr);
-//     vkFreeMemory(device, stagingBufferMemory, nullptr);
+//     vkDestroyBuffer(device, stagingBuffer, NULL);
+//     vkFreeMemory(device, stagingBufferMemory, NULL);
 
 }
 
 /// fuck camel
 void createTextureSampler(VkDevice dev, VkSampler *sampler) {
-    VkSamplerCreateInfo samplerInfo {
+    VkSamplerCreateInfo samplerInfo = {
         .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
 //         .magFilter               = VK_FILTER_LINEAR,
 //         .minFilter               = VK_FILTER_LINEAR,
@@ -1107,25 +1107,25 @@ void createTextureSampler(VkDevice dev, VkSampler *sampler) {
         .unnormalizedCoordinates = VK_FALSE,
     };
 
-    exit_if( vkCreateSampler(dev, &samplerInfo, nullptr, sampler) );
+    exit_if( vkCreateSampler(dev, &samplerInfo, NULL, sampler) );
 }
 
 void clean_swapchain() {
     vkDeviceWaitIdle(device_);
 
-    vkDestroyImageView(device_, depthImageView, nullptr);
-    vkDestroyImage(device_, depthImage, nullptr);
-    vkFreeMemory(device_, depthImageMemory, nullptr);
+    vkDestroyImageView(device_, depthImageView, NULL);
+    vkDestroyImage(device_, depthImage, NULL);
+    vkFreeMemory(device_, depthImageMemory, NULL);
 
     for (int i=0; i < n_chain_images_; i++)
-        vkDestroyFramebuffer(device_, framebuffers_[i], nullptr);
+        vkDestroyFramebuffer(device_, framebuffers_[i], NULL);
 
-    vkDestroyPipeline(device_, pipe_, nullptr);
+    vkDestroyPipeline(device_, pipe_, NULL);
 
     for (int i=0; i < n_chain_images_; i++)
-        vkDestroyImageView(device_, chain_views_[i], nullptr);
+        vkDestroyImageView(device_, chain_views_[i], NULL);
 
-    vkDestroySwapchainKHR(device_, chain_, nullptr);
+    vkDestroySwapchainKHR(device_, chain_, NULL);
 }
 
 void vulkan_cleanup() {
@@ -1133,49 +1133,50 @@ void vulkan_cleanup() {
     vkDeviceWaitIdle(device_);
 
     for (size_t i = 0; i < N_FLYING_FRAMES; ++i) {
-        vkDestroySemaphore(device_, render_finished_[i], nullptr);
-        vkDestroySemaphore(device_, image_available_[i], nullptr);
-        vkDestroyFence(device_, frame_fence_[i], nullptr);
+        vkDestroySemaphore(device_, render_finished_[i], NULL);
+        vkDestroySemaphore(device_, image_available_[i], NULL);
+        vkDestroyFence(device_, frame_fence_[i], NULL);
     }
 
     vkFreeCommandBuffers(device_, cmdpool_, n_chain_images_, cmdbuffers_);
-    vkDestroyCommandPool(device_, cmdpool_, nullptr);
+    vkDestroyCommandPool(device_, cmdpool_, NULL);
 
     clean_swapchain();
 
-    vkDestroySampler(device_, texture_sampler_, nullptr);
-    vkDestroyImage(device_, texture_image_, nullptr);
-    vkFreeMemory(device_, texture_image_mem_, nullptr);
-    vkDestroyImageView(device_, texture_image_view_, nullptr);
+    vkDestroySampler(device_, texture_sampler_, NULL);
+    vkDestroyImage(device_, texture_image_, NULL);
+    vkFreeMemory(device_, texture_image_mem_, NULL);
+    vkDestroyImageView(device_, texture_image_view_, NULL);
 
-    vkDestroyDescriptorSetLayout(device_, descriptor_set_layout_, nullptr);
-    vkDestroyPipelineLayout(device_, pipe_layout_, nullptr);
+    vkDestroyDescriptorSetLayout(device_, descriptor_set_layout_, NULL);
+    vkDestroyPipelineLayout(device_, pipe_layout_, NULL);
 
-    vkDestroyBuffer(device_, vertex_buf_, nullptr);
-    vkFreeMemory(device_, vertex_buf_mem_, nullptr);
+    vkDestroyBuffer(device_, vertex_buf_, NULL);
+    vkFreeMemory(device_, vertex_buf_mem_, NULL);
 
-    vkDestroyBuffer(device_, vertex_idx_buf_, nullptr);
-    vkFreeMemory(device_, vertex_idx_buf_mem_, nullptr);
+    vkDestroyBuffer(device_, vertex_idx_buf_, NULL);
+    vkFreeMemory(device_, vertex_idx_buf_mem_, NULL);
 
     for (size_t i = 0; i < n_chain_images_; ++i) {
-        vkDestroyBuffer(device_, uniform_bufs_[i], nullptr);
-        vkFreeMemory(device_, uniform_bufs_mem_[i], nullptr);
+        vkDestroyBuffer(device_, uniform_bufs_[i], NULL);
+        vkFreeMemory(device_, uniform_bufs_mem_[i], NULL);
     }
-    vkDestroyDescriptorPool(device_, descriptor_pool_, nullptr);
+    vkDestroyDescriptorPool(device_, descriptor_pool_, NULL);
 
-    vkDestroyRenderPass(device_, render_pass_, nullptr);
+    vkDestroyRenderPass(device_, render_pass_, NULL);
 
     // fuck where does that go?
     //     vkDestroyPipelineCache(__device, pipe_cache_, NULL);
 
-    vkDestroySurfaceKHR(instance_, surface_, nullptr);
-    vkDestroyDevice(device_, nullptr);
+    vkDestroySurfaceKHR(instance_, surface_, NULL);
+    vkDestroyDevice(device_, NULL);
 
-    auto f = (PFN_vkDestroyDebugUtilsMessengerEXT) vkGetInstanceProcAddr(instance_,
+    PFN_vkDestroyDebugUtilsMessengerEXT
+    f = (PFN_vkDestroyDebugUtilsMessengerEXT) vkGetInstanceProcAddr(instance_,
                                                                          "vkDestroyDebugUtilsMessengerEXT");
-    if (f != nullptr) f(instance_, debug_messenger_, nullptr);
+    if (f != NULL) f(instance_, debug_messenger_, NULL);
 
-    vkDestroyInstance(instance_, nullptr);
+    vkDestroyInstance(instance_, NULL);
 }
 
 /// creates swap chain images, views and everything that depends 
@@ -1186,7 +1187,7 @@ void vulkan_cleanup() {
 /// fuck make return values explicit!
 static
 void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
-    bool first_run = chain_ == nullptr;
+    int first_run = chain_ == NULL;
     dbg("reinit_chain_and_dependencies()\n first_run %d", first_run);
 
     if (!first_run) clean_swapchain();
@@ -1254,7 +1255,7 @@ void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
 void init_descriptor_set_layout( VkDevice dev,
                                  VkDescriptorSetLayout *descriptor_set_layout )
 {
-    VkDescriptorSetLayoutBinding ubo_layout_binding {
+    VkDescriptorSetLayoutBinding ubo_layout_binding = {
         .binding = 0,
 //         .descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
         .descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
@@ -1262,23 +1263,23 @@ void init_descriptor_set_layout( VkDevice dev,
         .stageFlags      = VK_SHADER_STAGE_VERTEX_BIT,
     };
 
-    VkDescriptorSetLayoutBinding sampler_layout_binding {
+    VkDescriptorSetLayoutBinding sampler_layout_binding = {
         .binding            = 1,
         .descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
         .descriptorCount    = 1,
         .stageFlags         = VK_SHADER_STAGE_FRAGMENT_BIT,
-        .pImmutableSamplers = nullptr,
+        .pImmutableSamplers = NULL,
     };
 
     VkDescriptorSetLayoutBinding bindings[2] = {ubo_layout_binding, sampler_layout_binding};
 
-    VkDescriptorSetLayoutCreateInfo layout_info {
+    VkDescriptorSetLayoutCreateInfo layout_info = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
         .bindingCount = arrlen(bindings),
         .pBindings    = bindings,
     };
 
-    exit_if( vkCreateDescriptorSetLayout(dev, &layout_info, nullptr, descriptor_set_layout) );
+    exit_if( vkCreateDescriptorSetLayout(dev, &layout_info, NULL, descriptor_set_layout) );
 }
 
 /// also maps the allocated memory to vertex_ptr and vertex_idx_ptr respectively
@@ -1307,7 +1308,7 @@ void alloc_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
 }
 
 void init_rendering( GLFWwindow* window,
-                     bool enable_validation,
+                     int enable_validation,
                      const Ui_State *ui_state, // fuck isn't that const?
                      const Universe *u
                      )
@@ -1450,7 +1451,7 @@ void draw(const Universe *u) {
     VkSemaphore signal_semaphores[1] = { render_finished_[frame_] };
 
     ///FUCK fuck search for waitStages[] in tutorial
-    VkSubmitInfo submit_info {
+    VkSubmitInfo submit_info = {
         .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
         .waitSemaphoreCount   = arrlen(wait_semaphores), // NOLINT
         .pWaitSemaphores      = wait_semaphores,
@@ -1466,7 +1467,7 @@ void draw(const Universe *u) {
     exit_if( vkQueueSubmit(graphics_queue_, 1, &submit_info, frame_fence_[frame_]) );
 
     VkSwapchainKHR chains[1] = {chain_};
-    VkPresentInfoKHR present_info {
+    VkPresentInfoKHR present_info = {
         .sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
         .waitSemaphoreCount = arrlen(signal_semaphores), // NOLINT
         .pWaitSemaphores    = signal_semaphores,

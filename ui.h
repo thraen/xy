@@ -23,7 +23,7 @@ typedef struct Ui_State {
 
 static
 void init_ui_state(Ui_State *ui) {
-    *ui = {
+    *ui = (Ui_State) {
         .not_quit    = 1,
         .mouse_mode  = 0,
         .throttle    = 0.0,
