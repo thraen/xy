@@ -209,11 +209,14 @@ static VkDeviceMemory vertex_idx_buf_mem_;
 int n_meshes_;
 Mesh meshes_[MAX_MESHES]; ///fuck malloc //fuck this must be synced with universe
 
+#include "testvertices.h"
+
 /// fuck move to gltf bla
 void load_meshes( int *nms, Mesh *meshes,
                   char *vertex_ptr, char *vertex_idx_ptr )
 {
     char *vertices; char *vertex_indices; char *normals; char *uvs;
+    int nv, nvi;
 
     const char *files[] = {
         "models/0_tetraeder.glb",
@@ -237,7 +240,8 @@ void load_meshes( int *nms, Mesh *meshes,
     for (int i=0; i<arrlen(files); i++, m++) {
         const char *fn = files[i];
 
-        int nv, nvi;
+        /// fuck this loads into opaque static memory, returned pointers are
+        /// only valid until the function is called again
         load_model( fn,
                     &nv,  &vertices, &normals, &uvs,
                     &nvi, &vertex_indices );
@@ -246,22 +250,20 @@ void load_meshes( int *nms, Mesh *meshes,
         memcpy(pn, normals,  nv*sizeof(*pn));
         memcpy(pu, uvs,      nv*sizeof(*pu));
 
-        pv += nv; pn += nv; pu += nv;
+        memcpy(pvi, vertex_indices, nvi*sizeof(*pvi)); ///fucko do not write sizeof(type)
 
         m->n_vertices = nv;
-
-        memcpy(pvi, vertex_indices, nvi*sizeof(*pvi)); ///fucko do not write sizeof(type)
         m->n_vertex_indices = nvi;
-        pvi += nvi;
-
         m->vertex_offset = akk_v;
         m->first_index   = akk_vi;
+
+        pv += nv; pn += nv; pu += nv;
+        pvi += nvi;
 
         akk_v  += nv;
         akk_vi += nvi;
     }
 
-// #include "testvertices.h"
 //     *nv=arrlen(vertices__);
 //     *vertices = vertices__;
 //     *nvi = arrlen(vertex_indices__);
