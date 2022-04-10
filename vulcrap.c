@@ -287,6 +287,34 @@ void load_meshes( int *nms, Mesh *meshes,
     pvi += nvi;
     akk_v  += nv;
     akk_vi += nvi;
+
+
+    /// fuck test
+
+    nv  = arrlen(testquad_vertices);
+    nvi = arrlen(testquad_vertex_indices);
+    vertex_indices = (char *) testquad_vertex_indices;
+    vertices = (char *) testquad_vertices;
+    normals  = (char *) testquad_vertex_colours;
+    uvs      = (char *) testquad_uvs;
+
+    memcpy(pv, vertices, nv*sizeof(*pv));
+    memcpy(pn, normals,  nv*sizeof(*pn));
+    memcpy(pu, uvs,      nv*sizeof(*pu));
+    memcpy(pvi, vertex_indices, nvi*sizeof(*pvi)); ///fucko do not write sizeof(type)
+
+    (*nms)++; assert(*nms < MAX_MESHES);
+
+    m->n_vertices = nv;
+    m->n_vertex_indices = nvi;
+    m->vertex_offset = akk_v;
+    m->first_index   = akk_vi;
+
+    pv += nv; pn += nv; pu += nv;
+    pvi += nvi;
+    akk_v  += nv;
+    akk_vi += nvi;
+
 }
 
 /// fuck globals
@@ -616,8 +644,8 @@ void init_pipeline( VkDevice dev,
         .rasterizerDiscardEnable  = VK_FALSE,
         .polygonMode              = VK_POLYGON_MODE_FILL, //  here
 //         .polygonMode              = VK_POLYGON_MODE_LINE, //  here
-        .cullMode                 = VK_CULL_MODE_BACK_BIT,
-//         .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
+//         .cullMode                 = VK_CULL_MODE_BACK_BIT,
+        .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
 //         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE, /// fuck why doens't that make a difference?
         .depthBiasEnable          = VK_FALSE,
@@ -1381,37 +1409,51 @@ void update_uniforms(const Universe *u, uint32_t img) {
         double t = glfwGetTime();
 
         load_translation(tit->x, ubo.M);
-        ubo.M[0][0] *= 0.035; /// fuck! make scale somewhere
-        ubo.M[1][1] *= 0.035;
-        ubo.M[2][2] *= 0.035;
+//         ubo.M[0][0] *= 0.035; /// fuck! make scale somewhere
+//         ubo.M[1][1] *= 0.035;
+//         ubo.M[2][2] *= 0.035;
 
-//         quaternion qrotx;
-//         eulerquat(2.0*t, 1.0, 0.0, 0.0, qrotx);
-//         quatrot_mat4(qrotx, ubo.M, ubo.M);
+//         ubo.M[3][3] += 0.002*t; // fuck test
+//         ubo.M[3][3] -= 0.02*t; // fuck test
 
         quatrot_mat4(tit->ori, ubo.M, ubo.M);
+//         quatrot_mat4(ui_->camera_ori, ubo.M, ubo.M); //fuck tmp
         
         //// Camera
 
         mat4 Vt1; load_translation(ui_->camera_pos, Vt1);
+        float *trans = Vt1[3];
+        trans[0] = -ui_->camera_pos[0]; // fuck make a negate-copy
+        trans[1] = -ui_->camera_pos[1];
+        trans[2] = -ui_->camera_pos[2];
 
         load_id4(ubo.V);
-        quatrot_mat4(ui_->camera_ori, ubo.V, ubo.V);
+        quaternion inv_ori; memcpy(inv_ori, ui_->camera_ori, sizeof(inv_ori));
+        invert_unit_quat(inv_ori);
+        quatrot_mat4(inv_ori, ubo.V, ubo.V);
+
+//         dbg("    ori");printvec4r(ui_->camera_ori);  endl;
+//         dbg("inv ori");printvec4r(inv_ori);  endl;
+
+//         setvec3(0, 0, 3.5, trans);
 
         mul_m44__(ubo.V, Vt1, ubo.V);
+//         mul_m44__(Vt1, ubo.V, ubo.V);
 
+//         dbg("transv ");
+//         printvec3r(trans); endl;
 
         ///// Perspective
 
         /// this can be global
         float aspect_ratio = extent_.width/(float) extent_.height;
+
+        ///fuck! oh man. clip near is still wrong. it's really wrong
         load_perspective(aspect_ratio, 0.11f, 100.0f, ubo.P);
+//         load_perspective(aspect_ratio, 0.51f, 100.0f, ubo.P);
+//         printmat4(ubo.M); endl;
 
-//         load_id4(ubo.M); //// fuck
-//         load_id4(ubo.V); //// fuck
-//         load_id4(ubo.P); //// fuck
-
-        mat4 PVM;  load_zero4(PVM);
+        mat4 PVM;//  load_zero4(PVM);
         mul_m44__(ubo.P, ubo.V, PVM);
         mul_m44__(PVM, ubo.M, PVM);
         cpmat4(PVM, ubo.M);

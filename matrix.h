@@ -130,13 +130,20 @@ void mul_quat(const quaternion q, const quaternion p, quaternion dst) {
 }
 
 static inline
-void invert_quat(const quaternion q, quaternion dst) {
+void invert_quat(quaternion q) {
     float a = q[0], b = q[1], c = q[2], d = q[3];
     float norm = 1/(a*a + b*b + c*c + d*d);
-    dst[0] =  a * norm;
-    dst[1] = -b * norm;
-    dst[2] = -c * norm;
-    dst[3] = -d * norm;
+    q[0] *=  norm;
+    q[1] *= -norm;
+    q[2] *= -norm;
+    q[3] *= -norm;
+}
+
+static
+void invert_unit_quat(quaternion q) {
+    q[1] = -q[1];
+    q[2] = -q[2];
+    q[3] = -q[3];
 }
 
 static inline

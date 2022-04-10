@@ -29,12 +29,44 @@ void init_ui_state(Ui_State *ui) {
         .throttle    = 0.0,
         .torque      = {0, 0, 0},
         .tmp         = 0,
-        .camera_pos  = {0, 0, 3.5},
+        .camera_pos  = {0, 0, -3.5},
 //         .camera_ori  = {0.0, 0.0, 0.0, -1.0},
         .camera_ori  = {1.0, 0.0, 0.0, 0.0},
-        .camera_v    = {0.0, 0.0, 0.0}
+//         .camera_v    = {0.0, 0.0, 0.0}
     };
 }
+
+
+    ///fuck unify with ubo.V
+static void blah(Ui_State *ui, float ds, int i) {
+    mat4 tmp;
+    load_id4(tmp);
+    ////fuck we compute all directions, but need only one
+    quatrot_mat4(ui->camera_ori, tmp, tmp);
+
+    ui->camera_pos[0] += tmp[i][0]*ds;
+    ui->camera_pos[1] += tmp[i][1]*ds;
+    ui->camera_pos[2] += tmp[i][2]*ds; /// fuck: forward in z-direction is different than xy
+
+//     ui->camera_pos[i] += ds;
+
+    dbg("\ncam dir\n");
+    printmat4(tmp);
+    dbg("cam pos ");
+    printvec3r(ui->camera_pos);endl;
+}
+
+static
+void blub(Ui_State *ui, float ds) {
+    quaternion qrotz;
+    /// fuck this is in local coordinates.
+    /// it should be in global coordinates
+    eulerquat(ds, 0.0, 0.0, 1.0, qrotz);
+    mul_quat(qrotz, ui->camera_ori, ui->camera_ori);
+//     printvec4r(ui->camera_ori); endl;
+}
+
+
 
 static double last_x_ = -1;
 static double last_y_ = -1;
@@ -61,10 +93,10 @@ void on_mouse_move( GLFWwindow* window,
 
         //// fuck not recreate
         quaternion qrotx;
-        eulerquat(0.001*dx, 0.0, 1.0, 0.0, qrotx);
+        eulerquat(0.001*-dx, 0.0, 1.0, 0.0, qrotx);
 
         quaternion qroty;
-        eulerquat(0.001*-dy, 1.0, 0.0, 0.0, qroty);
+        eulerquat(0.001* dy, 1.0, 0.0, 0.0, qroty);
 
 //         printvec4r(qrotx); endl;
 //         printvec4r(qroty); endl;
@@ -105,7 +137,8 @@ void on_mouse_scroll( GLFWwindow* window,
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
 //     dbg("on_mouse_scroll %f %f", xoffset, yoffset);
-    ui->camera_pos[2] -= yoffset*0.30;
+//     ui->camera_pos[2] -= yoffset*0.30;
+    blah(ui, yoffset*0.30, 2);
 }
 
 static
@@ -132,54 +165,38 @@ void on_mouse_button( GLFWwindow* window,
     }
 }
 
-static void blah(Ui_State *ui, float ds, int i) {
-    mat4 tmp;
-    load_id4(tmp);
-    quatrot_mat4(ui->camera_ori, tmp, tmp);
-
-    printvec4r(ui->camera_ori); endl;
-    printvec3r(ui->camera_pos); endl;
-    printmat4(tmp); endl;
-
-    ui->camera_pos[0] += tmp[i][0]*ds;
-    ui->camera_pos[1] += tmp[i][1]*ds;
-    ui->camera_pos[2] -= tmp[i][2]*ds; /// fuck: forward in z-direction is different than xy
-
-    printvec3r(ui->camera_pos); endl;
-}
-
-static void blub(Ui_State *ui, float ds) {
-    quaternion qrotz;
-    eulerquat(ds, 0.0, 0.0, 1.0, qrotz);
-    mul_quat(qrotz, ui->camera_ori, ui->camera_ori);
-    printvec4r(ui->camera_ori); endl;
-}
 
 static
 void on_key( GLFWwindow* window,
              int key, int scancode, int action, int mods )
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
-    if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
+    if ((key == GLFW_KEY_Q || key == GLFW_KEY_ESCAPE) && action == GLFW_PRESS)
         ui->not_quit = 0;
         
     ui->camera_v[2]= 0;
-    if (key == GLFW_KEY_W && action != GLFW_RELEASE)
+    if (key == GLFW_KEY_E  &&  action != GLFW_RELEASE)
         blah(ui, +0.1, 2);
     else
-    if (key == GLFW_KEY_S && action != GLFW_RELEASE) // NOLINT
+    if (key == GLFW_KEY_D  &&  action != GLFW_RELEASE) // NOLINT
         blah(ui, -0.1, 2);
 
-    if (key == GLFW_KEY_D && action != GLFW_RELEASE) // NOLINT
-        blah(ui, -0.1, 0);
+    if (key == GLFW_KEY_T  &&  action != GLFW_RELEASE) // NOLINT
+        blah(ui, +0.1, 1);
     else
-    if (key == GLFW_KEY_A && action != GLFW_RELEASE)
-        blah(ui, +0.1, 0);
+    if (key == GLFW_KEY_G  &&  action != GLFW_RELEASE)
+        blah(ui, -0.1, 1);
 
-    if (key == GLFW_KEY_Q && action != GLFW_RELEASE) // NOLINT
+    if (key == GLFW_KEY_F  &&  action != GLFW_RELEASE) // NOLINT
+        blah(ui, +0.1, 0);
+    else
+    if (key == GLFW_KEY_S  &&  action != GLFW_RELEASE)
+        blah(ui, -0.1, 0);
+
+    if (key == GLFW_KEY_W  &&  action != GLFW_RELEASE) // NOLINT
         blub(ui, +0.01);
     else
-    if (key == GLFW_KEY_E && action != GLFW_RELEASE)
+    if (key == GLFW_KEY_R  &&  action != GLFW_RELEASE)
         blub(ui, -0.01);
 
 
