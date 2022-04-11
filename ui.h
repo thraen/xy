@@ -86,46 +86,24 @@ void on_mouse_move( GLFWwindow* window,
         double dx = (last_x_ - x); // / (float) ui->w;
         double dy = (last_y_ - y); // / (float) ui->h;
 
-//         if (fabs(dx) < 4) dx = 0;
-//         if (fabs(dy) < 4) dy = 0;
-
-        dbg("delt %4.1f, %4.1f\n", dx, dy);
+//         if (fabs(dx) < 10) dx = 0;
+//         if (fabs(dy) < 10) dy = 0;
+//         dbg("delt %4.1f, %4.1f\n", dx, dy);
 
         //// fuck not recreate
+        vec4 x; setvec4(0, 0, 1, 0, x);
+        conjugate_by(ui->camera_ori, x, x); /// comment this to have fps camera
+
         quaternion qrotx;
-        eulerquat(0.001*-dx, 0.0, 1.0, 0.0, qrotx);
+        eulerquat(0.001*-dx, x[1], x[2], x[3], qrotx);
+        mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
+
+        vec4 y; setvec4(0, 1, 0, 0, y);
+        conjugate_by(ui->camera_ori, y, y);
 
         quaternion qroty;
-        eulerquat(0.001* dy, 1.0, 0.0, 0.0, qroty);
-
-//         printvec4r(qrotx); endl;
-//         printvec4r(qroty); endl;
-        endl;
-//         printvec4r(ui->camera_ori); endl;
-        /// conjugate! not multiply
-
-        /// fuck this is righter.
-
-//         quaternion qroty_;
-//         eulerquat(0.001*-dy, 1.0, 0.0, 0.0, qroty_); endl;
-//         quaternion bla; setvec4(0, 1, 0, 0, bla);
-//         conjugate_by(qrotx, bla, bla);
-//         eulerquat(0.001*-dy, bla[1], bla[2], bla[3], qroty);
-//         printvec4r(qroty);
-//         printvec4r(qroty_);
-//         eulerquat(0.001*dx, 0.0, 1.0, 0.0, qrotx);
-
-        mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
+        eulerquat(0.001* dy, y[1], y[2], y[3], qroty);
         mul_quat(qroty, ui->camera_ori, ui->camera_ori);
-
-//         mul_quat(qrotx, qroty, qroty);
-//         conjugate_by(qroty, ui->camera_ori, ui->camera_ori);
-
-//         //// fuck! it's wronger. 
-//         mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
-//         mul_quat(qroty, ui->camera_ori, ui->camera_ori);
-        
-        printvec4r(ui->camera_ori); endl;
     }
     last_x_ = x;
     last_y_ = y;

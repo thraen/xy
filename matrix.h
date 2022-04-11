@@ -184,7 +184,7 @@ void quatrot_mat4(const quaternion q, mat4 m, mat4 dst) {
     quaternion tmp;
     quaternion tmp2; /// fuck need the tmp?
     for (int j=0; j<3; ++j) {
-        tmp[0] = 0;
+        tmp[0] = 0; /// fuck no! we should operate on the column vectors
         tmp[1] = m[j][0];
         tmp[2] = m[j][1];
         tmp[3] = m[j][2];

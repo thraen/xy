@@ -219,9 +219,9 @@ void load_meshes( int *nms, Mesh *meshes,
     int nv, nvi;
 
     const char *files[] = {
-//         "models/0_tetraeder.glb",
-//         "models/1_iko.glb",
-//         "models/2_cube.glb",
+        "models/0_tetraeder.glb",
+        "models/1_iko.glb",
+        "models/2_cube.glb",
     };
     *nms = arrlen(files); assert(*nms < MAX_MESHES);
 
@@ -291,29 +291,29 @@ void load_meshes( int *nms, Mesh *meshes,
 
     /// fuck test
 
-    nv  = arrlen(testquad_vertices);
-    nvi = arrlen(testquad_vertex_indices);
-    vertex_indices = (char *) testquad_vertex_indices;
-    vertices = (char *) testquad_vertices;
-    normals  = (char *) testquad_vertex_colours;
-    uvs      = (char *) testquad_uvs;
+//     nv  = arrlen(testquad_vertices);
+//     nvi = arrlen(testquad_vertex_indices);
+//     vertex_indices = (char *) testquad_vertex_indices;
+//     vertices = (char *) testquad_vertices;
+//     normals  = (char *) testquad_vertex_colours;
+//     uvs      = (char *) testquad_uvs;
 
-    memcpy(pv, vertices, nv*sizeof(*pv));
-    memcpy(pn, normals,  nv*sizeof(*pn));
-    memcpy(pu, uvs,      nv*sizeof(*pu));
-    memcpy(pvi, vertex_indices, nvi*sizeof(*pvi)); ///fucko do not write sizeof(type)
+//     memcpy(pv, vertices, nv*sizeof(*pv));
+//     memcpy(pn, normals,  nv*sizeof(*pn));
+//     memcpy(pu, uvs,      nv*sizeof(*pu));
+//     memcpy(pvi, vertex_indices, nvi*sizeof(*pvi)); ///fucko do not write sizeof(type)
 
-    (*nms)++; assert(*nms < MAX_MESHES);
+//     (*nms)++; assert(*nms < MAX_MESHES);
 
-    m->n_vertices = nv;
-    m->n_vertex_indices = nvi;
-    m->vertex_offset = akk_v;
-    m->first_index   = akk_vi;
+//     m->n_vertices = nv;
+//     m->n_vertex_indices = nvi;
+//     m->vertex_offset = akk_v;
+//     m->first_index   = akk_vi;
 
-    pv += nv; pn += nv; pu += nv;
-    pvi += nvi;
-    akk_v  += nv;
-    akk_vi += nvi;
+//     pv += nv; pn += nv; pu += nv;
+//     pvi += nvi;
+//     akk_v  += nv;
+//     akk_vi += nvi;
 
 }
 
@@ -1395,7 +1395,7 @@ void init_rendering( GLFWwindow* window,
     init_semaphores(device_);
 }
 
-#include <math.h>
+// #include <math.h> // fuck no need?
 /// fuck camel globals what not
 /// fuck this all is wasteful
 void update_uniforms(const Universe *u, uint32_t img) {
@@ -1409,9 +1409,9 @@ void update_uniforms(const Universe *u, uint32_t img) {
         double t = glfwGetTime();
 
         load_translation(tit->x, ubo.M);
-//         ubo.M[0][0] *= 0.035; /// fuck! make scale somewhere
-//         ubo.M[1][1] *= 0.035;
-//         ubo.M[2][2] *= 0.035;
+        ubo.M[0][0] *= 0.035; /// fuck! make scale somewhere
+        ubo.M[1][1] *= 0.035;
+        ubo.M[2][2] *= 0.035;
 
 //         ubo.M[3][3] += 0.002*t; // fuck test
 //         ubo.M[3][3] -= 0.02*t; // fuck test
@@ -1438,7 +1438,6 @@ void update_uniforms(const Universe *u, uint32_t img) {
 //         setvec3(0, 0, 3.5, trans);
 
         mul_m44__(ubo.V, Vt1, ubo.V);
-//         mul_m44__(Vt1, ubo.V, ubo.V);
 
 //         dbg("transv ");
 //         printvec3r(trans); endl;

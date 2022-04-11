@@ -31,16 +31,16 @@ void init_universe(Universe *u) {
 
     vec3 pos[] = {
         { 0, 0, 0}, /// gravity singularity at 0
-//         { 1, 0, 0},
-//         { 0, 1, 0},
-//         {-1, 0, 0},
-//         { 0,-1, 0},
-//         { 0, 0,-1},
-//         { 0, 0, 1},
-//         {-1, 0,-1},
-//         { 0,-1,-1},
-//         { 0, 0,-1},
-//         { 0, 0, 1},
+        { 1, 0, 0},
+        { 0, 1, 0},
+        {-1, 0, 0},
+        { 0,-1, 0},
+        { 0, 0,-1},
+        { 0, 0, 1},
+        {-1, 0,-1},
+        { 0,-1,-1},
+        { 0, 0,-1},
+        { 0, 0, 1},
     };
     u->n_things = arrlen(pos);
 
@@ -49,7 +49,7 @@ void init_universe(Universe *u) {
     Thing *t = u->things;
     for (int i=0; i < u->n_things; ++i, ++t) {
 //         t->mesh = (i)%4;
-        t->mesh = 0;
+        t->mesh = 3;
         float d = (float) u->n_things;
 
         setvec4(1, 0, 0, 0, t->ori); // fuck why?
