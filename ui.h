@@ -10,7 +10,7 @@ typedef struct Ui_State {
     int w;
     int h;
     int not_quit;
-    int mouse_mode; /// fuck make a enum
+    int mouse_mode; /// fuck enum
 
     float throttle; //fuck, make vec3?
     vec3 torque;
@@ -58,10 +58,15 @@ static void blah(Ui_State *ui, float ds, int i) {
 
 static
 void blub(Ui_State *ui, float ds) {
-    quaternion qrotz;
+
+    vec4 axisz; setvec4(0, 0, 0, 1, axisz);
+    conjugate_by(ui->camera_ori, axisz, axisz); /// comment this to have fps camera
+
     /// fuck this is in local coordinates.
     /// it should be in global coordinates
-    eulerquat(ds, 0.0, 0.0, 1.0, qrotz);
+    quaternion qrotz;
+    eulerquat(ds, axisz[1], axisz[2], axisz[3], qrotz);
+//     eulerquat(ds, 0.0, 0.0, 1.0, qrotz);
     mul_quat(qrotz, ui->camera_ori, ui->camera_ori);
 //     printvec4r(ui->camera_ori); endl;
 }
@@ -90,20 +95,30 @@ void on_mouse_move( GLFWwindow* window,
 //         if (fabs(dy) < 10) dy = 0;
 //         dbg("delt %4.1f, %4.1f\n", dx, dy);
 
+        //// We map 2d dx-mouse movement to rotation around local y-axis and
+        //// apply it to (global) orientation
+        ////  - determine rotation axis: rotate local z
+        ////    by the current global orientation
+        ////  - make momentary movement quaternion from this axis and angle = dx
+        ////  - multiply current orientation with momentary dx-quaternion
+
         //// fuck not recreate
-        vec4 x; setvec4(0, 0, 1, 0, x);
-        conjugate_by(ui->camera_ori, x, x); /// comment this to have fps camera
+        vec4 axisy; setvec4(0, 0, 1, 0, axisy);
+        conjugate_by(ui->camera_ori, axisy, axisy); /// comment this to have fps camera
+
+        quaternion qrotz;
+        eulerquat(0.001*-dx, axisy[1], axisy[2], axisy[3], qrotz);
+        mul_quat(qrotz, ui->camera_ori, ui->camera_ori);
+
+
+        //// like above: map y-mouse movement to rotation around local x-axis
+
+        vec4 axisx; setvec4(0, 1, 0, 0, axisx);
+        conjugate_by(ui->camera_ori, axisx, axisx);
 
         quaternion qrotx;
-        eulerquat(0.001*-dx, x[1], x[2], x[3], qrotx);
+        eulerquat(0.001* dy, axisx[1], axisx[2], axisx[3], qrotx);
         mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
-
-        vec4 y; setvec4(0, 1, 0, 0, y);
-        conjugate_by(ui->camera_ori, y, y);
-
-        quaternion qroty;
-        eulerquat(0.001* dy, y[1], y[2], y[3], qroty);
-        mul_quat(qroty, ui->camera_ori, ui->camera_ori);
     }
     last_x_ = x;
     last_y_ = y;
@@ -172,10 +187,10 @@ void on_key( GLFWwindow* window,
         blah(ui, -0.1, 0);
 
     if (key == GLFW_KEY_W  &&  action != GLFW_RELEASE) // NOLINT
-        blub(ui, +0.01);
+        blub(ui, -0.01);
     else
     if (key == GLFW_KEY_R  &&  action != GLFW_RELEASE)
-        blub(ui, -0.01);
+        blub(ui, +0.01);
 
 
     if (key == GLFW_KEY_SPACE) //NOLINT
