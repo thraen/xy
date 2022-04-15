@@ -17,7 +17,8 @@ int select_present_mode(VkPhysicalDevice device, VkSurfaceKHR surface,
     *ret = VK_PRESENT_MODE_FIFO_KHR;
 
     /// low latency but not so energy efficient
-    VkPresentModeKHR prefered_mode = VK_PRESENT_MODE_MAILBOX_KHR;
+//     VkPresentModeKHR prefered_mode = VK_PRESENT_MODE_MAILBOX_KHR;
+    VkPresentModeKHR prefered_mode = VK_PRESENT_MODE_FIFO_KHR;
 
     VkPresentModeKHR modes[n];
     vkGetPhysicalDeviceSurfacePresentModesKHR(device, surface, &n, modes);

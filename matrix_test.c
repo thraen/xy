@@ -56,7 +56,7 @@ int f1(int i, int j) {
 //     fprintf(stderr, "\n");
 //     mul44__(m, n, res);
 //     mul44_(m, n, res);
-    mul44(m, n, res);
+//     mul44(m, n, res);
 //     printmat4(res);
 //     printm4(res);
 

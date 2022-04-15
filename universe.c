@@ -31,16 +31,16 @@ void init_universe(Universe *u) {
 
     vec3 pos[] = {
         { 0, 0, 0}, /// gravity singularity at 0
-        { 1, 0, 0},
-        { 0, 1, 0},
-        {-1, 0, 0},
-        { 0,-1, 0},
-        { 0, 0,-1},
-        { 0, 0, 1},
-        {-1, 0,-1},
-        { 0,-1,-1},
-        { 0, 0,-1},
-        { 0, 0, 1},
+//         { 1, 0, 0},
+//         { 0, 1, 0},
+//         {-1, 0, 0},
+//         { 0,-1, 0},
+//         { 0, 0,-1},
+//         { 0, 0, 1},
+//         {-1, 0,-1},
+//         { 0,-1,-1},
+//         { 0, 0,-1},
+//         { 0, 0, 1},
     };
     u->n_things = arrlen(pos);
 
@@ -53,27 +53,23 @@ void init_universe(Universe *u) {
         float d = (float) u->n_things;
 
         setvec4(1, 0, 0, 0, t->ori); // fuck why?
-//         setvec4(0, 0, 1, 0, t->ori);
 //         setvec4(0, 1/sqrt(3), 1/sqrt(3), -1/sqrt(3), t->ori);
-
-//         eulerquat(0, 1, 0, 0, t->ori);
-//         eulerquat(d, 0, 1, 0, t->ori);
-//         eulerquat(0, 1/sqrt(3), 1/sqrt(3), 1/sqrt(3), t->ori);
-//         eulerquat(0, 1, 1, -1, t->ori);
         
-        memcpy(t->x, pos[i], sizeof(pos));
+        cpvec3(pos[i], t->x);
 
 //         t->x[0] = (i+3)*r /d *sin(2*pi* i/d);
 //         t->x[1] = (i+3)*r /d *cos(2*pi* i/d);
 //         t->x[2] = 0;
 
-        t->v[0] =  0.28*t->x[1];
-        t->v[1] = -0.28*t->x[0];
-        t->v[2] = -0.0;
+//         t->v[0] =  0.28*t->x[1];
+//         t->v[1] = -0.28*t->x[0];
+//         t->v[2] = -0.0;
 
-        setvec3( 0, 0, 0, t->ω);
-        setvec3( 0, 0, 0, t->F);
-        setvec3( 0, 0, 0, t->τ);
+        memset( t->v, 0, sizeof(t->v) );
+
+        memset( t->ω, 0, sizeof(t->ω) );
+        memset( t->F, 0, sizeof(t->F) );
+        memset( t->τ, 0, sizeof(t->τ) );
 
         t->mass = 1;
     }
@@ -100,43 +96,55 @@ void evolve_thing(float dt, vec3 f, Thing *t) {
 
     const float I = 1 * t->mass;
     for (int i=3; i--;) {
-//         t->ω[i] += dt * t->τ[i] / I;
+        t->ω[i] += dt * t->τ[i] / I;
 //         t->ω[i] += dt * 1000.1;
 //         if (t->τ[i] > 0) dbg("%d", i);
-
-        t->ω[i] = 100.0 * t->τ[i]; // fuck only for testing
+//         t->ω[i] = 1.0 * t->τ[i]; // fuck only for testing
     }
+
+    vec4 axisz; setvec4(0, 0, 0, 1, axisz);
+    conjugate_by(t->ori, axisz, axisz);
+    quaternion qrotz;
+    eulerquat(t->ω[2]*dt, axisz[1], axisz[2], axisz[3], qrotz);
+    mul_quat(qrotz, t->ori, t->ori);
+
+    vec4 axisy; setvec4(0, 0, 1, 0, axisy);
+    conjugate_by(t->ori, axisy, axisy);
+    quaternion qroty;
+    eulerquat(t->ω[0]*dt, axisy[1], axisy[2], axisy[3], qroty);
+    mul_quat(qroty, t->ori, t->ori);
+
+    vec4 axisx; setvec4(0, 1, 0, 0, axisx);
+    conjugate_by(t->ori, axisx, axisx);
+    quaternion qrotx;
+    eulerquat(t->ω[1]*dt, axisx[1], axisx[2], axisx[3], qrotx);
+    mul_quat(qrotx, t->ori, t->ori);
+
+    normalize_quat(t->ori); /// fuck when exactly do that?
 
 //     t->ω[0] = 1.0;
 
     // fuck we can leave them constructed and just use the angle
-    quaternion rotx, roty, rotz;
-    eulerquat( t->ω[0] * dt, 1, 0, 0, rotx );
-    eulerquat( t->ω[1] * dt, 0, 1, 0, roty );
-    eulerquat( t->ω[2] * dt, 0, 0, 1, rotz );
-
-
-    quaternion tmp;
-    setvec4(1, 0, 0, 0, tmp);
-    mul_quat( rotx, tmp, tmp);
-    mul_quat( roty, tmp, tmp);
-    mul_quat( rotz, tmp, tmp);
-
-    conjugate_by( tmp, t->ori, t->ori);
-
+//     quaternion rotx, roty, rotz;
+//     eulerquat( t->ω[0] * dt, 1, 0, 0, rotx );
 //     eulerquat( t->ω[1] * dt, 0, 1, 0, roty );
 //     eulerquat( t->ω[2] * dt, 0, 0, 1, rotz );
 
-//     dbg("ω ") ; printvec3r( t->ω ) endl;
+//     quaternion tmp;
+//     setvec4(1, 0, 0, 0, tmp);
+//     mul_quat( rotx, tmp, tmp);
+//     mul_quat( roty, tmp, tmp);
+//     mul_quat( rotz, tmp, tmp);
 
-//     conjugate_by( rotx, t->ori, t->ori);
-//     conjugate_by( roty, t->ori, t->ori);
-//     conjugate_by( rotz, t->ori, t->ori);
+//     conjugate_by( tmp, t->ori, t->ori);
+
+//     dbg("τ ") ; printvec3r( t->τ ) endl;
+//     dbg("ω ") ; printvec3r( t->ω ) endl;
+//     dbg("x ") ; printvec3r( t->x ) endl;
 
 //     dbg("rot") ;printquat(rotx); endl;
 //     dbg("ori"); printquat( t->ori); endl;
 //     dbg("tmp") ;printquat(tmp); endl;
-
 
 //     for (int i=3; i--;)
 //         t->ω[i] += dt * t->τ[i] / I;
@@ -168,10 +176,10 @@ void evolve(Universe *u) {
 //         vec3 f = {0,  0, 0.001*sin(0.5*t)};
 //         vec3 f = {0,  0, 0.001*sin(0.5*t)};
 
-        vec3 f;
+        vec3 f; memset( f, 0, sizeof(f) );
 //         printvec3(ti->x);
-        gravity(1, ti->mass, center_universe, ti->x, f);
-        evolve_thing(0.000001, f, ti);
+//         gravity(1, ti->mass, center_universe, ti->x, f);
+        evolve_thing(0.01, f, ti);
 
 //         if (i==0)
 //             dbg("%f %f %f\n", f[1], ti->v[2], ti->x[2]);

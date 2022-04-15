@@ -1,6 +1,6 @@
 #pragma once
 
-//// fuck not in header
+//// fuck include not so much in header 
 #include "globals.h"
 #include "matrix.h"
 
@@ -30,12 +30,10 @@ void init_ui_state(Ui_State *ui) {
         .torque      = {0, 0, 0},
         .tmp         = 0,
         .camera_pos  = {0, 0, -3.5},
-//         .camera_ori  = {0.0, 0.0, 0.0, -1.0},
-        .camera_ori  = {1.0, 0.0, 0.0, 0.0},
+        .camera_ori  = {1, 0, 0, 0},
 //         .camera_v    = {0.0, 0.0, 0.0}
     };
 }
-
 
     ///fuck unify with ubo.V
 static void blah(Ui_State *ui, float ds, int i) {
@@ -46,7 +44,7 @@ static void blah(Ui_State *ui, float ds, int i) {
 
     ui->camera_pos[0] += tmp[i][0]*ds;
     ui->camera_pos[1] += tmp[i][1]*ds;
-    ui->camera_pos[2] += tmp[i][2]*ds; /// fuck: forward in z-direction is different than xy
+    ui->camera_pos[2] += tmp[i][2]*ds;
 
 //     ui->camera_pos[i] += ds;
 
@@ -66,8 +64,8 @@ void blub(Ui_State *ui, float ds) {
     /// it should be in global coordinates
     quaternion qrotz;
     eulerquat(ds, axisz[1], axisz[2], axisz[3], qrotz);
-//     eulerquat(ds, 0.0, 0.0, 1.0, qrotz);
     mul_quat(qrotz, ui->camera_ori, ui->camera_ori);
+    normalize_quat(ui->camera_ori); /// fuck make a function
 //     printvec4r(ui->camera_ori); endl;
 }
 
@@ -106,10 +104,9 @@ void on_mouse_move( GLFWwindow* window,
         vec4 axisy; setvec4(0, 0, 1, 0, axisy);
         conjugate_by(ui->camera_ori, axisy, axisy); /// comment this to have fps camera
 
-        quaternion qrotz;
-        eulerquat(0.001*-dx, axisy[1], axisy[2], axisy[3], qrotz);
-        mul_quat(qrotz, ui->camera_ori, ui->camera_ori);
-
+        quaternion qroty;
+        eulerquat(0.001*-dx, axisy[1], axisy[2], axisy[3], qroty);
+        mul_quat(qroty, ui->camera_ori, ui->camera_ori);
 
         //// like above: map y-mouse movement to rotation around local x-axis
 
@@ -119,6 +116,8 @@ void on_mouse_move( GLFWwindow* window,
         quaternion qrotx;
         eulerquat(0.001* dy, axisx[1], axisx[2], axisx[3], qrotx);
         mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
+
+        normalize_quat(ui->camera_ori); /// fuck make a function
     }
     last_x_ = x;
     last_y_ = y;

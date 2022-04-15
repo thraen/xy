@@ -1,5 +1,7 @@
 #pragma once
 
+//ت  ة
+
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
 
@@ -25,9 +27,27 @@ typedef vec4 mat4[4];
 
 typedef vec4 quaternion;
 
+static inline void cpvec3(const vec3 s, vec3 d)  {
+    memcpy(d, s, 3*sizeof(s[0]));
+}
+
+static inline void cpvec4(const vec4 s, vec4 d)  {
+    memcpy(d, s, 4*sizeof(s[0]));
+}
+
+static inline void cpmat4(const mat4 s, mat4 d)  {
+    memcpy(d, s, 16*sizeof(s[0][0]));
+}
+
 #define setvec3(x, y, z, d) {d[0] = x; d[1] = y; d[2] = z;}
+// #define splat3(v) v[0], v[1], v[2]
 
 #define setvec4(x, y, z, w, d) {d[0] = x; d[1] = y; d[2] = z; d[3] = w;}
+// #define splat4(v) v[0], v[1], v[2], v[3]
+
+static const vec3 e₁ = {1, 0, 0};
+static const vec3 e₂ = {0, 1, 0};
+static const vec3 e₃ = {0, 0, 1};
 
 #define printvec3(v) {fprintf(stderr, "% 2.3f\n% 2.3f\n% 2.3f\n", v[0], v[1], v[2]);}
 #define printvec3r(v) {fprintf(stderr, "% 2.3f% 2.3f% 2.3f", v[0], v[1], v[2]);}
@@ -36,10 +56,10 @@ typedef vec4 quaternion;
 #define printvec4r(v) {fprintf(stderr, "% 2.3f % 2.3f % 2.3f % 2.3f", v[0], v[1], v[2], v[3]);}
 
 #define print4vec4(v0, v1, v2, v3) { \
-    fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[0], v1[0], v2[0], v3[0]);\
-    fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[1], v1[1], v2[1], v3[1]);\
-    fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[2], v1[2], v2[2], v3[2]);\
-    fprintf(stderr, "% 1.2f  % 1.2f  % 1.2f  % 1.2f\n", v0[3], v1[3], v2[3], v3[3]);\
+    fprintf(stderr, "% 1.3f  % 1.3f  % 1.3f  % 1.3f\n", v0[0], v1[0], v2[0], v3[0]);\
+    fprintf(stderr, "% 1.3f  % 1.3f  % 1.3f  % 1.3f\n", v0[1], v1[1], v2[1], v3[1]);\
+    fprintf(stderr, "% 1.3f  % 1.3f  % 1.3f  % 1.3f\n", v0[2], v1[2], v2[2], v3[2]);\
+    fprintf(stderr, "% 1.3f  % 1.3f  % 1.3f  % 1.3f\n", v0[3], v1[3], v2[3], v3[3]);\
 }
 
 #define printmat4(m) print4vec4(m[0], m[1], m[2], m[3])
@@ -83,6 +103,11 @@ void diff3(const vec3 v, const vec3 w, vec3 dst) {
     dst[0] = v[0]-w[0]; dst[1] = v[1]-w[1]; dst[2] = v[2]-w[2];
 }
 
+static inline
+void negate3(const vec3 w, vec3 dst) {
+    dst[0] = -w[0]; dst[1] = -w[1]; dst[2] = -w[2];
+}
+
 static inline 
 void eulerquat(float φ, float x, float y, float z,
                quaternion dst)
@@ -93,6 +118,7 @@ void eulerquat(float φ, float x, float y, float z,
     dst[2] = y*sh;
     dst[3] = z*sh;
 }
+
 
 static inline 
 void mul_quat(const quaternion q, const quaternion p, quaternion dst) {
@@ -130,7 +156,7 @@ void mul_quat(const quaternion q, const quaternion p, quaternion dst) {
 }
 
 static inline
-void invert_quat(quaternion q) {
+void invert_quat_bang(quaternion q) {
     float a = q[0], b = q[1], c = q[2], d = q[3];
     float norm = 1/(a*a + b*b + c*c + d*d);
     q[0] *=  norm;
@@ -140,16 +166,24 @@ void invert_quat(quaternion q) {
 }
 
 static
-void invert_unit_quat(quaternion q) {
+void invert_unit_quat_bang(quaternion q) {
     q[1] = -q[1];
     q[2] = -q[2];
     q[3] = -q[3];
 }
 
+static
+void invert_unit_quat(const quaternion q, quaternion p) {
+    p[0] =  q[0];
+    p[1] = -q[1];
+    p[2] = -q[2];
+    p[3] = -q[3];
+}
+
 static inline
 void normalize_quat(quaternion q) {
     float a = q[0], b = q[1], c = q[2], d = q[3];
-    float norm = 1/(a*a + b*b + c*c + d*d);
+    float norm = sqrt(a*a + b*b + c*c + d*d);
     q[0] /= norm;
     q[1] /= norm;
     q[2] /= norm;
@@ -170,6 +204,7 @@ static inline
 void conjugate_by( const quaternion q, const quaternion p,
                    quaternion dst )
 {
+    /// fuck optimize
     mul_quat(q, p, dst);
 
     quaternion tmp; /// fuck fuck  no need for tmp!
@@ -183,6 +218,7 @@ void quatrot_mat4(const quaternion q, mat4 m, mat4 dst) {
     ///q p q⁻¹ 
     quaternion tmp;
     quaternion tmp2; /// fuck need the tmp?
+///// fuck optimize 
     for (int j=0; j<3; ++j) {
         tmp[0] = 0; /// fuck no! we should operate on the column vectors
         tmp[1] = m[j][0];
@@ -195,17 +231,11 @@ void quatrot_mat4(const quaternion q, mat4 m, mat4 dst) {
     }
 }
 
-static inline void cpmat4(mat4 s, mat4 d)  {
-    /// fuck isn't sizeof(s) the same?
-    memcpy(d, s, 16*sizeof(float));
-}
-
 static
 void load_id4(mat4 m) {
     mat4 tmp = { { 1, 0, 0, 0 }, { 0, 1, 0, 0 }, { 0, 0, 1, 0 }, { 0, 0, 0, 1 }, };
     cpmat4(tmp, m);
 }
-
 
 static inline
 void mul_v4s(const vec4 v, float s, vec4 dst) {
@@ -369,6 +399,13 @@ void load_translation(const vec3 v, mat4 dst) { //NOLINT
                        0.0f,    0.0f,    0.0f,    1.0f      \
                   );
     cpmat4(m, dst);
+}
+
+#define translation_matrix(v, m) {mat4 m; load_translation(m)};
+
+static
+inline void translate(const vec3 v, mat4 dst) {
+    cpvec3(v, dst[3]);
 }
 
 static

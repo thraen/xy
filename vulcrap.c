@@ -1408,6 +1408,7 @@ void update_uniforms(const Universe *u, uint32_t img) {
         UBO ubo;
         double t = glfwGetTime();
 
+//         load_id4(ubo.M);
         load_translation(tit->x, ubo.M);
         ubo.M[0][0] *= 0.035; /// fuck! make scale somewhere
         ubo.M[1][1] *= 0.035;
@@ -1420,24 +1421,21 @@ void update_uniforms(const Universe *u, uint32_t img) {
 //         quatrot_mat4(ui_->camera_ori, ubo.M, ubo.M); //fuck tmp
         
         //// Camera
+        ////// if camera position and orientation are given by 
+        //////  campose = (τ ∘ σ) (0)
+        ////// we have to apply σ⁻¹ τ⁻¹ to transform to camera
+        ////// coordinate system
 
-        mat4 Vt1; load_translation(ui_->camera_pos, Vt1);
-        float *trans = Vt1[3];
-        trans[0] = -ui_->camera_pos[0]; // fuck make a negate-copy
-        trans[1] = -ui_->camera_pos[1];
-        trans[2] = -ui_->camera_pos[2];
+        vec3 npos; negate3(ui_->camera_pos, npos);
+        mat4 Vtrans; load_translation(npos, Vtrans);
+
+        quaternion inv_ori;
+        invert_unit_quat(ui_->camera_ori, inv_ori);
 
         load_id4(ubo.V);
-        quaternion inv_ori; memcpy(inv_ori, ui_->camera_ori, sizeof(inv_ori));
-        invert_unit_quat(inv_ori);
         quatrot_mat4(inv_ori, ubo.V, ubo.V);
 
-//         dbg("    ori");printvec4r(ui_->camera_ori);  endl;
-//         dbg("inv ori");printvec4r(inv_ori);  endl;
-
-//         setvec3(0, 0, 3.5, trans);
-
-        mul_m44__(ubo.V, Vt1, ubo.V);
+        mul_m44__(ubo.V, Vtrans, ubo.V); /// fuck use restrict
 
 //         dbg("transv ");
 //         printvec3r(trans); endl;
@@ -1466,7 +1464,7 @@ void update_uniforms(const Universe *u, uint32_t img) {
 void draw(const Universe *u) {
 //     static float last_t;
 //     float dt = glfwGetTime() - last_t;
-//     static float running_dt = dt;
+//     static float running_dt = 0;
 //     running_dt = (running_dt*1000 + dt)/1001;
 //     dbg("draw()%2.5f %2.5f\n", dt, running_dt);
 //     last_t = glfwGetTime();

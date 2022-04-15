@@ -95,7 +95,10 @@ int main(int argc, char **argv) {
 //         universe_.things[0].τ[ui_.tmp] = ui_.torque[1];
 //         universe_.things[0].τ[ui_.tmp] = ui_.torque[2];
 
-        memcpy(&universe_.things[ui_.tmp].τ, &ui_.torque, sizeof(vec3));
+//             memcpy(&universe_.things[ui_.tmp].τ, &ui_.torque, sizeof(vec3));
+        for (int i=0; i<universe_.n_things;++i) {
+            memcpy(&universe_.things[i].τ, &ui_.torque, sizeof(vec3));
+        }
 
 //         universe_.things[0].τ[ui_.tmp] = ui_.throttle;
 
