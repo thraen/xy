@@ -845,8 +845,8 @@ void init_semaphores(VkDevice dev) {
 }
 
 //// fuck does need that be a function?
-/// fuck globals
-void init_uniform_buffers( const Universe *u,
+void init_uniform_buffers( VkPhysicalDevice pdev, VkDevice dev,
+                           const Universe *u,
                            uint32_t n_buf,
                            VkBuffer uniform_buf[],
                            VkDeviceMemory uniform_buf_mem[] )
@@ -857,7 +857,7 @@ void init_uniform_buffers( const Universe *u,
 
     //// fuck we probably should allocate all the memory in one call, no?
     for (; n_buf > 0; --n_buf) {
-        make_buf( physical_device_, device_,  /// fuck globals
+        make_buf( pdev, dev,
                   VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, SHARED_MEM_PROPS,
                   size, uniform_buf++, uniform_buf_mem++ );
     }
@@ -1261,7 +1261,8 @@ void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
 
         init_descriptor_pool(device_, n_chain_images_, &descriptor_pool_);
 
-        init_uniform_buffers(u, n_chain_images_, uniform_bufs_, uniform_bufs_mem_);
+        init_uniform_buffers(physical_device_, device_,
+                             u, n_chain_images_, uniform_bufs_, uniform_bufs_mem_);
 
         init_descriptor_sets(device_,         descriptor_pool_, descriptor_set_layout_,
                              uniform_bufs_,   texture_sampler_, texture_image_view_,
