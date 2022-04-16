@@ -713,7 +713,8 @@ void init_cmdpool( VkDevice dev,
     dbg("init_cmdpool\n");
     VkCommandPoolCreateInfo pool_info = {
         .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
-        .flags = 0, /// hier Optional 
+//         .flags = 0, /// hier Optional 
+        .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
         .queueFamilyIndex = q_family_indices_[graphics],
     };
     exit_if ( vkCreateCommandPool(dev, &pool_info, NULL, cmdpool) );
@@ -750,6 +751,15 @@ void record_cmdbuffers(
 {
     dbg("record_cmdbuffers()\n");
     for (size_t ci = 0; ci < n_buffers; ci++) {
+        dbg(" record_cmdbuffers() command buffer index %lu\n", ci);
+
+
+        /// fuck test remove! I think we don't need to wait for the fence
+        /// here. we should probably record into cmdbuffers of different command pool and 
+        if (chain_fence_[ci] != VK_NULL_HANDLE)
+            vkWaitForFences(device_, 1, &chain_fence_[ci], VK_TRUE, UINT64_MAX);
+//             break; /// fuck test! remove!
+
         VkCommandBufferBeginInfo begin_info = {};
         begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
@@ -791,7 +801,7 @@ void record_cmdbuffers(
                     dbg("record draw thing %d with meshid %d, uniform offset %u\n", i, t->mesh, uniform_offsets[0]);
                     dbg("n_vertex_indices: %d\n", meshes_[meshid].n_vertex_indices);
                     dbg("firstIndex : %d ", m->first_index);
-                    dbg("vertexOffset : %d\n", m->vertex_offset);
+                    dbg("vertexOffset : %d\n\n", m->vertex_offset);
                 }
 
                 vkCmdBindDescriptorSets(cmdbufs[ci], VK_PIPELINE_BIND_POINT_GRAPHICS,
@@ -985,7 +995,7 @@ void endSingleTimeCommands( VkDevice dev, VkQueue q,
     vkQueueSubmit(q, 1, &submitInfo, VK_NULL_HANDLE);
     vkQueueWaitIdle(q);
 
-    vkFreeCommandBuffers(dev, cmdpool, 1, &cmdbuf);
+    vkFreeCommandBuffers(dev, cmdpool, 1, &cmdbuf); /// fuck freecommandbuffers doesn't necessarily free resource for reuse https://www.reddit.com/r/vulkan/comments/5zwfot/whats_your_command_buffer_allocation_strategy/
 }
 
 /// fuck camel globals
@@ -1413,6 +1423,11 @@ void update_uniforms(const Universe *u, uint32_t img) {
         ubo.M[1][1] *= 0.035;
         ubo.M[2][2] *= 0.035;
 
+        // fuck test
+        if (i == u->n_things -1 ) {
+            printvec3r(tit->x); endl;
+        }
+
 //         ubo.M[3][3] += 0.002*t; // fuck test
 //         ubo.M[3][3] -= 0.02*t; // fuck test
 
@@ -1456,11 +1471,37 @@ void update_uniforms(const Universe *u, uint32_t img) {
 
         memcpy(p, &ubo, sizeof(UBO));
         p+= sizeof(UBO);
+
     }
     vkUnmapMemory(device_, uniform_bufs_mem_[img]); // fuck internet said we could keepit mapped
 }
 
-void draw(const Universe *u) { /// make an extra funciton for the newstuff
+void new_stuff(Universe *u) {
+    /// fuck! 
+    /// we wait for fences here, which is suboptimal. 
+    /// we have multiple command buffers already
+    /// shouldn't it be possible to render into inactive ones?
+    /// and not all of them at once
+    ///
+    /// Also suboptimal is that we use reset_bit on the command buffer
+    /// we should probably use another command pool instead, see
+    ///  https://www.reddit.com/r/vulkan/comments/5zwfot/whats_your_command_buffer_allocation_strategy/
+    record_cmdbuffers(
+            u, 
+            n_chain_images_, 
+            framebuffers_,
+            descriptor_sets_,
+            vertex_buf_,
+            vertex_idx_buf_,
+            render_pass_,
+            extent_,
+            pipe_,
+            pipe_layout_,
+            cmdbuffers_
+    );
+}
+
+void draw(const Universe *u ) {
 //     static float last_t;
 //     float dt = glfwGetTime() - last_t;
 //     static float running_dt = 0;

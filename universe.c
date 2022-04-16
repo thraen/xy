@@ -28,7 +28,7 @@ void make_thing( Universe *u,
 {
     Thing *t = u->things + (u->n_things++);
     assert(u->n_things < MAX_TINGS);
-    t->mesh = 0;
+    t->mesh = 1;
 
     dbg("make_thing %d\n", u->n_things);
     t->mass = 1;
@@ -46,7 +46,7 @@ void init_universe(Universe *u) {
     const float r = 2.34; 
 
     vec3 pos[] = {
-        { 0, 0, 0}, /// gravity singularity at 0
+//         { 0, 0, 0}, /// gravity singularity at 0
         { 1, 0, 0},
         { 0, 1, 0},
         {-1, 0, 0},

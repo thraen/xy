@@ -1,12 +1,3 @@
-
-// #define GLM_FORCE_RADIANS
-// #define GLM_FORCE_DEPTH_ZERO_TO_ONE
-// #include <glm/vec4.hpp>
-// #include <glm/mat4x4.hpp>
-
-// #include <iostream>
-// using namespace std;
-
 #include "globals.h"
 #include "vulcrap.h"
 
@@ -61,8 +52,6 @@ void init_glfw_window() {
     glfwSetScrollCallback(window_, on_mouse_scroll);
 }
 
-// #include <string.h> // fuck temp remove
-
 int main(int argc, char **argv) {
     ///fuck rename
     // fuck parse args for enable-validation
@@ -76,6 +65,10 @@ int main(int argc, char **argv) {
 //     int sock = init_client_sock(argc, argv);
 
     init_rendering(window_, enable_validation, &ui_, &universe_);
+
+
+    //// history for init time:
+    // 5b643e8f0f8c5e868f35952897523f5c1d43c55a 0.05 - 0.1 where 0.1  0.1 is after immidate restart, 0.05 when somethign happens between runs
     nfo("done initializing %f\n", glfwGetTime());
 
     while (ui_.not_quit && (!glfwWindowShouldClose(window_))) {
@@ -106,16 +99,15 @@ int main(int argc, char **argv) {
         if (ui_.tmp) {
             make_thing(
                     &universe_, 
-                    (vec3) {0, 0, 0},
-                    (vec3) {0, 0, 0},
-                    (vec4) {0, 0, 0, 0},
+//                     (vec3) {0.2, 0.2, 0},
+                    ui_.camera_pos,
+                    (vec3) {0.0,0.0,10},
+                    (vec4) {1, 0, 0, 0},
                     (vec3) {0, 0, 0}
                     );
             ui_.tmp = 0;
+            new_stuff(&universe_);
         }
-
-
-
 
 //         universe_.things[0].τ[ui_.tmp] = ui_.throttle;
 
