@@ -13,7 +13,7 @@ void init_rendering( GLFWwindow  *window,
                      const struct Ui_State *ui_state,
                      const struct Universe *u );
 
-void draw(const struct Universe *, int newstuff);
+void draw(const struct Universe *);
 
 void vulkan_cleanup();
 

@@ -76,6 +76,7 @@ int main(int argc, char **argv) {
 //     int sock = init_client_sock(argc, argv);
 
     init_rendering(window_, enable_validation, &ui_, &universe_);
+    nfo("done initializing %f\n", glfwGetTime());
 
     while (ui_.not_quit && (!glfwWindowShouldClose(window_))) {
         glfwPollEvents(); 
@@ -102,7 +103,6 @@ int main(int argc, char **argv) {
 
 //         make_thing(universe_, x, v, θ, ω)
 
-        int new_stuff = 0;
         if (ui_.tmp) {
             make_thing(
                     &universe_, 
@@ -112,7 +112,6 @@ int main(int argc, char **argv) {
                     (vec3) {0, 0, 0}
                     );
             ui_.tmp = 0;
-            new_stuff = 1;
         }
 
 
@@ -122,7 +121,7 @@ int main(int argc, char **argv) {
 
         evolve(&universe_);
 
-        draw(&universe_, new_stuff);
+        draw(&universe_);
     }
 
     vulkan_cleanup();

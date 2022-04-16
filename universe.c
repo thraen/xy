@@ -28,6 +28,7 @@ void make_thing( Universe *u,
 {
     Thing *t = u->things + (u->n_things++);
     assert(u->n_things < MAX_TINGS);
+    t->mesh = 0;
 
     dbg("make_thing %d\n", u->n_things);
     t->mass = 1;

@@ -844,14 +844,14 @@ void init_semaphores(VkDevice dev) {
         chain_fence_[i] = VK_NULL_HANDLE;
 }
 
-//// fuck does need that be a function?
 void init_uniform_buffers( VkPhysicalDevice pdev, VkDevice dev,
                            const Universe *u,
                            uint32_t n_buf,
                            VkBuffer uniform_buf[],
                            VkDeviceMemory uniform_buf_mem[] )
 {
-    VkDeviceSize size = u->n_things * sizeof(UBO);
+    VkDeviceSize size = MAX_TINGS * sizeof(UBO);
+    assert(MAX_TINGS > u->n_things);
 
     //// fuck what is with alignment
 
@@ -1353,8 +1353,6 @@ void init_rendering( GLFWwindow* window,
     dbg("init_rendering(..) ");
     ui_ = ui_state; /// fuck no?
 
-//     get_tings(&n_tings_, &tings_);
-
     uint32_t n_exts = 0; const char **exts;
     exit_if(! (exts = glfwGetRequiredInstanceExtensions(&n_exts) ) );
 
@@ -1377,7 +1375,7 @@ void init_rendering( GLFWwindow* window,
     init_renderpass(device_, &render_pass_);
 
     char *vertex_ptr = 0;
-    char *vertex_idx_ptr =0;
+    char *vertex_idx_ptr = 0;
 
     alloc_vertex_buffers( physical_device_, device_,
                           &vertex_buf_,     &vertex_buf_mem_,     &vertex_ptr,
@@ -1462,7 +1460,7 @@ void update_uniforms(const Universe *u, uint32_t img) {
     vkUnmapMemory(device_, uniform_bufs_mem_[img]); // fuck internet said we could keepit mapped
 }
 
-void draw(const Universe *u, int newstuff) { /// make an extra funciton for the newstuff
+void draw(const Universe *u) { /// make an extra funciton for the newstuff
 //     static float last_t;
 //     float dt = glfwGetTime() - last_t;
 //     static float running_dt = 0;
@@ -1478,7 +1476,7 @@ void draw(const Universe *u, int newstuff) { /// make an extra funciton for the 
                                 image_available_[frame_], VK_NULL_HANDLE,
                                 &idx);
 
-    if (res == VK_ERROR_OUT_OF_DATE_KHR || newstuff) { // window resize
+    if (res == VK_ERROR_OUT_OF_DATE_KHR) { // window resize
         dbg("draw() VK_ERROR_OUT_OF_DATE_KHR early out\n");
         reinit_chain_and_dependencies(u, ui_->w, ui_->h);
         return;
