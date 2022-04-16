@@ -18,7 +18,6 @@ typedef struct Ui_State {
 
     vec3 camera_pos;
     quaternion camera_ori; 
-    vec3 camera_v; // fuck remove?
 } Ui_State;
 
 static
@@ -31,7 +30,6 @@ void init_ui_state(Ui_State *ui) {
         .tmp         = 0,
         .camera_pos  = {0, 0, -3.5},
         .camera_ori  = {1, 0, 0, 0},
-//         .camera_v    = {0.0, 0.0, 0.0}
     };
 }
 
@@ -157,7 +155,6 @@ void on_mouse_button( GLFWwindow* window,
     }
 }
 
-
 static
 void on_key( GLFWwindow* window,
              int key, int scancode, int action, int mods )
@@ -166,7 +163,6 @@ void on_key( GLFWwindow* window,
     if ((key == GLFW_KEY_Q || key == GLFW_KEY_ESCAPE) && action == GLFW_PRESS)
         ui->not_quit = 0;
         
-    ui->camera_v[2]= 0;
     if (key == GLFW_KEY_E  &&  action != GLFW_RELEASE)
         blah(ui, +0.1, 2);
     else
@@ -203,6 +199,7 @@ void on_key( GLFWwindow* window,
         ui->torque[2] = 50.0 * (action != GLFW_RELEASE);
 
     if (key == GLFW_KEY_O)
-        ui->tmp = ((ui->tmp+1) %3);
+        ui->tmp = 1;
+//         ui->tmp = ((ui->tmp+1) %3);
 }
 

@@ -6,10 +6,10 @@
 
 typedef struct Thing {
     int mesh;
-    quaternion ori;
     vec3 x; // place
     vec3 v; // velocity
-    vec3 ω; // angular velocity
+    quaternion θ; // orientation
+    vec3 ω; // angular velocity, fuck: should the velocity also be quat?
     vec3 F; // linear force
     vec3 τ; // torque
     float mass;
@@ -22,4 +22,9 @@ typedef struct Universe {
 } Universe;
 
 void evolve(Universe *);
+
+void make_thing( Universe *u, 
+                 const vec3 x, const vec3 v,
+                 const vec3 θ, const vec3 ω );
+
 void init_universe(Universe *u);

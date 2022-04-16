@@ -1,5 +1,6 @@
 #include <math.h>
 #include <time.h>
+#include <assert.h>
 
 #include "universe.h"
 #include "matrix.h"
@@ -21,26 +22,40 @@ static struct timespec t0_;
 // }
 #include "time.h"
 
+void make_thing( Universe *u, 
+                 const vec3 x, const vec3 v,
+                 const vec3 θ, const vec3 ω )
+{
+    Thing *t = u->things + (u->n_things++);
+    assert(u->n_things < MAX_TINGS);
+
+    dbg("make_thing %d\n", u->n_things);
+    t->mass = 1;
+
+    cpvec3(x, t->x);
+    cpvec3(v, t->v);
+    cpvec4(θ, t->θ);
+    cpvec3(ω, t->ω);
+}
 
 void init_universe(Universe *u) {
     clock_gettime(CLOCK_MONOTONIC, &t0_);
-
 
 //     const float r = 25.34; 
     const float r = 2.34; 
 
     vec3 pos[] = {
         { 0, 0, 0}, /// gravity singularity at 0
-//         { 1, 0, 0},
-//         { 0, 1, 0},
-//         {-1, 0, 0},
-//         { 0,-1, 0},
-//         { 0, 0,-1},
-//         { 0, 0, 1},
-//         {-1, 0,-1},
-//         { 0,-1,-1},
-//         { 0, 0,-1},
-//         { 0, 0, 1},
+        { 1, 0, 0},
+        { 0, 1, 0},
+        {-1, 0, 0},
+        { 0,-1, 0},
+        { 0, 0,-1},
+        { 0, 0, 1},
+        {-1, 0,-1},
+        { 0,-1,-1},
+        { 0, 0,-1},
+        { 0, 0, 1},
     };
     u->n_things = arrlen(pos);
 
@@ -52,8 +67,8 @@ void init_universe(Universe *u) {
         t->mesh = 3;
         float d = (float) u->n_things;
 
-        setvec4(1, 0, 0, 0, t->ori); // fuck why?
-//         setvec4(0, 1/sqrt(3), 1/sqrt(3), -1/sqrt(3), t->ori);
+        setvec4(1, 0, 0, 0, t->θ ); // fuck why?
+//         setvec4(0, 1/sqrt(3), 1/sqrt(3), -1/sqrt(3), t->θ );
         
         cpvec3(pos[i], t->x);
 
@@ -61,11 +76,12 @@ void init_universe(Universe *u) {
 //         t->x[1] = (i+3)*r /d *cos(2*pi* i/d);
 //         t->x[2] = 0;
 
-//         t->v[0] =  0.28*t->x[1];
-//         t->v[1] = -0.28*t->x[0];
+        t->v[0] =  0.38*t->x[1];
+        t->v[1] = -0.38*t->x[0];
+        t->v[2] =  0.38*t->x[0];
 //         t->v[2] = -0.0;
 
-        memset( t->v, 0, sizeof(t->v) );
+//         memset( t->v, 0, sizeof(t->v) );
 
         memset( t->ω, 0, sizeof(t->ω) );
         memset( t->F, 0, sizeof(t->F) );
@@ -103,24 +119,24 @@ void evolve_thing(float dt, vec3 f, Thing *t) {
     }
 
     vec4 axisz; setvec4(0, 0, 0, 1, axisz);
-    conjugate_by(t->ori, axisz, axisz);
+    conjugate_by(t->θ, axisz, axisz);
     quaternion qrotz;
     eulerquat(t->ω[2]*dt, axisz[1], axisz[2], axisz[3], qrotz);
-    mul_quat(qrotz, t->ori, t->ori);
+    mul_quat(qrotz, t->θ, t->θ);
 
     vec4 axisy; setvec4(0, 0, 1, 0, axisy);
-    conjugate_by(t->ori, axisy, axisy);
+    conjugate_by(t->θ, axisy, axisy);
     quaternion qroty;
     eulerquat(t->ω[0]*dt, axisy[1], axisy[2], axisy[3], qroty);
-    mul_quat(qroty, t->ori, t->ori);
+    mul_quat(qroty, t->θ, t->θ);
 
     vec4 axisx; setvec4(0, 1, 0, 0, axisx);
-    conjugate_by(t->ori, axisx, axisx);
+    conjugate_by(t->θ, axisx, axisx);
     quaternion qrotx;
     eulerquat(t->ω[1]*dt, axisx[1], axisx[2], axisx[3], qrotx);
-    mul_quat(qrotx, t->ori, t->ori);
+    mul_quat(qrotx, t->θ, t->θ);
 
-    normalize_quat(t->ori); /// fuck when exactly do that?
+    normalize_quat(t->θ); /// fuck when exactly do that?
 
 //     t->ω[0] = 1.0;
 
@@ -136,14 +152,14 @@ void evolve_thing(float dt, vec3 f, Thing *t) {
 //     mul_quat( roty, tmp, tmp);
 //     mul_quat( rotz, tmp, tmp);
 
-//     conjugate_by( tmp, t->ori, t->ori);
+//     conjugate_by( tmp, t->θ , t->θ );
 
 //     dbg("τ ") ; printvec3r( t->τ ) endl;
 //     dbg("ω ") ; printvec3r( t->ω ) endl;
 //     dbg("x ") ; printvec3r( t->x ) endl;
 
 //     dbg("rot") ;printquat(rotx); endl;
-//     dbg("ori"); printquat( t->ori); endl;
+//     dbg("θ  "); printquat( t->θ); endl;
 //     dbg("tmp") ;printquat(tmp); endl;
 
 //     for (int i=3; i--;)
@@ -178,8 +194,8 @@ void evolve(Universe *u) {
 
         vec3 f; memset( f, 0, sizeof(f) );
 //         printvec3(ti->x);
-//         gravity(1, ti->mass, center_universe, ti->x, f);
-        evolve_thing(0.01, f, ti);
+        gravity(1, ti->mass, center_universe, ti->x, f);
+        evolve_thing(0.001, f, ti);
 
 //         if (i==0)
 //             dbg("%f %f %f\n", f[1], ti->v[2], ti->x[2]);

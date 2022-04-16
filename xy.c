@@ -100,11 +100,29 @@ int main(int argc, char **argv) {
             memcpy(&universe_.things[i].τ, &ui_.torque, sizeof(vec3));
         }
 
+//         make_thing(universe_, x, v, θ, ω)
+
+        int new_stuff = 0;
+        if (ui_.tmp) {
+            make_thing(
+                    &universe_, 
+                    (vec3) {0, 0, 0},
+                    (vec3) {0, 0, 0},
+                    (vec4) {0, 0, 0, 0},
+                    (vec3) {0, 0, 0}
+                    );
+            ui_.tmp = 0;
+            new_stuff = 1;
+        }
+
+
+
+
 //         universe_.things[0].τ[ui_.tmp] = ui_.throttle;
 
         evolve(&universe_);
 
-        draw(&universe_);
+        draw(&universe_, new_stuff);
     }
 
     vulkan_cleanup();

@@ -1332,14 +1332,14 @@ void alloc_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
 
     VkBufferUsageFlags usage =   VK_BUFFER_USAGE_TRANSFER_DST_BIT // fuck? why transfer
                                | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
-    make_buf(pdev, dev, usage, SHARED_MEM_PROPS,
-             vibufsize, vertex_idx_buf, vertex_idx_buf_mem);
+    make_buf( pdev, dev, usage, SHARED_MEM_PROPS,
+              vibufsize, vertex_idx_buf, vertex_idx_buf_mem );
 
     vkMapMemory(dev, *vertex_idx_buf_mem, 0, vibufsize, 0, (void **) vertex_idx_ptr);
 
-    make_buf(pdev, dev, 
-             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
-             vbufsize,  vertex_buf, vertex_buf_mem);
+    make_buf( pdev, dev, 
+              VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, SHARED_MEM_PROPS,
+              vbufsize,  vertex_buf, vertex_buf_mem );
     vkMapMemory(dev, *vertex_buf_mem, 0, vbufsize, 0, (void **) vertex_ptr);
 }
 
@@ -1417,7 +1417,7 @@ void update_uniforms(const Universe *u, uint32_t img) {
 //         ubo.M[3][3] += 0.002*t; // fuck test
 //         ubo.M[3][3] -= 0.02*t; // fuck test
 
-        quatrot_mat4(tit->ori, ubo.M, ubo.M);
+        quatrot_mat4(tit->θ, ubo.M, ubo.M);
 //         quatrot_mat4(ui_->camera_ori, ubo.M, ubo.M); //fuck tmp
         
         //// Camera
@@ -1461,7 +1461,7 @@ void update_uniforms(const Universe *u, uint32_t img) {
     vkUnmapMemory(device_, uniform_bufs_mem_[img]); // fuck internet said we could keepit mapped
 }
 
-void draw(const Universe *u) {
+void draw(const Universe *u, int newstuff) { /// make an extra funciton for the newstuff
 //     static float last_t;
 //     float dt = glfwGetTime() - last_t;
 //     static float running_dt = 0;
@@ -1477,7 +1477,7 @@ void draw(const Universe *u) {
                                 image_available_[frame_], VK_NULL_HANDLE,
                                 &idx);
 
-    if (res == VK_ERROR_OUT_OF_DATE_KHR) { // window resize
+    if (res == VK_ERROR_OUT_OF_DATE_KHR || newstuff) { // window resize
         dbg("draw() VK_ERROR_OUT_OF_DATE_KHR early out\n");
         reinit_chain_and_dependencies(u, ui_->w, ui_->h);
         return;
