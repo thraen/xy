@@ -275,7 +275,7 @@ void __quat_rot_vec( const quaternion q, const vec3 v,
 }
 
 static inline
-void _quat_rot_vec( const quaternion q, const vec3 v,
+void ___quat_rot_vec( const quaternion q, const vec3 v,
                     vec3 dst )
 {
     float q0 = q[0];
@@ -283,24 +283,47 @@ void _quat_rot_vec( const quaternion q, const vec3 v,
     float q2 = q[2];
     float q3 = q[3];
 
-    float b = q[1], c = q[2], d = q[3];
     float x = v[0], y = v[1], z = v[2];
     float r0, r1, r2, r3;
+    
+    /// 24 sums 24 muls
 
-    r0 = q0*0 - b*x - c*y - d*z;
-    r1 = q0*x + b*0 + c*z - d*y;
-    r2 = q0*y + c*0 - b*z + d*x;
-    r3 = q0*z + d*0 + b*y - c*x;
+    r0 = q0*0 - q1*x - q2*y - q3*z;
+    r1 = q0*x + q1*0 + q2*z - q3*y;
+    r2 = q0*y + q2*0 - q1*z + q3*x;
+    r3 = q0*z + q3*0 + q1*y - q2*x;
 
     dst[0] = -r0*q1 + r1*q0 - r2*q3 + r3*q2;
     dst[1] = -r0*q2 + r2*q0 + r1*q3 - r3*q1;
     dst[2] = -r0*q3 + r3*q0 - r1*q2 + r2*q1;
 }
 
+/// calculates q p q⁻¹ with p = {0, v}
+static inline
+void quat_rot_vec( const quaternion q, const vec3 v,
+                    vec3 dst )
+{
+    float a = q[0]; float b = q[1]; float c = q[2]; float d = q[3];
+    float x = v[0], y = v[1], z = v[2];
+
+    //// 21 sums, 22 muls
+    float aa = a*a; float bb = b*b; float cc = c*c; float dd = d*d;
+    float ab = a*b; float ac = a*c; float ad = a*d;
+    float bc = b*c; float bd = b*d;
+    float cd = c*d;
+
+    dst[0] = 2*( y*( bc - ad ) + z*( bd + ac ) )
+             + x*( aa + bb - dd - cc ) ;
+    dst[1] = 2*( x*( bc + ad ) + z*( cd - ab ) )
+             + y*( aa - bb + cc - dd ) ;
+    dst[2] = 2*( x*( bd - ac ) + y*( cd + ab ) )
+             + z*( aa + dd - cc - bb ) ;
+}
+
 
 /// calculates q p q⁻¹ , p = {0, v}
 static inline
-void quat_rot_vec( const quaternion q, const vec3 v,
+void _quat_rot_vec( const quaternion q, const vec3 v,
                    float dst[static 4] )
 {
     mul_quat_veq_quat(q, v, dst);
@@ -314,20 +337,9 @@ void quat_rot_vec( const quaternion q, const vec3 v,
 /// expects unit quaternion
 static inline
 void quatrot_mat4(const quaternion q, mat4 m, mat4 dst) {
-///// fuck optimize 
-    quaternion tmp;
-    for (int j=0; j<3; ++j) {
-        ///q p q⁻¹  on every column
-//         quat_rot_vec(q, m[j], dst[j]);
-//         dst[j][3] = 0;
-
-//         quat_rot_vec(q, m[j], dst[j]);
-
-        quat_rot_vec(q, m[j], tmp);
-        dst[j][0] = tmp[0];
-        dst[j][1] = tmp[1];
-        dst[j][2] = tmp[2];
-    }
+    for (int j=0; j<3; ++j)
+        /// rotate every column
+        quat_rot_vec(q, m[j], dst[j]);
 }
 
 static

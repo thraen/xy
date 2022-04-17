@@ -100,7 +100,7 @@ void on_mouse_move( GLFWwindow* window,
 
         //// fuck not recreate
         vec4 axisy; setvec4(0, 0, 1, 0, axisy);
-        conjugate_by(ui->camera_ori, axisy, axisy); /// comment this to have fps camera
+        quat_rot_vec(ui->camera_ori, axisy, axisy);
 
         quaternion qroty;
         eulerquat(0.001*-dx, axisy[1], axisy[2], axisy[3], qroty);
