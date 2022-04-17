@@ -97,6 +97,8 @@ int main(int argc, char **argv) {
 //         make_thing(universe_, x, v, θ, ω)
 
         if (ui_.tmp) {
+            vec3 fwd; 
+//             conjugate_by(ui_.camera_ori, 
             make_thing(
                     &universe_, 
 //                     (vec3) {0.2, 0.2, 0},
