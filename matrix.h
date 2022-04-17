@@ -252,95 +252,81 @@ void conjugate_by( const quaternion q, const quaternion p,
     mul_quat(dst, tmp, dst);
 }
 
+static inline
+void __quat_rot_vec( const quaternion q, const vec3 v,
+                    vec3 dst )
+{
+    float a = q[0], b = q[1], c = q[2], d = q[3];
+    float x = v[0], y = v[1], z = v[2];
+    float r0, r1, r2, r3;
+
+    r0 = a*0 - b*x - c*y - d*z;
+    r1 = a*x + b*0 + c*z - d*y;
+    r2 = a*y + c*0 - b*z + d*x;
+    r3 = a*z + d*0 + b*y - c*x;
+
+    float w = q[0];
+
+    x =-q[1]; y =-q[2]; z =-q[3];
+
+    dst[0] = r0*x + r1*w + r2*z - r3*y;
+    dst[1] = r0*y + r2*w - r1*z + r3*x;
+    dst[2] = r0*z + r3*w + r1*y - r2*x;
+}
+
+static inline
+void _quat_rot_vec( const quaternion q, const vec3 v,
+                    vec3 dst )
+{
+    float q0 = q[0];
+    float q1 = q[1];
+    float q2 = q[2];
+    float q3 = q[3];
+
+    float b = q[1], c = q[2], d = q[3];
+    float x = v[0], y = v[1], z = v[2];
+    float r0, r1, r2, r3;
+
+    r0 = q0*0 - b*x - c*y - d*z;
+    r1 = q0*x + b*0 + c*z - d*y;
+    r2 = q0*y + c*0 - b*z + d*x;
+    r3 = q0*z + d*0 + b*y - c*x;
+
+    dst[0] = -r0*q1 + r1*q0 - r2*q3 + r3*q2;
+    dst[1] = -r0*q2 + r2*q0 + r1*q3 - r3*q1;
+    dst[2] = -r0*q3 + r3*q0 - r1*q2 + r2*q1;
+}
+
+
 /// calculates q p q⁻¹ , p = {0, v}
 static inline
 void quat_rot_vec( const quaternion q, const vec3 v,
-                   vec3 dst )
+                   float dst[static 4] )
 {
     mul_quat_veq_quat(q, v, dst);
 
     /// fuck optimize
     quaternion tmp; /// fuck fuck  no need for tmp!
     conjugate_quat(q, tmp); /// fuck! only for unit quats
-    dbg("quat_rot_vec     q    "); printvec4r(q); endl;
-    dbg("quat_rot_vec     v    "); printvec3r(v); endl;
-    dbg("quat_rot_vec     dst  "); printvec4r(dst); endl;
     mul_quat_quat_vec(dst, tmp, dst);
-}
-
-/// fuck temporary, quat_rot_vec ist the right one. remove
-static inline
-void quat_rot_vec_quat( const quaternion q, const vec3 v,
-                        quaternion dst )
-{
-    mul_quat_veq_quat(q, v, dst);
-
-    /// fuck optimize
-    quaternion tmp; /// fuck fuck  no need for tmp!
-    conjugate_quat(q, tmp); /// fuck! only for unit quats
-    dbg("quat_rot_vec_quat q   "); printvec4r(q); endl;
-    dbg("quat_rot_vec_quat v   "); printvec3r(v); endl;
-    dbg("quat_rot_vec_quat dst "); printvec4r(dst); endl;
-    mul_quat(dst, tmp, dst);
-}
-
-/// expects unit quaternion
-static inline
-void __quatrot_mat4(const quaternion q, mat4 m, mat4 dst) {
-    ///q p q⁻¹ 
-    quaternion tmp;
-    quaternion tmp2; /// fuck need the tmp?
-///// fuck optimize 
-    for (int j=0; j<3; ++j) {
-        tmp[0] = 0; /// fuck no! we should operate on the column vectors
-        tmp[1] = m[j][0];
-        tmp[2] = m[j][1];
-        tmp[3] = m[j][2];
-        conjugate_by(q, tmp, tmp2);
-        dst[j][0] = tmp2[1];
-        dst[j][1] = tmp2[2];
-        dst[j][2] = tmp2[3];
-    }
 }
 
 /// expects unit quaternion
 static inline
 void quatrot_mat4(const quaternion q, mat4 m, mat4 dst) {
-    quaternion tmp;
-    quaternion tmp2; /// fuck need the tmp?
 ///// fuck optimize 
+    quaternion tmp;
     for (int j=0; j<3; ++j) {
-        dbg("%d\n", j);
-//         quat_rot_vec_quat(q, m[j], tmp2);
+        ///q p q⁻¹  on every column
+//         quat_rot_vec(q, m[j], dst[j]);
+//         dst[j][3] = 0;
+
+//         quat_rot_vec(q, m[j], dst[j]);
 
         quat_rot_vec(q, m[j], tmp);
-
-//         dst[j][0] = tmp2[1];
-//         dst[j][1] = tmp2[2];
-//         dst[j][2] = tmp2[3];
-
         dst[j][0] = tmp[0];
         dst[j][1] = tmp[1];
         dst[j][2] = tmp[2];
-
-//         quat_rot_vec(q, m[j], dst[j]);
-//         printvec4r(dst[j]); endl;
-//         printvec3r(tmp); endl;
-    }
-}
-
-/// expects unit quaternion
-static inline
-void _quatrot_mat4(const quaternion q, mat4 m, mat4 dst) {
-///// fuck optimize 
-    vec3 tmp;
-    for (int j=0; j<3; ++j) {
-        ///q p q⁻¹  on every column
-        quat_rot_vec(q, m[j], dst[j]);
-//         quat_rot_vec(q, m[j], tmp);
-//         dst[j][0] = tmp[0];
-//         dst[j][1] = tmp[1];
-//         dst[j][2] = tmp[2];
     }
 }
 
