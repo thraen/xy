@@ -1424,9 +1424,9 @@ void update_uniforms(const Universe *u, uint32_t img) {
         ubo.M[2][2] *= 0.035;
 
         // fuck test
-        if (i == u->n_things -1 ) {
-            printvec3r(tit->x); endl;
-        }
+//         if (i == u->n_things -1 ) {
+//             printvec3r(tit->x); endl;
+//         }
 
 //         ubo.M[3][3] += 0.002*t; // fuck test
 //         ubo.M[3][3] -= 0.02*t; // fuck test

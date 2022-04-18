@@ -28,7 +28,7 @@ void make_thing( Universe *u,
 {
     Thing *t = u->things + (u->n_things++);
     assert(u->n_things < MAX_TINGS);
-    t->mesh = 1;
+    t->mesh = 0;
 
     dbg("make_thing %d\n", u->n_things);
     t->mass = 1;
@@ -119,42 +119,16 @@ void evolve_thing(float dt, vec3 f, Thing *t) {
 //         t->ω[i] = 1.0 * t->τ[i]; // fuck only for testing
     }
 
-    vec4 axisz; setvec4(0, 0, 0, 1, axisz);
-    conjugate_by(t->θ, axisz, axisz);
-    quaternion qrotz;
-    eulerquat(t->ω[2]*dt, axisz[1], axisz[2], axisz[3], qrotz);
-    mul_quat(qrotz, t->θ, t->θ);
-
-    vec4 axisy; setvec4(0, 0, 1, 0, axisy);
-    conjugate_by(t->θ, axisy, axisy);
-    quaternion qroty;
-    eulerquat(t->ω[0]*dt, axisy[1], axisy[2], axisy[3], qroty);
-    mul_quat(qroty, t->θ, t->θ);
-
-    vec4 axisx; setvec4(0, 1, 0, 0, axisx);
-    conjugate_by(t->θ, axisx, axisx);
-    quaternion qrotx;
-    eulerquat(t->ω[1]*dt, axisx[1], axisx[2], axisx[3], qrotx);
-    mul_quat(qrotx, t->θ, t->θ);
+    vec3 axisz = {0, 0, 1};
+    rotate_around_local_axis(axisz, t->ω[2]*dt, t->θ);
+    vec3 axisy = {0, 1, 0};
+    rotate_around_local_axis(axisy, t->ω[0]*dt, t->θ);
+    vec3 axisx = {1, 0, 0};
+    rotate_around_local_axis(axisx, t->ω[1]*dt, t->θ);
 
     normalize_quat(t->θ); /// fuck when exactly do that?
 
 //     t->ω[0] = 1.0;
-
-    // fuck we can leave them constructed and just use the angle
-//     quaternion rotx, roty, rotz;
-//     eulerquat( t->ω[0] * dt, 1, 0, 0, rotx );
-//     eulerquat( t->ω[1] * dt, 0, 1, 0, roty );
-//     eulerquat( t->ω[2] * dt, 0, 0, 1, rotz );
-
-//     quaternion tmp;
-//     setvec4(1, 0, 0, 0, tmp);
-//     mul_quat( rotx, tmp, tmp);
-//     mul_quat( roty, tmp, tmp);
-//     mul_quat( rotz, tmp, tmp);
-
-//     conjugate_by( tmp, t->θ , t->θ );
-
 //     dbg("τ ") ; printvec3r( t->τ ) endl;
 //     dbg("ω ") ; printvec3r( t->ω ) endl;
 //     dbg("x ") ; printvec3r( t->x ) endl;
@@ -163,8 +137,6 @@ void evolve_thing(float dt, vec3 f, Thing *t) {
 //     dbg("θ  "); printquat( t->θ); endl;
 //     dbg("tmp") ;printquat(tmp); endl;
 
-//     for (int i=3; i--;)
-//         t->ω[i] += dt * t->τ[i] / I;
 }
 
 static const float G = 0.1;

@@ -46,10 +46,10 @@ static void blah(Ui_State *ui, float ds, int i) {
 
 //     ui->camera_pos[i] += ds;
 
-    dbg("\ncam dir\n");
-    printmat4(tmp);
-    dbg("cam pos ");
-    printvec3r(ui->camera_pos);endl;
+//     dbg("\ncam dir\n");
+//     printmat4(tmp);
+//     dbg("cam pos ");
+//     printvec3r(ui->camera_pos);endl;
 }
 
 static
@@ -66,8 +66,6 @@ void blub(Ui_State *ui, float ds) {
     normalize_quat(ui->camera_ori); /// fuck make a function
 //     printvec4r(ui->camera_ori); endl;
 }
-
-
 
 static double last_x_ = -1;
 static double last_y_ = -1;
@@ -98,21 +96,18 @@ void on_mouse_move( GLFWwindow* window,
         ////  - make momentary movement quaternion from this axis and angle = dx
         ////  - multiply current orientation with momentary dx-quaternion
 
-        //// fuck not recreate
-        vec4 axisy; setvec4(0, 0, 1, 0, axisy);
-        quat_rot_vec(ui->camera_ori, axisy, axisy);
-
+        vec3 axisy;
+        quat_rot_vec(ui->camera_ori, (vec3){0, 1, 0}, axisy); /// comment this to have fps camera
         quaternion qroty;
-        eulerquat(0.001*-dx, axisy[1], axisy[2], axisy[3], qroty);
+        expqv(0.001*-dx, axisy, qroty);
         mul_quat(qroty, ui->camera_ori, ui->camera_ori);
 
         //// like above: map y-mouse movement to rotation around local x-axis
 
-        vec4 axisx; setvec4(0, 1, 0, 0, axisx);
-        conjugate_by(ui->camera_ori, axisx, axisx);
-
+        vec3 axisx;
+        quat_rot_vec(ui->camera_ori, (vec3){1, 0, 0}, axisx);
         quaternion qrotx;
-        eulerquat(0.001* dy, axisx[1], axisx[2], axisx[3], qrotx);
+        expqv(0.001* dy, axisx, qrotx);
         mul_quat(qrotx, ui->camera_ori, ui->camera_ori);
 
         normalize_quat(ui->camera_ori); /// fuck make a function

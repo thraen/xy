@@ -99,13 +99,15 @@ int main(int argc, char **argv) {
         if (ui_.tmp) {
             vec3 fwd; 
 //             conjugate_by(ui_.camera_ori, 
+            vec3 dir;
+            quat_rot_vec(ui_.camera_ori, (vec3) {0, 0, 20}, dir);
             make_thing(
                     &universe_, 
 //                     (vec3) {0.2, 0.2, 0},
                     ui_.camera_pos,
-                    (vec3) {0.0,0.0,10},
+                    dir,
                     (vec4) {1, 0, 0, 0},
-                    (vec3) {0, 0, 0}
+                    (vec3) {40, 0, 20}
                     );
             ui_.tmp = 0;
             new_stuff(&universe_);
