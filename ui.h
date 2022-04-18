@@ -56,9 +56,7 @@ static
 void blub(Ui_State *ui, float ds) {
     vec3 axisz = {0, 0, 1};
     rotate_around_local_axis(axisz, ds, ui->camera_ori);
-
-    normalize_quat(ui->camera_ori); /// fuck make a function
-//     printvec4r(ui->camera_ori); endl;
+    normalize_quat(ui->camera_ori);
 }
 
 static double last_x_ = -1;
@@ -69,8 +67,6 @@ void on_mouse_move( GLFWwindow* window,
                     double x, double y )
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
-
-    /// fuck out of window, etc
 
 //     dbg("last %4.1f, %4.1f\n", last_x_, last_y_);
 //     dbg(" now %4.1f, %4.1f\n", x, y);

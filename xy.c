@@ -103,7 +103,6 @@ int main(int argc, char **argv) {
             quat_rot_vec(ui_.camera_ori, (vec3) {0, 0, 20}, dir);
             make_thing(
                     &universe_, 
-//                     (vec3) {0.2, 0.2, 0},
                     ui_.camera_pos,
                     dir,
                     (vec4) {1, 0, 0, 0},

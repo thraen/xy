@@ -248,6 +248,9 @@ void quatrot_mat4(const quaternion q, mat4 m, mat4 dst) {
         quat_rot_vec(q, m[j], dst[j]);
 }
 
+/// fuck wait! this is much simpler, no?
+//qpq⁻¹ q = qp.
+
 static 
 void rotate_around_local_axis(const vec3 axis, double α, quaternion θ) {
     ////  determine global rotation axis: rotate local axis
