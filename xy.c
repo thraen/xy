@@ -67,8 +67,8 @@ int main(int argc, char **argv) {
     init_rendering(window_, enable_validation, &ui_, &universe_);
 
 
-    //// history for init time:
-    // 5b643e8f0f8c5e868f35952897523f5c1d43c55a 0.05 - 0.1 where 0.1  0.1 is after immidate restart, 0.05 when somethign happens between runs
+    //// history for init time with builtin universe:
+    // 5b643e8f0f8c5e868f35952897523f5c1d43c55a, universe included, 0.05 - 0.1 where 0.1  0.1 is after immidate restart, 0.05 when somethign happens between runs
     nfo("done initializing %f\n", glfwGetTime());
 
     while (ui_.not_quit && (!glfwWindowShouldClose(window_))) {
@@ -80,39 +80,23 @@ int main(int argc, char **argv) {
 //         ret = cl_send(sock, MYMTU, buf);
 //         ret = cl_recv(sock, MYMTU, buf, &universe_);
 
-//         setvec3( ui_.throttle,
-//                  ui_.throttle,
-//                  ui_.throttle,
-//                  universe_.things[3].F )
-
-//         universe_.things[0].τ[ui_.tmp] = ui_.torque[0];
-//         universe_.things[0].τ[ui_.tmp] = ui_.torque[1];
-//         universe_.things[0].τ[ui_.tmp] = ui_.torque[2];
-
-//             memcpy(&universe_.things[ui_.tmp].τ, &ui_.torque, sizeof(vec3));
         for (int i=0; i<universe_.n_things;++i) {
             memcpy(&universe_.things[i].τ, &ui_.torque, sizeof(vec3));
         }
-
-//         make_thing(universe_, x, v, θ, ω)
+        setvec3( ui_.throttle, ui_.throttle, ui_.throttle, universe_.things[3].F )
 
         if (ui_.tmp) {
             vec3 fwd; 
-//             conjugate_by(ui_.camera_ori, 
             vec3 dir;
             quat_rot_vec(ui_.camera_ori, (vec3) {0, 0, 20}, dir);
-            make_thing(
-                    &universe_, 
-                    ui_.camera_pos,
-                    dir,
-                    (vec4) {1, 0, 0, 0},
-                    (vec3) {40, 0, 20}
-                    );
+            make_thing( &universe_, 
+                        ui_.camera_pos,
+                        dir,
+                        (vec4) {1, 0, 0, 0},
+                        (vec3) {40, 0, 20} );
             ui_.tmp = 0;
             new_stuff(&universe_);
         }
-
-//         universe_.things[0].τ[ui_.tmp] = ui_.throttle;
 
         evolve(&universe_);
 
