@@ -61,11 +61,12 @@ int main(int argc, char **argv) {
 
     init_glfw_window(); /// fuck does this have to come first?
 
-    init_universe(&universe_); /// fuck we perhaps need a separate one for client and server
-//     int sock = init_client_sock(argc, argv);
+    /// need to call it on client also
+    init_universe(&universe_);
+
+    int sock = init_client_sock(argc, argv);
 
     init_rendering(window_, enable_validation, &ui_, &universe_);
-
 
     //// history for init time with builtin universe:
     // 5b643e8f0f8c5e868f35952897523f5c1d43c55a, universe included, 0.05 - 0.1 where 0.1  0.1 is after immidate restart, 0.05 when somethign happens between runs
@@ -74,31 +75,35 @@ int main(int argc, char **argv) {
     while (ui_.not_quit && (!glfwWindowShouldClose(window_))) {
         glfwPollEvents(); 
 
-// #define MYMTU 508 // what do I know
-//         int ret;
-//         char buf[MYMTU];
-//         ret = cl_send(sock, MYMTU, buf);
-//         ret = cl_recv(sock, MYMTU, buf, &universe_);
+        int ret;
+        char buf[MYMTU];
+        ret = cl_send(sock, MYMTU, buf);
+        ret = cl_recv(sock, MYMTU, buf, &universe_);
 
-        for (int i=0; i<universe_.n_things;++i) {
-            memcpy(&universe_.things[i].τ, &ui_.torque, sizeof(vec3));
-        }
-        setvec3( ui_.throttle, ui_.throttle, ui_.throttle, universe_.things[3].F )
+//         for (int i=0; i<universe_.n_things;++i) {
+//             memcpy(&universe_.things[i].τ, &ui_.torque, sizeof(vec3));
+//         }
+//         setvec3( ui_.throttle, ui_.throttle, ui_.throttle, universe_.things[3].F )
+//         if (ui_.tmp) {
+//             vec3 fwd; 
+//             vec3 dir;
+//             quat_rot_vec(ui_.camera_ori, (vec3) {0, 0, 20}, dir);
+//             make_thing( &universe_, 
+//                         ui_.camera_pos,
+//                         dir,
+//                         (vec4) {1, 0, 0, 0},
+//                         (vec3) {40, 0, 20} );
+//             ui_.tmp = 0;
+//             new_stuff(&universe_);
+//         }
+//         evolve(&universe_);
 
-        if (ui_.tmp) {
-            vec3 fwd; 
-            vec3 dir;
-            quat_rot_vec(ui_.camera_ori, (vec3) {0, 0, 20}, dir);
-            make_thing( &universe_, 
-                        ui_.camera_pos,
-                        dir,
-                        (vec4) {1, 0, 0, 0},
-                        (vec3) {40, 0, 20} );
-            ui_.tmp = 0;
-            new_stuff(&universe_);
-        }
-
-        evolve(&universe_);
+//         dbg("n_things %d\n", universe_.n_things);
+//         Thing *tit = &universe_.things;
+//         for (int i=0; i<universe_.n_things;++i, ++tit) {
+//             dbg("meshid %d", tit->mesh);
+//             printvec3r(universe_.things[i].x); endl;
+//         }
 
         draw(&universe_);
     }

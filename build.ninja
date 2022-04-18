@@ -13,7 +13,7 @@ rule link_uxy
     command = clang -o $out $c_flags $in $ld_flags_uxy
 
 ### thrgenerated
-c_flags   =  -O1   -Wall -Wno-unused-variable -Wno-unused-function -Wno-sign-compare -fdiagnostics-color  
+c_flags   =  -g -O0 -DDEBUG   -Wall -Wno-unused-variable -Wno-unused-function -Wno-sign-compare -fdiagnostics-color  
 ld_flags_xy   = -lm -lvulkan -lglfw  
 ld_flags_uxy  = -lm -lfuse3 -lpthread  
 

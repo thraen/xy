@@ -8,6 +8,7 @@
 #include <sys/epoll.h>
 // https://gist.github.com/ishworgurung/2767784 // fuck make it perhaps so?
 
+#include "socket.h"
 #include "globals.h"
 #include "time.h"
 #include "universe.h"
@@ -15,10 +16,6 @@
 
 #define CTLPORT 2349
 #define UDPPORT 9432
-
-#define MYMTU 508 // what do I know
-/// https://stackoverflow.com/questions/1098897/what-is-the-largest-safe-udp-packet-size-on-the-internet
-/// https://www.gamedeveloper.com/design/the-internet-sucks-or-what-i-learned-coding-x-wing-vs-tie-fighter
 
 typedef struct Client_Info {
     int id;
@@ -35,6 +32,7 @@ static
 void pack_universe( const Universe *u,
                     char *buf )
 {
+    dbg("pack_universe() %d things, sizeof(Thing) %lu, total: %lu",  u->n_things, sizeof(Thing), u->n_things* sizeof(Thing));
     exit_if( sizeof(int) + u->n_things * sizeof(Thing) > MYMTU ); /// fuck for now
 
     /// fuck we can copy the whole struct
@@ -194,7 +192,6 @@ int init_client_sock(int argc, char **argv)
 {
     int sock;
     pexit_if( (sock=socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)) == -1 );
-
 
     if (argc < 2) {
         fprintf(stderr,"usage %s hostname port\n", argv[0]);
