@@ -250,12 +250,14 @@ void quatrot_mat4(const quaternion q, mat4 m, mat4 dst) {
 
 static 
 void rotate_around_local_axis(const vec3 axis, double α, quaternion θ) {
-    /// transform to global axis
+    ////  determine global rotation axis: rotate local axis
+    ////  by the current global orientation
     vec3 global_axis;
     quat_rot_vec(θ, axis, global_axis);
-    /// apply rotation
+    ////  apply rotation: quaternion from global axis and α
     quaternion ρ;
     expqv(α, global_axis, ρ);
+    ////  multiply current orientation with momentary
     mul_quat(ρ, θ, θ);
 }
 

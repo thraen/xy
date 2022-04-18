@@ -119,6 +119,8 @@ void evolve_thing(float dt, vec3 f, Thing *t) {
 //         t->ω[i] = 1.0 * t->τ[i]; // fuck only for testing
     }
 
+    /// fuck this there's a lot of zeros in this calculations, 
+    /// this 
     vec3 axisz = {0, 0, 1};
     rotate_around_local_axis(axisz, t->ω[2]*dt, t->θ);
     vec3 axisy = {0, 1, 0};
