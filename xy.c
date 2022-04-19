@@ -72,13 +72,14 @@ int main(int argc, char **argv) {
     // 5b643e8f0f8c5e868f35952897523f5c1d43c55a, universe included, 0.05 - 0.1 where 0.1  0.1 is after immidate restart, 0.05 when somethign happens between runs
     nfo("done initializing %f\n", glfwGetTime());
 
+    Control control = { .thing = 1, .τ = {0, 0, 1.2}, .F = {0, 0, 0}, .pew = 0 };
+
     while (ui_.not_quit && (!glfwWindowShouldClose(window_))) {
         glfwPollEvents(); 
 
         int ret;
-        char buf[MYMTU];
-        ret = cl_send(sock, MYMTU, buf);
-        ret = cl_recv(sock, MYMTU, buf, &universe_);
+        ret = cl_send(sock, &control);
+        ret = cl_recv(sock, &universe_);
 
 //         for (int i=0; i<universe_.n_things;++i) {
 //             memcpy(&universe_.things[i].τ, &ui_.torque, sizeof(vec3));

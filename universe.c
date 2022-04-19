@@ -158,7 +158,16 @@ void gravity(float M, float m, const vec3 massx, const vec3 x, vec3 f) {
     }
 }
 
-void evolve(Universe *u) {
+void apply_control(Control control, Universe *u)
+{
+    int k = control.thing;
+    cpvec3(control.F, u->things[k].F); /// fuck we can make one call to mempcy
+    cpvec3(control.τ, u->things[k].τ);
+    /// fuck! what about pew
+}
+
+void evolve(Universe *u)
+{
 //     double t = now();
 
     Thing *ti = u->things;
@@ -167,8 +176,8 @@ void evolve(Universe *u) {
 //         vec3 f = {0,  0, 0.001*sin(0.5*t)};
 
         vec3 f; memset( f, 0, sizeof(f) );
-//         printvec3(ti->x);
         gravity(1, ti->mass, center_universe, ti->x, f);
+
         evolve_thing(0.001, f, ti);
 
 //         if (i==0)

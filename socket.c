@@ -13,7 +13,6 @@
 #include "time.h"
 #include "universe.h"
 
-
 #define CTLPORT 2349
 #define UDPPORT 9432
 
@@ -27,6 +26,10 @@ typedef struct Client_Info {
 /// fuck put into a server state
 static int n_clients_ = 0;
 static Client_Info clients_[MAX_CLIENTS];
+
+#define MYMTU 508 // what do I know
+/// https://stackoverflow.com/questions/1098897/what-is-the-largest-safe-udp-packet-size-on-the-internet
+/// https://www.gamedeveloper.com/design/the-internet-sucks-or-what-i-learned-coding-x-wing-vs-tie-fighter
 
 static
 void pack_universe( const Universe *u,
@@ -56,20 +59,6 @@ void unpack_universe( const char *buf,
     dbg("%d", *n_things);
     buf += sizeof(*n_things);
     memcpy(tp, buf, *n_things * sizeof(Thing));
-}
-
-void pack_control( int thing_id, 
-                   vec3 force,
-                   vec3 torque,
-                   char *buf )
-{
-}
-
-void unpack_control( int thing_id, 
-                     vec3 force,
-                     vec3 torque,
-                     char *buf )
-{
 }
 
 /// fuck hash
@@ -118,7 +107,7 @@ int init_server_sock(void) {
     return sock;
 }
 
-int sock_server(const Universe *u) {
+int sock_server(Universe *u) {
     int sock = init_server_sock();
 
     int epoll_fd;
@@ -149,11 +138,16 @@ int sock_server(const Universe *u) {
             dbg("%d ", i);
             /// fuck actually it must be EPOLLIN, because we only registered EPOLLIN
             if (events[i].events == EPOLLIN) {
-                nfo("EPOLLIN, read from sock");
+                dbg("EPOLLIN, read from sock\n");
 //                 ssize_t n = read(events[i].data.fd, buf, MYMTU);
 
                 int n = recvfrom(sock, buf, MYMTU, 0,
                                  (struct sockaddr *) &sother, &slen);
+
+                Control ctl;
+                memcpy(&ctl, buf, sizeof(Control));
+                apply_control(ctl, u); /// fuck, this doesn't feel right here, but perhaps it's just a feeling
+
                 dbg("Received packet from %s:%d\n", inet_ntoa(sother.sin_addr),
                                                     ntohs(sother.sin_port));
 
@@ -219,24 +213,41 @@ int init_client_sock(int argc, char **argv)
     return sock;
 }
 
-ssize_t cl_send( int sock, int buflen, char *buf )
+// void pack_control( int thing_id, 
+//                    vec3 force,
+//                    vec3 torque,
+//                    char *buf )
+// {
+// }
+
+// void unpack_control( int thing_id, 
+//                      vec3 force,
+//                      vec3 torque,
+//                      char *buf )
+// {
+// }
+
+ssize_t cl_send(int sock, const Control *control)
 {
-    bzero(buf, buflen);
-    buf[0] = 'a';
-    buf[1] = 'b';
-    buf[2] = '\0';
+    char buf[MYMTU];
+    exit_if(sizeof(Control) > MYMTU); /// fuck assert
+
+    //     bzero(buf, MYMTU); /// fuck actually no need
+    memcpy(buf, control, sizeof(Control));
+
     ssize_t ret;
-    exit_if( ( ret = write(sock, buf, buflen) ) < 0 );
+    exit_if( ( ret = write(sock, buf, MYMTU) ) < 0 );
     return ret;
 }
 
-ssize_t cl_recv( int sock, int buflen, char *buf,
-                 Universe *u )
+ssize_t cl_recv( int sock, Universe *u )
 {
+    char buf[MYMTU];
+    exit_if(sizeof(Control) > MYMTU);
+
     bzero(buf, MYMTU);
     ssize_t ret;
     exit_if( ( ret =  read(sock, buf, MYMTU) ) < 0 );
-    //         ret = recv(sock, buf, MYMTU, 0);
 
     unpack_universe(buf, u);
     return ret;
@@ -249,7 +260,8 @@ void client(int argc, char **argv, Universe *u) {
     while (1) {
         ssize_t ret; 
 
-        ret = cl_send(sock, MYMTU, buf);
+        Control control;
+        ret = cl_send(sock, &control);
 
         exit_if( MYMTU < ret); /// fuck is that even possible
 
@@ -257,7 +269,7 @@ void client(int argc, char **argv, Universe *u) {
 
 //         int n_things; Thing *tings;
 
-        ret = cl_recv(sock, MYMTU, buf, u);
+        ret = cl_recv(sock, u);
 
         dbg("parsed universe n=%d | %f %f %f", u->n_things, 
                 u->things[0].x[0], 
