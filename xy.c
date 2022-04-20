@@ -12,12 +12,6 @@
 #define VK_USE_PLATFORM_LINUX_KHR    //// #define VK_USE_PLATFORM_WIN32_KHR
 #include <GLFW/glfw3.h>
 
-static Ui_State ui_; // fuck why global?
-static Universe universe_; // fuck why global?
-
-//// fuck hm do we need them here?
-static GLFWwindow* window_ = NULL;
-
 static
 void on_glfw_error(int error, const char* description) {
     nfo("GLFW error: %s\n", description);
@@ -29,8 +23,8 @@ void on_framebuffer_resize(GLFWwindow* window, int width, int height) {
     up->w = width; up->h = height;
 }
 
-/// fuck input output globals
-void init_glfw_window() {
+static 
+GLFWwindow *init_glfw_window(Ui_State *ui) {
     dbg("init_glfw_window()\n");
     if (!glfwInit())
         err_exit("Cannot initialize GLFW.");
@@ -42,76 +36,78 @@ void init_glfw_window() {
 
     glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE); /// forbid resizing, see below
 
-    window_ = glfwCreateWindow(600, 600, "Vulkan", NULL, NULL);
+    GLFWwindow *win = glfwCreateWindow(600, 600, "Vulkan", NULL, NULL);
 
-    glfwSetWindowUserPointer(window_, &ui_);
-    glfwSetFramebufferSizeCallback(window_, on_framebuffer_resize);
-    glfwSetKeyCallback(window_, on_key);
-    glfwSetMouseButtonCallback(window_, on_mouse_button);
-    glfwSetCursorPosCallback(window_, on_mouse_move);
-    glfwSetScrollCallback(window_, on_mouse_scroll);
+    glfwSetWindowUserPointer(win, ui);
+    glfwSetFramebufferSizeCallback(win, on_framebuffer_resize);
+    glfwSetKeyCallback(win, on_key);
+    glfwSetMouseButtonCallback(win, on_mouse_button);
+    glfwSetCursorPosCallback(win, on_mouse_move);
+    glfwSetScrollCallback(win, on_mouse_scroll);
+    return win;
 }
 
 int main(int argc, char **argv) {
-    ///fuck rename
-    // fuck parse args for enable-validation
     int enable_validation = 1;
 
-    init_ui_state(&ui_);
+    Ui_State ui;
+    Universe universe;
+    Control control = { .thing = 1, .τ = {0, 0, 1.2}, .F = {0, 0, 0}, .pew = 0 };
 
-    init_glfw_window(); /// fuck does this have to come first?
+    /// we need to call it here on the client also
+    init_universe(&universe);
 
-    /// need to call it on client also
-    init_universe(&universe_);
+    init_ui_state(&ui);
+
+    GLFWwindow *window = init_glfw_window(&ui); /// fuck does this have to come first?
 
     int sock = init_client_sock(argc, argv);
 
-    init_rendering(window_, enable_validation, &ui_, &universe_);
+    init_rendering(window, enable_validation, &ui, &universe);
 
     //// history for init time with builtin universe:
     // 5b643e8f0f8c5e868f35952897523f5c1d43c55a, universe included, 0.05 - 0.1 where 0.1  0.1 is after immidate restart, 0.05 when somethign happens between runs
     nfo("done initializing %f\n", glfwGetTime());
 
-    Control control = { .thing = 1, .τ = {0, 0, 1.2}, .F = {0, 0, 0}, .pew = 0 };
 
-    while (ui_.not_quit && (!glfwWindowShouldClose(window_))) {
+    while (ui.not_quit && (!glfwWindowShouldClose(window))) {
         glfwPollEvents(); 
 
         int ret;
         ret = cl_send(sock, &control);
-        ret = cl_recv(sock, &universe_);
+        ret = cl_recv(sock, &universe);
 
-//         for (int i=0; i<universe_.n_things;++i) {
-//             memcpy(&universe_.things[i].τ, &ui_.torque, sizeof(vec3));
+//         for (int i=0; i<universe.n_things;++i) {
+//             memcpy(&universe.things[i].τ, &ui.torque, sizeof(vec3));
 //         }
-//         setvec3( ui_.throttle, ui_.throttle, ui_.throttle, universe_.things[3].F )
-//         if (ui_.tmp) {
+//         setvec3( ui.throttle, ui.throttle, ui.throttle, universe.things[3].F )
+//         if (ui.tmp) {
 //             vec3 fwd; 
 //             vec3 dir;
-//             quat_rot_vec(ui_.camera_ori, (vec3) {0, 0, 20}, dir);
-//             make_thing( &universe_, 
-//                         ui_.camera_pos,
+//             quat_rot_vec(ui.camera_ori, (vec3) {0, 0, 20}, dir);
+//             make_thing( &universe, 
+//                         ui.camera_pos,
 //                         dir,
 //                         (vec4) {1, 0, 0, 0},
 //                         (vec3) {40, 0, 20} );
-//             ui_.tmp = 0;
-//             new_stuff(&universe_);
+//             ui.tmp = 0;
+//             new_stuff(&universe);
 //         }
-//         evolve(&universe_);
+//         evolve(&universe);
 
-//         dbg("n_things %d\n", universe_.n_things);
-//         Thing *tit = &universe_.things;
-//         for (int i=0; i<universe_.n_things;++i, ++tit) {
+//         dbg("n_things %d\n", universe.n_things);
+//         Thing *tit = &universe.things;
+//         for (int i=0; i<universe.n_things;++i, ++tit) {
 //             dbg("meshid %d", tit->mesh);
-//             printvec3r(universe_.things[i].x); endl;
+//             printvec3r(universe.things[i].x); endl;
 //         }
 
-        draw(&universe_);
+        draw(&universe);
     }
 
     vulkan_cleanup();
 
-    glfwDestroyWindow(window_);
+    glfwDestroyWindow(window);
     glfwTerminate();
     return 0;
 }

@@ -1,8 +1,5 @@
 #pragma once
 
-// void create_instance();
-void init_glfw_window();
-
 typedef struct GLFWwindow GLFWwindow;
 struct Ui_State;
 struct Universe;
