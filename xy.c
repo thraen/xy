@@ -47,12 +47,27 @@ GLFWwindow *init_glfw_window(Ui_State *ui) {
     return win;
 }
 
+void ui_control( const Universe *u, 
+                 Ui_State *ui, Control *c )
+{
+    int i = ui->tmp;
+    if (i < u->n_things) { /// fuck provisiorisch
+        c->thing = i;
+        const Thing *t = &u->things[i];
+
+        cpvec3(t->x, ui->camera_pos);
+        
+        quat_rot_vec(ui->camera_ori, e₃, c->F);
+        mulgleich_v3(ui->throttle*10, c->F);
+    }
+}
+
 int main(int argc, char **argv) {
     int enable_validation = 1;
 
     Ui_State ui;
     Universe universe;
-    Control control = { .thing = 1, .τ = {0, 0, 1.2}, .F = {0, 0, 0}, .pew = 0 };
+    Control control = { .thing = 0, .τ = {0, 0, 0}, .F = {0, 0, 0}, .pew = 0 };
 
     /// we need to call it here on the client also
     init_universe(&universe);
@@ -71,12 +86,16 @@ int main(int argc, char **argv) {
 
 
     while (ui.not_quit && (!glfwWindowShouldClose(window))) {
+
+        /// fuck the order of 1.poll events, 2.get server update 3. apply control to it
+        /// is probably wrong?
         glfwPollEvents(); 
 
         int ret;
         ret = cl_send(sock, &control);
         ret = cl_recv(sock, &universe);
 
+        ui_control(&universe, &ui, &control);
 //         for (int i=0; i<universe.n_things;++i) {
 //             memcpy(&universe.things[i].τ, &ui.torque, sizeof(vec3));
 //         }

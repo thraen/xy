@@ -49,14 +49,12 @@ static
 void unpack_universe( const char *buf,
                       Universe *u )
 {
-    dbg("unpack_universe\n");
-
+//     dbg("unpack_universe\n");
     int *n_things = &( u->n_things );
     Thing *tp  = u->things;
 
     /// fuck we can copy the whole struct
     *n_things = *( (int *) buf );
-    dbg("%d", *n_things);
     buf += sizeof(*n_things);
     memcpy(tp, buf, *n_things * sizeof(Thing));
 }

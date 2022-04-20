@@ -276,7 +276,14 @@ void mul_v4s(const vec4 v, float s, vec4 dst) {
 }
 
 static inline
-void mulgleich_v4_in(const float s, vec4 dst) {
+void mulgleich_v3(float s, vec3 dst) {
+    dst[0] *= s; 
+    dst[1] *= s; 
+    dst[2] *= s; 
+}
+
+static inline
+void mulgleich_v4(float s, vec4 dst) {
     dst[0] *= s; 
     dst[1] *= s; 
     dst[2] *= s; 

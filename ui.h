@@ -162,7 +162,7 @@ void on_key( GLFWwindow* window,
 
 
     if (key == GLFW_KEY_SPACE) //NOLINT
-        ui->throttle = 30.00 * (action != GLFW_RELEASE);
+        ui->throttle = 1.0 * (action != GLFW_RELEASE);
 
     if (key == GLFW_KEY_J)
         ui->torque[0] = 50.0 * (action != GLFW_RELEASE);
@@ -171,8 +171,11 @@ void on_key( GLFWwindow* window,
     if (key == GLFW_KEY_L)
         ui->torque[2] = 50.0 * (action != GLFW_RELEASE);
 
-    if (key == GLFW_KEY_O)
-        ui->tmp = 1;
-//         ui->tmp = ((ui->tmp+1) %3);
+    if (key == GLFW_KEY_O) {
+//         ui->tmp = 1;
+        ui->tmp = ((ui->tmp+1) %3);
+        dbg(" ui->tmp %d ", ui->tmp );
+    }
+
 }
 
