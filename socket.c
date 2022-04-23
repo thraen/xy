@@ -53,7 +53,7 @@ void unpack_universe( const char *buf,
     int *n_things = &( u->n_things );
     Thing *tp  = u->things;
 
-    /// fuck we can copy the whole struct
+    /// read how many things, then copy all the things
     *n_things = *( (int *) buf );
     buf += sizeof(*n_things);
     memcpy(tp, buf, *n_things * sizeof(Thing));
@@ -105,6 +105,20 @@ int init_server_sock(void) {
     return sock;
 }
 
+static
+void send_universe(int sock, const Client_Info *c, const Universe *u)
+{
+    char sbuf[MYMTU]; // fuck no need, we have the buf
+
+    pack_universe(u, sbuf);
+
+    int ret = sendto(sock, sbuf, sizeof(sbuf), 0,
+                     (struct sockaddr *) &c->sother, sizeof(c->sother));
+
+    if (ret < 0) 
+        perr_exit("poopy\n");
+}
+
 int sock_server(Universe *u) {
     int sock = init_server_sock();
 
@@ -129,7 +143,7 @@ int sock_server(Universe *u) {
     while (1) {
         dbg("\nPolling epoll_fd ...\n");
         //fuck what is reasonable for max_events and timeout 
-        int event_count = epoll_wait(epoll_fd, events, MAX_EVENTS, 100); // fuck rate?
+        int event_count = epoll_wait(epoll_fd, events, MAX_EVENTS, 100); // fuck this is the rate a which we send
         dbg("epoll_wait returned %d\n", event_count);
 
         for(int i = 0; i < event_count; i++) {
@@ -159,13 +173,8 @@ int sock_server(Universe *u) {
         for (int i=0; i < n_clients_; i++, c++) {
             dbg("sendto %d", i);
             dbg(" %s:%d\n", inet_ntoa(c->sother.sin_addr), ntohs(c->sother.sin_port));
-            char sbuf[MYMTU]; // fuck no need, we have the buf
-            pack_universe(u, sbuf);
 
-            int ret = sendto(sock, sbuf, sizeof(sbuf), 0,
-                             (struct sockaddr *) &c->sother, sizeof(c->sother));
-            if (ret < 0) 
-                perr_exit("poopy\n");
+            send_universe(sock, c, u);
 
             if (now() - clients_[i].last_seen > 1.0) {
                 nfo("Timeout %d", i);
@@ -211,26 +220,11 @@ int init_client_sock(int argc, char **argv)
     return sock;
 }
 
-// void pack_control( int thing_id, 
-//                    vec3 force,
-//                    vec3 torque,
-//                    char *buf )
-// {
-// }
-
-// void unpack_control( int thing_id, 
-//                      vec3 force,
-//                      vec3 torque,
-//                      char *buf )
-// {
-// }
-
 ssize_t cl_send(int sock, const Control *control)
 {
     char buf[MYMTU];
     exit_if(sizeof(Control) > MYMTU); /// fuck assert
 
-    //     bzero(buf, MYMTU); /// fuck actually no need
     memcpy(buf, control, sizeof(Control));
 
     ssize_t ret;
@@ -243,7 +237,6 @@ ssize_t cl_recv( int sock, Universe *u )
     char buf[MYMTU];
     exit_if(sizeof(Control) > MYMTU);
 
-    bzero(buf, MYMTU);
     ssize_t ret;
     exit_if( ( ret =  read(sock, buf, MYMTU) ) < 0 );
 
