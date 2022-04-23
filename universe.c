@@ -64,8 +64,8 @@ void init_universe(Universe *u) {
 
     Thing *t = u->things;
     for (int i=0; i < u->n_things; ++i, ++t) {
-//         t->mesh = (i)%4;
-        t->mesh = 3;
+        t->mesh = i % u->n_things;
+//         t->mesh = 3;
         float d = (float) u->n_things;
 
         setvec4(1, 0, 0, 0, t->θ ); // fuck why?
