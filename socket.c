@@ -30,6 +30,8 @@ static Client_Info clients_[MAX_CLIENTS];
 #define MYMTU 508 // what do I know
 /// https://stackoverflow.com/questions/1098897/what-is-the-largest-safe-udp-packet-size-on-the-internet
 /// https://www.gamedeveloper.com/design/the-internet-sucks-or-what-i-learned-coding-x-wing-vs-tie-fighter
+/// https://github.com/ThusWroteNomad/Game-Networking-Resources
+/// spoiler alert https://developer.oculus.com/blog/networked-physics-in-virtual-reality-networking-a-stack-of-cubes-with-unity-and-physx/
 
 static
 void pack_universe( const Universe *u,
@@ -108,7 +110,7 @@ int init_server_sock(void) {
 static
 void send_universe(int sock, const Client_Info *c, const Universe *u)
 {
-    char sbuf[MYMTU]; // fuck no need, we have the buf
+    char sbuf[MYMTU];
 
     pack_universe(u, sbuf);
 
