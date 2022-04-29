@@ -32,6 +32,7 @@ static Client_Info clients_[MAX_CLIENTS];
 /// https://www.gamedeveloper.com/design/the-internet-sucks-or-what-i-learned-coding-x-wing-vs-tie-fighter
 /// https://github.com/ThusWroteNomad/Game-Networking-Resources
 /// spoiler alert https://developer.oculus.com/blog/networked-physics-in-virtual-reality-networking-a-stack-of-cubes-with-unity-and-physx/
+const int THINGS_PER_PKT = MYMTU / (sizeof(uint16_t) + sizeof(Thing));
 
 static
 void pack_universe( const Universe *u,
@@ -107,18 +108,56 @@ int init_server_sock(void) {
     return sock;
 }
 
+// #pragma pack(1)
+// struct pkt {
+//     uint16_t id;
+//     Thing thing;
+// };
+// #pragma pack()
+
+static
+int next_to_send(const Universe *u) {
+		static int last_thing = 0;
+		return (last_thing+1)%u->n_things;
+}
+
+
+#define PACKET_PER_FRAME 2 // fuck ?
+
+#define min(a,b) (a<b ? a:b)
+
 static
 void send_universe(int sock, const Client_Info *c, const Universe *u)
 {
-    char sbuf[MYMTU];
+//         /// fuck on changed only
+//         /// fuck only changed bytes
+//         /// fuck heavy rotation, low rotation
+    char buf[MYMTU];
 
-    pack_universe(u, sbuf);
+    char *quak = buf;
+		for(int p = 0; p < PACKET_PER_FRAME; p++) {
+        for (int j=0; j < THINGS_PER_PKT; j++) {
+						uint16_t i = next_to_send(u);
+            dbg("packing universe thing %d of %d into paket slot % d \n", i, u->n_things,j );
+						const Thing thing = u->things[i];
+            *quak = i;
+            quak += sizeof(i);
+            memcpy(quak, &thing, sizeof(Thing));
+            quak += sizeof(Thing);
+        }
+        int ret = sendto(sock, buf, sizeof(buf), 0,
+                         (struct sockaddr *) &c->sother, sizeof(c->sother));
 
-    int ret = sendto(sock, sbuf, sizeof(sbuf), 0,
-                     (struct sockaddr *) &c->sother, sizeof(c->sother));
+        if (ret < 0) perr_exit("poopy\n");
 
-    if (ret < 0) 
-        perr_exit("poopy\n");
+        quak = buf;
+    }
+
+//     pack_universe(u, buf);
+//     int ret = sendto(sock, buf, sizeof(buf), 0,
+//                         (struct sockaddr *) &c->sother, sizeof(c->sother));
+
+//     if (ret < 0) perr_exit("poopy\n");
 }
 
 int sock_server(Universe *u) {
@@ -242,7 +281,20 @@ ssize_t cl_recv( int sock, Universe *u )
     ssize_t ret;
     exit_if( ( ret =  read(sock, buf, MYMTU) ) < 0 );
 
-    unpack_universe(buf, u);
+    dbg(" THINGS_PER_PKT %d\n", THINGS_PER_PKT);
+    char *p = buf;
+    for (int j=0; j < 2/*THINGS_PER_PKT*/; j++) {
+        uint16_t i = *p;
+
+        dbg("reading paket thing %d into universe as thing %d\n", j, i);
+        p += sizeof(uint16_t);
+
+        u->things[i] = *((Thing *) p);
+        p += sizeof(Thing);
+    }
+
+//     unpack_universe(buf, u);
+    
     return ret;
 }
 
