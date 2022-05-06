@@ -172,8 +172,12 @@ void on_key( GLFWwindow* window,
         ui->torque[2] = 50.0 * (action != GLFW_RELEASE);
 
     if (key == GLFW_KEY_O) {
-//         ui->tmp = 1;
-        ui->tmp = ((ui->tmp+1) %3);
+        ui->tmp++;
+        dbg(" ui->tmp %d ", ui->tmp );
+    }
+
+    if (key == GLFW_KEY_I) {
+        ui->tmp--;
         dbg(" ui->tmp %d ", ui->tmp );
     }
 

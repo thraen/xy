@@ -2,6 +2,7 @@
 
 #include <string.h>
 #include <unistd.h>
+#include <errno.h>
 
 #include <arpa/inet.h>
 
@@ -33,34 +34,6 @@ static Client_Info clients_[MAX_CLIENTS];
 /// https://github.com/ThusWroteNomad/Game-Networking-Resources
 /// spoiler alert https://developer.oculus.com/blog/networked-physics-in-virtual-reality-networking-a-stack-of-cubes-with-unity-and-physx/
 const int THINGS_PER_PKT = MYMTU / (sizeof(uint16_t) + sizeof(Thing));
-
-static
-void pack_universe( const Universe *u,
-                    char *buf )
-{
-    dbg("pack_universe() %d things, sizeof(Thing) %lu, total: %lu",  u->n_things, sizeof(Thing), u->n_things* sizeof(Thing));
-    exit_if( sizeof(int) + u->n_things * sizeof(Thing) > MYMTU ); /// fuck for now
-
-    /// fuck we can copy the whole struct
-    int *bla = (int *) buf;
-    *bla = u->n_things;
-    buf += sizeof(u->n_things);
-    memcpy(buf, &(u->things), u->n_things*sizeof(Thing));
-}
-
-static
-void unpack_universe( const char *buf,
-                      Universe *u )
-{
-//     dbg("unpack_universe\n");
-    int *n_things = &( u->n_things );
-    Thing *tp  = u->things;
-
-    /// read how many things, then copy all the things
-    *n_things = *( (int *) buf );
-    buf += sizeof(*n_things);
-    memcpy(tp, buf, *n_things * sizeof(Thing));
-}
 
 /// fuck hash
 static
@@ -118,7 +91,7 @@ int init_server_sock(void) {
 static
 int next_to_send(const Universe *u) {
 		static int last_thing = 0;
-		return (last_thing+1)%u->n_things;
+		return (++last_thing)%u->n_things;
 }
 
 
@@ -148,16 +121,10 @@ void send_universe(int sock, const Client_Info *c, const Universe *u)
         int ret = sendto(sock, buf, sizeof(buf), 0,
                          (struct sockaddr *) &c->sother, sizeof(c->sother));
 
-        if (ret < 0) perr_exit("poopy\n");
+        if (ret < 0) perr_exit("poopy");
 
         quak = buf;
     }
-
-//     pack_universe(u, buf);
-//     int ret = sendto(sock, buf, sizeof(buf), 0,
-//                         (struct sockaddr *) &c->sother, sizeof(c->sother));
-
-//     if (ret < 0) perr_exit("poopy\n");
 }
 
 int sock_server(Universe *u) {
@@ -233,7 +200,7 @@ int sock_server(Universe *u) {
 int init_client_sock(int argc, char **argv)
 {
     int sock;
-    pexit_if( (sock=socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)) == -1 );
+    pexit_if( (sock=socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK, IPPROTO_UDP)) == -1 );
 
     if (argc < 2) {
         fprintf(stderr,"usage %s hostname port\n", argv[0]);
@@ -278,23 +245,28 @@ ssize_t cl_recv( int sock, Universe *u )
     char buf[MYMTU];
     exit_if(sizeof(Control) > MYMTU);
 
-    ssize_t ret;
-    exit_if( ( ret =  read(sock, buf, MYMTU) ) < 0 );
+	ssize_t ret = 0;
+    ssize_t n;
 
-    dbg(" THINGS_PER_PKT %d\n", THINGS_PER_PKT);
-    char *p = buf;
-    for (int j=0; j < 2/*THINGS_PER_PKT*/; j++) {
-        uint16_t i = *p;
+	while( (n = read(sock, buf, MYMTU)) > 0 ) {
 
-        dbg("reading paket thing %d into universe as thing %d\n", j, i);
-        p += sizeof(uint16_t);
+		dbg(" THINGS_PER_PKT %d\n", THINGS_PER_PKT);
+		char *p = buf;
+		for (int j=0; j < THINGS_PER_PKT; j++) {
+			uint16_t i = *p;
 
-        u->things[i] = *((Thing *) p);
-        p += sizeof(Thing);
-    }
+			dbg("reading paket thing %d into universe as thing %d\n", j, i);
+			p += sizeof(uint16_t);
 
-//     unpack_universe(buf, u);
-    
+			u->things[i] = *((Thing *) p);
+			p += sizeof(Thing);
+		}
+		ret += n;
+	}
+
+	if (errno != EAGAIN)
+		perr_exit("poopy cl_recv");
+
     return ret;
 }
 
