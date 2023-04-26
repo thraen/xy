@@ -422,12 +422,10 @@ void mul_m44__(mat4 n, mat4 m, mat4 dst)
              { a02, a12, a22, a32 },    \
              { a03, a13, a23, a33 }, }
 
-//// fuck this is wrong!
-static
 void translate_m4(mat4 m, vec3 v) {
-    m[4][0] = v[0];
-    m[4][1] = v[1];
-    m[4][2] = v[2];
+    m[3][0] = v[0];
+    m[3][1] = v[1];
+    m[3][2] = v[2];
 }
 
 static
