@@ -13,8 +13,8 @@
 #define endl printf("\n");
 
 #include <stdlib.h>
-#define err_exit(...) do {fprintf(stderr, __VA_ARGS__); exit(1); } while (0)
-#define perr_exit(msg) do {perror(msg); exit(1); } while (0)
+#define err_exit(...)  { fprintf(stderr, __VA_ARGS__); exit(1); }
+#define perr_exit(msg) { perror(msg); exit(1); }
 
 #define exit_if(...)    if (__VA_ARGS__)  err_exit("OH DEAR: " #__VA_ARGS__)
 #define exit_ifnot(...) if (!__VA_ARGS__) err_exit("OH DEAR: " !#__VA_ARGS__)
