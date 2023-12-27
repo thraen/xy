@@ -55,7 +55,7 @@ void ui_control( const Universe *u,
         c->thing = i;
         const Thing *t = &u->things[i];
 
-        cpvec3(t->x, ui->camera_pos);
+//         cpvec3(t->x, ui->camera_pos);
         
         quat_rot_vec(ui->camera_ori, e₃, c->F);
         mulgleich_v3(ui->throttle*10, c->F);
