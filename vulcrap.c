@@ -317,12 +317,12 @@ void load_meshes( int *nms, Mesh *meshes,
 
 /// fuck globals
 /// fuck move to util
-void make_image( VkPhysicalDevice physical_device, VkDevice dev,
+void make_image( VkPhysicalDevice pdev, VkDevice dev,
                  uint32_t w, uint32_t h, VkFormat fmt, VkImageTiling tiling,
                  VkImageUsageFlags  usage, VkMemoryPropertyFlags  props,
                  VkImage           *image, VkDeviceMemory        *imageMemory )
 {
-    VkImageCreateInfo imageInfo = {
+    VkImageCreateInfo image_info = {
         .sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
         .imageType     = VK_IMAGE_TYPE_2D,
         .format        = fmt,
@@ -336,7 +336,7 @@ void make_image( VkPhysicalDevice physical_device, VkDevice dev,
         .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
         //         .initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED, // fuck acutally we'd need this when we write directly to the image?. but it works anyways
     };
-    exit_if( vkCreateImage(dev, &imageInfo, NULL, image) );
+    exit_if( vkCreateImage(dev, &image_info, NULL, image) );
 
     VkMemoryRequirements requirements;
     vkGetImageMemoryRequirements(dev, *image, &requirements);
@@ -345,7 +345,7 @@ void make_image( VkPhysicalDevice physical_device, VkDevice dev,
     VkMemoryAllocateInfo allocInfo = {};
     allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     allocInfo.allocationSize = requirements.size;
-    allocInfo.memoryTypeIndex = find_memtype(physical_device, requirements.memoryTypeBits, props);
+    allocInfo.memoryTypeIndex = find_memtype(pdev, requirements.memoryTypeBits, props);
 
     exit_if( vkAllocateMemory(dev, &allocInfo, NULL, imageMemory) );
 
