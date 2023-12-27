@@ -136,7 +136,6 @@ typedef struct UBO {
 
 enum BindingN { VERTEX_BINDING = 0, NORMAL_BINDING = 1, UV_BINDING = 2 };
 
-// fuck move
 const VkVertexInputBindingDescription vertex_bind_description = {
     .binding   = VERTEX_BINDING,
     .stride    = sizeof(vec3),
@@ -155,7 +154,6 @@ const VkVertexInputBindingDescription uv_bind_description = {
     .inputRate = VK_VERTEX_INPUT_RATE_VERTEX,
 };
 
-// fuck
 const VkVertexInputAttributeDescription attribute_description[3] = {
     {
         .location = 0,
@@ -319,7 +317,7 @@ void load_meshes( int *nms, Mesh *meshes,
 
 /// fuck globals
 /// fuck move to util
-void make_image( VkDevice dev,
+void make_image( VkPhysicalDevice physical_device, VkDevice dev,
                  uint32_t w, uint32_t h, VkFormat fmt, VkImageTiling tiling,
                  VkImageUsageFlags  usage, VkMemoryPropertyFlags  props,
                  VkImage           *image, VkDeviceMemory        *imageMemory )
@@ -347,7 +345,7 @@ void make_image( VkDevice dev,
     VkMemoryAllocateInfo allocInfo = {};
     allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     allocInfo.allocationSize = requirements.size;
-    allocInfo.memoryTypeIndex = find_memtype(physical_device_, requirements.memoryTypeBits, props);
+    allocInfo.memoryTypeIndex = find_memtype(physical_device, requirements.memoryTypeBits, props);
 
     exit_if( vkAllocateMemory(dev, &allocInfo, NULL, imageMemory) );
 
@@ -817,13 +815,14 @@ void record_cmdbuffers(
     }
 }
 
-void make_depth_image( VkDevice dev, VkExtent2D extent,
+void make_depth_image( VkPhysicalDevice physical_device, VkDevice dev, 
+                       VkExtent2D extent,
                        VkImage *depth_img,
                        VkDeviceMemory *depth_img_mem,
                        VkImageView *depth_img_view )
 {
-    make_image( dev, extent.width, extent.height,
-                DEPTH_IMG_FORMAT,
+    make_image( physical_device, dev,
+                extent.width, extent.height, DEPTH_IMG_FORMAT,
                 VK_IMAGE_TILING_OPTIMAL,
                 VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
                 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
@@ -873,7 +872,6 @@ void init_uniform_buffers( VkPhysicalDevice pdev, VkDevice dev,
     }
 }
 
-/// fuck camel globals  perhaps integrate in calling function
 void init_descriptor_pool( VkDevice dev, uint32_t n,
                            VkDescriptorPool *pool )
 {
@@ -925,7 +923,7 @@ void init_descriptor_sets( VkDevice              dev,
             .buffer = uniform_bufs[i],
             .offset = 0,
 //             .range  = n_meshes_*sizeof(UBO), //fuck global, maybe fuck uninitialized
-            .range  = sizeof(UBO), //fuck global, maybe fuck uninitialized
+            .range  = sizeof(UBO),
         };
 
         VkDescriptorImageInfo image_info = {
@@ -1098,7 +1096,8 @@ void createTextureImage(VkDevice dev) {
     VkImageUsageFlags usage =   VK_IMAGE_USAGE_TRANSFER_DST_BIT
                               | VK_IMAGE_USAGE_SAMPLED_BIT;
 
-    make_image( dev, w, h, VK_FORMAT_R8G8B8A8_SRGB, 
+    make_image( physical_device_, dev, 
+                w, h, VK_FORMAT_R8G8B8A8_SRGB, 
 //                 VK_IMAGE_TILING_OPTIMAL,   // this needs a staging buffer
                 VK_IMAGE_TILING_LINEAR, // fuck this is not optimal, but we can write directly into it
                 usage, SHARED_MEM_PROPS, 
@@ -1249,7 +1248,8 @@ void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
     init_pipeline( device_, extent_, render_pass_,
                    pipe_layout_, &pipe_ );
 
-    make_depth_image(device_, extent_, &depthImage, &depthImageMemory, &depthImageView); // fuck camel
+    make_depth_image(physical_device_, device_,
+                     extent_, &depthImage, &depthImageMemory, &depthImageView); // fuck camel
 
     init_frambuffers( device_,
                       chain_views_, n_chain_images_, depthImageView,
