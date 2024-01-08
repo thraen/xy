@@ -315,7 +315,6 @@ void load_meshes( int *nms, Mesh *meshes,
 
 }
 
-/// fuck globals
 /// fuck move to util
 void make_image( VkPhysicalDevice pdev, VkDevice dev,
                  uint32_t w, uint32_t h, VkFormat fmt, VkImageTiling tiling,
@@ -352,8 +351,7 @@ void make_image( VkPhysicalDevice pdev, VkDevice dev,
     vkBindImageMemory(dev, *image, *imageMemory, 0);
 }
 
-/// fuck should we keep that? it does not do much
-/// fuck move to helper?
+/// fuck keep that? 
 void make_2d_img_view( VkDevice dev,
                        VkImage img, VkFormat fmt, VkImageAspectFlags aspect_mask,
                        VkImageView *ret )
@@ -374,15 +372,15 @@ void make_2d_img_view( VkDevice dev,
     exit_if( vkCreateImageView(dev, &info, NULL, ret) );
 }
 
-void init_swap_chain( VkPhysicalDevice physical_device,
-                      VkDevice     device,
-                      VkSurfaceKHR surface,
+void init_swap_chain( VkPhysicalDevice pdev,
+                      VkDevice         dev,
+                      VkSurfaceKHR     surface,
                       int w, int h,
-                      VkExtent2D  *extent )
+                      VkExtent2D *extent )
 {
     dbg("init_swap_chain\n");
     VkSurfaceCapabilitiesKHR cap;
-    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical_device, surface, &cap);
+    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pdev, surface, &cap);
 
     // fuck this seems to be one-time init code
     uint32_t min_images = cap.minImageCount + 1;
@@ -425,18 +423,17 @@ void init_swap_chain( VkPhysicalDevice physical_device,
         create_info.pQueueFamilyIndices   = NULL; // Optional
     }
 
-    exit_if( vkCreateSwapchainKHR(device, &create_info, NULL, &chain_) );
+    exit_if( vkCreateSwapchainKHR(dev, &create_info, NULL, &chain_) );
 
-    vkGetSwapchainImagesKHR(device, chain_, &n_chain_images_, NULL);
+    vkGetSwapchainImagesKHR(dev, chain_, &n_chain_images_, NULL);
 
     dbg(" requested %u images. got %u\n", min_images, n_chain_images_);
 
     exit_if(n_chain_images_ > BUFSIZE_CHAIN);
 
-    vkGetSwapchainImagesKHR(device, chain_, &n_chain_images_, chain_images_);
+    vkGetSwapchainImagesKHR(dev, chain_, &n_chain_images_, chain_images_);
 }
 
-/// fuck consider dissolving it
 void init_chain_views( VkDevice dev,
                        uint32_t n_images,
                        VkImage *chain_images,
@@ -1119,8 +1116,8 @@ void createTextureImage(VkDevice dev) {
 //     copyBufferToImage(stagingBuffer, textureImage, static_cast<uint32_t>(texWidth), static_cast<uint32_t>(texHeight));
 //     transitionImageLayout(texture_image_, VK_FORMAT_R8G8B8A8_SRGB,
 //                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-//     vkDestroyBuffer(device, stagingBuffer, NULL);
-//     vkFreeMemory(device, stagingBufferMemory, NULL);
+//     vkDestroyBuffer(dev, stagingBuffer, NULL);
+//     vkFreeMemory(dev, stagingBufferMemory, NULL);
 
 }
 
@@ -1140,7 +1137,7 @@ void createTextureSampler(VkDevice dev, VkSampler *sampler) {
         .addressModeV            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER,
         .addressModeW            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER,
         .mipLodBias              = 0.0f,
-        // fuck need to query device capabilities for VkPhysicalDeviceFeatures deviceFeatures.samplerAnisotropy = VK_TRUE;
+        // fuck need to query dev capabilities for VkPhysicalDeviceFeatures deviceFeatures.samplerAnisotropy = VK_TRUE;
         .anisotropyEnable        = VK_FALSE,
         // fuck maximum needs to be queried through vkGetPhysicalDeviceProperties properties.limits.maxSamplerAnisotropy;
         .maxAnisotropy           = 1,
