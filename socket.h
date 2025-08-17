@@ -1,6 +1,6 @@
 #pragma once
 
-typedef struct Universe Universe; /// fuck does fwd declare even make sense in c?
+typedef struct Universe Universe; /// xxx does fwd declare even make sense in c?
 typedef struct Control Control;
 
 int sock_server(Universe *u);

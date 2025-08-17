@@ -12,7 +12,7 @@ static const Ui_State *ui_;
 
 #include "universe.h"
 
-///// fuck which of these we really need? some is in main
+///// xxx which of these we really need? some is in main
 #define VK_USE_PLATFORM_LINUX_KHR    //// #define VK_USE_PLATFORM_WIN32_KHR
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
@@ -23,28 +23,29 @@ static const Ui_State *ui_;
 #include <assert.h>
 
 ////
-//// Conventions:  fuck fill this. 
+//// Conventions:  
 ////  axes up/down lr ...
 ////  clip space (z: 0-1?) (-> viewport, maxDepth, minDepth)
 ////  angles clockwise/counterclockwise
 ////  face culling/orientation
-//// fuck turn on face culling! again and sort that shit out
+
+//// xxx turn on face culling! again and sort that shit out
 ////  matrix memory layout, alignment, multiplication
 
-/// fuck we are reloading the shaders somewhere down reinit_chain_and_dependencies
-/// fuck look at those:
+/// xxx we are reloading the shaders somewhere down reinit_chain_and_dependencies
+/// xxx look at those:
 ///    https://github.com/KhronosGroup/Vulkan-Docs/wiki/Synchronization-Examples#swapchain-image-acquire-and-present
-/// fuck make it work on non-shared mem (staging buffer)
-/// fuck look at the includes
+/// xxx make it work on non-shared mem (staging buffer)
+/// xxx look at the includes
 /// You need to stop:
 /// * Allocating and freeing the space for your staging buffer on every upload. Create enough staging memory and buffer space at the start of your application and just keep it around.
 /// * Unmapping the memory; there's pretty much no point to that in Vulkan unless you're about to delete said memory. Which again is not something you ought to be doing.
 /// * Submitting a transfer operation the moment you finish building it. I don't see your CB/queue work, so I imagine that transitionImageLayout and copyBufferToImage are not merely building CB information but also submitting it. That's killing performance (especially if transitionImageLayout also submits work). You want to have as few submits per-frame as possible, ideally only one per queue that you actually use.
 //
-/// fuck Unmapping memory should only ever be done when you are about to delete the memory allocation itself.
+/// xxx Unmapping memory should only ever be done when you are about to delete the memory allocation itself.
 //
-//// fuck how to draw instances of same mesh 
-//// fuck minimum alignment! The main complication that comes from sub allocating data on a buffer, is that you need to be very mindful of alignment. The GPUs often can’t read from an arbitrary address, and your buffer offsets have to be aligned into a certain minimum size.
+//// xxx how to draw instances of same mesh 
+//// xxx minimum alignment! The main complication that comes from sub allocating data on a buffer, is that you need to be very mindful of alignment. The GPUs often can’t read from an arbitrary address, and your buffer offsets have to be aligned into a certain minimum size.
 
 
 static VkInstance instance_;
@@ -59,12 +60,12 @@ const VkFormat        IMG_FORMAT  = VK_FORMAT_B8G8R8A8_SRGB;
 const VkColorSpaceKHR COLOR_SPACE = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
 
 const VkMemoryPropertyFlags SHARED_MEM_PROPS =   VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT 
-                                        // fuck i think this should be (host visble OR! host cohorent) AND local
+                                        // xxx i think this should be (host visble OR! host cohorent) AND local
                                                & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
                                                & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
-// const VkFormat DEPTH_IMG_FORMAT  = VK_FORMAT_D32_SFLOAT_S8_UINT; /// fuck this should be queried?
-const VkFormat DEPTH_IMG_FORMAT  = VK_FORMAT_D32_SFLOAT; /// fuck this should be queried?
+// const VkFormat DEPTH_IMG_FORMAT  = VK_FORMAT_D32_SFLOAT_S8_UINT; /// xxx this should be queried?
+const VkFormat DEPTH_IMG_FORMAT  = VK_FORMAT_D32_SFLOAT; /// xxx this should be queried?
 
 static VkSwapchainKHR   chain_ = NULL;
 
@@ -95,7 +96,7 @@ static VkExtent2D extent_;
 
 static VkRenderPass     render_pass_;
 static VkPipelineLayout pipe_layout_;
-// static VkPipelineCache  pipe_cache_; // fuck need?
+// static VkPipelineCache  pipe_cache_; // xxx need?
 static VkPipeline       pipe_;
 
 static VkDescriptorSetLayout descriptor_set_layout_;
@@ -108,26 +109,24 @@ static VkSemaphore image_available_[N_FLYING_FRAMES];
 static VkSemaphore render_finished_[N_FLYING_FRAMES];
 static VkFence frame_fence_[N_FLYING_FRAMES]; /// fence frames against being accessed by us multiple times
 
-/// fuck? doesn't this one also also fence against above? do we really need both?
+/// xxx? doesn't this one also also fence against above? do we really need both?
 //// these don't need to be destroyed, since they take the values of frame_fence_
 static VkFence chain_fence_[BUFSIZE_CHAIN]; /// fence chain images against being used as frames more than once
 
 static int frame_ = 0; /// the frame of the N_FLYING_FRAMES we are currently operating on
 
-static VkBuffer uniform_bufs_[BUFSIZE_CHAIN]; // fuck why per image?
-static VkDeviceMemory uniform_bufs_mem_[BUFSIZE_CHAIN]; /// fuck we should probably allocate once for all
+static VkBuffer uniform_bufs_[BUFSIZE_CHAIN]; // xxx why per image?
+static VkDeviceMemory uniform_bufs_mem_[BUFSIZE_CHAIN]; /// xxx we should probably allocate once for all
 
 static VkImage texture_image_;
 static VkDeviceMemory texture_image_mem_;
 static VkImageView texture_image_view_;
 static VkSampler texture_sampler_;
 
-/// fuck camel
 static VkImage depthImage;
 static VkDeviceMemory depthImageMemory;
 static VkImageView depthImageView;
 
-//fuck
 typedef struct UBO {
     mat4 M;
     mat4 V;
@@ -175,7 +174,6 @@ const VkVertexInputAttributeDescription attribute_description[3] = {
     }, 
 };
 
-/// fuck perhaps not use the struct. 
 typedef struct Mesh {
     int n_vertices;
     int vertex_offset;
@@ -205,11 +203,11 @@ static VkDeviceMemory vertex_idx_buf_mem_;
 
 #define MAX_MESHES 1000
 int n_meshes_;
-Mesh meshes_[MAX_MESHES]; ///fuck malloc //fuck this must be synced with universe
+Mesh meshes_[MAX_MESHES]; ///xxx malloc //xxx this must be synced with universe
 
 #include "testvertices.h"
 
-/// fuck move to gltf bla
+/// xxx move to gltf bla
 void load_meshes( int *nms, Mesh *meshes,
                   char *vertex_ptr, char *vertex_idx_ptr )
 {
@@ -223,7 +221,7 @@ void load_meshes( int *nms, Mesh *meshes,
     };
     *nms = arrlen(files); assert(*nms < MAX_MESHES);
 
-    //// fuck don't need all that
+    //// xxx don't need all that
     vec3 *pv = (vec3 *) (vertex_ptr + VERTEX_BUF_OFFSETS[0]);
     vec3 *pn = (vec3 *) (vertex_ptr + VERTEX_BUF_OFFSETS[1]);
     vec2 *pu = (vec2 *) (vertex_ptr + VERTEX_BUF_OFFSETS[2]);
@@ -237,7 +235,7 @@ void load_meshes( int *nms, Mesh *meshes,
     for (int i=0; i<arrlen(files); i++, m++) {
         const char *fn = files[i];
 
-        /// fuck this loads into opaque static memory, returned pointers are
+        /// xxx this loads into opaque static memory, returned pointers are
         /// only valid until the function is called again
         load_model( fn,
                     &nv,  &vertices, &normals, &uvs,
@@ -247,7 +245,7 @@ void load_meshes( int *nms, Mesh *meshes,
         memcpy(pn, normals,  nv*sizeof(*pn));
         memcpy(pu, uvs,      nv*sizeof(*pu));
 
-        memcpy(pvi, vertex_indices, nvi*sizeof(*pvi)); ///fucko do not write sizeof(type)
+        memcpy(pvi, vertex_indices, nvi*sizeof(*pvi)); ///xxx do not write sizeof(type)
 
         m->n_vertices = nv;
         m->n_vertex_indices = nvi;
@@ -261,7 +259,7 @@ void load_meshes( int *nms, Mesh *meshes,
         akk_vi += nvi;
     }
 
-    /// fuck hardcoded meshes
+    /// xxx hardcoded meshes
     nv  = arrlen(kosy_vertices);
     nvi = arrlen(kosy_vertex_indices);
     vertex_indices = (char *) kosy_vertex_indices;
@@ -272,7 +270,7 @@ void load_meshes( int *nms, Mesh *meshes,
     memcpy(pv, vertices, nv*sizeof(*pv));
     memcpy(pn, normals,  nv*sizeof(*pn));
     memcpy(pu, uvs,      nv*sizeof(*pu));
-    memcpy(pvi, vertex_indices, nvi*sizeof(*pvi)); ///fucko do not write sizeof(type)
+    memcpy(pvi, vertex_indices, nvi*sizeof(*pvi)); ///xxx do not write sizeof(type)
 
     (*nms)++; assert(*nms < MAX_MESHES);
 
@@ -285,37 +283,9 @@ void load_meshes( int *nms, Mesh *meshes,
     pvi += nvi;
     akk_v  += nv;
     akk_vi += nvi;
-
-
-    /// fuck test
-
-//     nv  = arrlen(testquad_vertices);
-//     nvi = arrlen(testquad_vertex_indices);
-//     vertex_indices = (char *) testquad_vertex_indices;
-//     vertices = (char *) testquad_vertices;
-//     normals  = (char *) testquad_vertex_colours;
-//     uvs      = (char *) testquad_uvs;
-
-//     memcpy(pv, vertices, nv*sizeof(*pv));
-//     memcpy(pn, normals,  nv*sizeof(*pn));
-//     memcpy(pu, uvs,      nv*sizeof(*pu));
-//     memcpy(pvi, vertex_indices, nvi*sizeof(*pvi)); ///fucko do not write sizeof(type)
-
-//     (*nms)++; assert(*nms < MAX_MESHES);
-
-//     m->n_vertices = nv;
-//     m->n_vertex_indices = nvi;
-//     m->vertex_offset = akk_v;
-//     m->first_index   = akk_vi;
-
-//     pv += nv; pn += nv; pu += nv;
-//     pvi += nvi;
-//     akk_v  += nv;
-//     akk_vi += nvi;
-
 }
 
-/// fuck move to util
+/// xxx move to util
 void make_image( VkPhysicalDevice pdev, VkDevice dev,
                  uint32_t w, uint32_t h, VkFormat fmt, VkImageTiling tiling,
                  VkImageUsageFlags  usage, VkMemoryPropertyFlags  props,
@@ -333,7 +303,7 @@ void make_image( VkPhysicalDevice pdev, VkDevice dev,
         .usage         = usage,
         .sharingMode   = VK_SHARING_MODE_EXCLUSIVE,
         .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-        //         .initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED, // fuck acutally we'd need this when we write directly to the image?. but it works anyways
+        //         .initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED, // xxx acutally we'd need this when we write directly to the image?. but it works anyways
     };
     exit_if( vkCreateImage(dev, &image_info, NULL, image) );
 
@@ -351,7 +321,6 @@ void make_image( VkPhysicalDevice pdev, VkDevice dev,
     vkBindImageMemory(dev, *image, *imageMemory, 0);
 }
 
-/// fuck keep that? 
 void make_2d_img_view( VkDevice dev,
                        VkImage img, VkFormat fmt, VkImageAspectFlags aspect_mask,
                        VkImageView *ret )
@@ -382,7 +351,7 @@ void init_swap_chain( VkPhysicalDevice pdev,
     VkSurfaceCapabilitiesKHR cap;
     vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pdev, surface, &cap);
 
-    // fuck this seems to be one-time init code
+    // xxx this seems to be one-time init code
     uint32_t min_images = cap.minImageCount + 1;
     if (cap.maxImageCount > 0 && min_images > cap.maxImageCount)
         min_images = cap.maxImageCount;
@@ -399,7 +368,7 @@ void init_swap_chain( VkPhysicalDevice pdev,
         .imageArrayLayers = 1,
         /// we render directly to this image
         /// if we need to set up intermediate render targets use
-        /// fuck VK_IMAGE_USAGE_TRANSFER_DST_BIT
+        /// xxx VK_IMAGE_USAGE_TRANSFER_DST_BIT
         .imageUsage       = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
         .preTransform     = cap.currentTransform,
         // this is for composition with other windows
@@ -412,7 +381,7 @@ void init_swap_chain( VkPhysicalDevice pdev,
     if (q_family_indices_[graphics] != q_family_indices_[presenting]) {
         /// if graphics and presenting q differ we use the VK_SHARING_MODE_CONCURRENT
         /// since in VK_SHARING_MODE_EXCLUSIVE we have to do more work
-        /// fuck: consider using VK_SHARING_MODE_EXCLUSIVE for better performance
+        /// xxx: consider using VK_SHARING_MODE_EXCLUSIVE for better performance
         create_info.imageSharingMode      = VK_SHARING_MODE_CONCURRENT;
         create_info.queueFamilyIndexCount = arrlen(q_family_indices_);
         create_info.pQueueFamilyIndices   = q_family_indices_;
@@ -476,7 +445,7 @@ void init_renderpass(VkDevice dev, VkRenderPass *render_pass) {
         .finalLayout    = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
     };
 
-    VkAttachmentReference  depth_attachment_ref = { // fuck camel
+    VkAttachmentReference  depth_attachment_ref = { // xxx camel
         .attachment = 1,
         .layout     = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
     };
@@ -488,7 +457,7 @@ void init_renderpass(VkDevice dev, VkRenderPass *render_pass) {
         .pDepthStencilAttachment = &depth_attachment_ref,
     };
 
-    /// fuck the subpass dependency is probably not needed. see
+    /// xxx the subpass dependency is probably not needed. see
     /// https://www.reddit.com/r/vulkan/comments/701qqz/vk_subpass_external_presentation_question/
     VkSubpassDependency dependency = {
         .srcSubpass    = VK_SUBPASS_EXTERNAL,
@@ -578,7 +547,7 @@ void init_pipeline( VkDevice dev,
         .width  = (float)  extent.width,
         .height = (float)  extent.height,
         .minDepth = 0.0f, // controls clip space z. we use z in [0-1]
-        .maxDepth = 1.0f, // fuck: would z in [-1, 0] give better float distribution?
+        .maxDepth = 1.0f, // xxx: would z in [-1, 0] give better float distribution?
     };
 
     VkRect2D scissor = { .offset = {0, 0}, .extent = extent };
@@ -591,10 +560,10 @@ void init_pipeline( VkDevice dev,
         .pScissors     = &scissor,
     };
 
-    VkPipelineMultisampleStateCreateInfo multisample_info = { // fuck const
+    VkPipelineMultisampleStateCreateInfo multisample_info = { // xxx const
         .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
-        .rasterizationSamples  = VK_SAMPLE_COUNT_1_BIT,  //// fuck we are not doing multisampling
-        .sampleShadingEnable   = VK_FALSE,               //// fuck we are not doing multisampling
+        .rasterizationSamples  = VK_SAMPLE_COUNT_1_BIT,  //// xxx we are not doing multisampling
+        .sampleShadingEnable   = VK_FALSE,               //// xxx we are not doing multisampling
         .minSampleShading      = 1.0f, // Optional
         .pSampleMask           = NULL, // Optional
         .alphaToCoverageEnable = VK_FALSE, // Optional
@@ -616,7 +585,7 @@ void init_pipeline( VkDevice dev,
         .pAttachments = att_states,
     };
 
-    VkPipelineDepthStencilStateCreateInfo depths_stencil_info = { // fuck const
+    VkPipelineDepthStencilStateCreateInfo depths_stencil_info = { // xxx const
         .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
         .depthTestEnable       = VK_TRUE,
         .depthWriteEnable      = VK_TRUE,
@@ -625,7 +594,7 @@ void init_pipeline( VkDevice dev,
         .stencilTestEnable     = VK_FALSE,
     };
 
-    /// fuck do we need this?
+    /// xxx do we need this?
     //     VkDynamicState dynamic_state[] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_LINE_WIDTH };
     //     VkPipelineDynamicStateCreateInfo dynamic_state_info {
     //         .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
@@ -637,12 +606,12 @@ void init_pipeline( VkDevice dev,
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
         .depthClampEnable         = VK_FALSE,
         .rasterizerDiscardEnable  = VK_FALSE,
-        .polygonMode              = VK_POLYGON_MODE_FILL, //  here
-//         .polygonMode              = VK_POLYGON_MODE_LINE, //  here
+        .polygonMode              = VK_POLYGON_MODE_FILL, // yo here hier
+//         .polygonMode              = VK_POLYGON_MODE_LINE, // yo here hier
 //         .cullMode                 = VK_CULL_MODE_BACK_BIT,
-        .cullMode                 = VK_CULL_MODE_NONE, /// fuck! turn that on when the matrices are settled and then order the vertices in the right order
+        .cullMode                 = VK_CULL_MODE_NONE, /// xxx! turn that on when the matrices are settled and then order the vertices in the right order
         .frontFace                = VK_FRONT_FACE_CLOCKWISE,
-//         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE, /// fuck why doens't that make a difference?
+//         .frontFace                = VK_FRONT_FACE_COUNTER_CLOCKWISE, /// xxx why doens't that make a difference?
         .depthBiasEnable          = VK_FALSE,
         .depthBiasConstantFactor  = 0.0f, //  Optional
         .depthBiasClamp           = 0.0f, //  Optional
@@ -661,14 +630,14 @@ void init_pipeline( VkDevice dev,
         .pMultisampleState   = &multisample_info,
         .pDepthStencilState  = &depths_stencil_info,
         .pColorBlendState    = &blend_info,
-        // .pDynamicState       = &dynamic_state_info, /// fuck consider using it for eg viewport
+        // .pDynamicState       = &dynamic_state_info, /// xxx consider using it for eg viewport
         .pDynamicState       = NULL,
         .layout              = pipe_layout,
         .renderPass          = render_pass,
         .subpass             = 0,
     };
 
-    VkPipelineCache  pipe_cache = VK_NULL_HANDLE; // fuck need?
+    VkPipelineCache  pipe_cache = VK_NULL_HANDLE; // xxx need?
 
     exit_if(
         vkCreateGraphicsPipelines(dev, pipe_cache, 1, &pipe_info, NULL, pipe) );
@@ -749,11 +718,11 @@ void record_cmdbuffers(
         dbg(" record_cmdbuffers() command buffer index %lu\n", ci);
 
 
-        /// fuck test remove! I think we don't need to wait for the fence
+        /// xxx test remove! I think we don't need to wait for the fence
         /// here. we should probably record into cmdbuffers of different command pool and 
         if (chain_fence_[ci] != VK_NULL_HANDLE)
             vkWaitForFences(device_, 1, &chain_fence_[ci], VK_TRUE, UINT64_MAX);
-//             break; /// fuck test! remove!
+//             break; /// xxx test! remove!
 
         VkCommandBufferBeginInfo begin_info = {};
         begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -762,7 +731,7 @@ void record_cmdbuffers(
 
         VkClearValue clear_values[2] = {
             { .color = {{0.0f, 0.0f, 0.0f, 1.0f}} },
-            { .depthStencil = {1.0f, 0}           }, //fuck?
+            { .depthStencil = {1.0f, 0}           }, //xxx?
         };
 
         VkRenderPassBeginInfo pass_begin_info = {
@@ -778,7 +747,7 @@ void record_cmdbuffers(
         {
             vkCmdBindPipeline(cmdbufs[ci], VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
 
-            VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf}; /// fuck keep that bound?
+            VkBuffer bufs[] = {vertex_buf, vertex_buf, vertex_buf}; /// xxx keep that bound?
             vkCmdBindVertexBuffers(cmdbufs[ci], 0, arrlen(bufs), bufs, VERTEX_BUF_OFFSETS); // NOLINT
 
             vkCmdBindIndexBuffer(cmdbufs[ci], vertex_idx_buf, 0, VK_INDEX_TYPE_UINT16);
@@ -787,10 +756,10 @@ void record_cmdbuffers(
             for (int i = 0; i < u->n_things; ++i, ++t) {
                 int meshid = t->mesh;
 
-                Mesh *m= &(meshes_[meshid]); /// fuck is copy better than pointer indirection?
+                Mesh *m= &(meshes_[meshid]); /// xxx is copy better than pointer indirection?
 
-                // fuck it's only one offset, take address instead of arr
-                uint32_t uniform_offsets[1] = {(uint32_t) (i*sizeof(UBO))}; /// fuck.. the narrowing cast?
+                // xxx it's only one offset, take address instead of arr
+                uint32_t uniform_offsets[1] = {(uint32_t) (i*sizeof(UBO))}; /// xxx.. the narrowing cast?
 
                 if (ci == 0) {
                     dbg("record draw thing %d with meshid %d, uniform offset %u\n", i, t->mesh, uniform_offsets[0]);
@@ -838,14 +807,14 @@ void init_semaphores(VkDevice dev) {
     };
 
     for (int i=0; i<N_FLYING_FRAMES; i++) {
-    ///fuck globals
+    ///xxx globals
         exit_if(vkCreateSemaphore(dev, &sinfo, NULL, &image_available_[i]));
         exit_if(vkCreateSemaphore(dev, &sinfo, NULL, &render_finished_[i]));
 
         exit_if(vkCreateFence(dev, &finfo, NULL, &frame_fence_[i]));
     }
 
-    ///fuck globals
+    ///xxx globals
     for (int i=0; i < n_chain_images_; ++i)
         chain_fence_[i] = VK_NULL_HANDLE;
 }
@@ -859,9 +828,9 @@ void init_uniform_buffers( VkPhysicalDevice pdev, VkDevice dev,
     VkDeviceSize size = MAX_TINGS * sizeof(UBO);
     assert(MAX_TINGS > u->n_things);
 
-    //// fuck what is with alignment
+    //// xxx what is with alignment
 
-    //// fuck we probably should allocate all the memory in one call, no?
+    //// xxx we probably should allocate all the memory in one call, no?
     for (; n_buf > 0; --n_buf) {
         make_buf( pdev, dev,
                   VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, SHARED_MEM_PROPS,
@@ -919,7 +888,7 @@ void init_descriptor_sets( VkDevice              dev,
         VkDescriptorBufferInfo buffer_info = {
             .buffer = uniform_bufs[i],
             .offset = 0,
-//             .range  = n_meshes_*sizeof(UBO), //fuck global, maybe fuck uninitialized
+//             .range  = n_meshes_*sizeof(UBO), //xxx global, maybe xxx uninitialized
             .range  = sizeof(UBO),
         };
 
@@ -953,7 +922,7 @@ void init_descriptor_sets( VkDevice              dev,
     }
 }
 
-/// fuck move to util or scrp
+/// xxx move to util or scrp
 /// used in staging
 VkCommandBuffer beginSingleTimeCommands(VkDevice dev, VkCommandPool cmdpool) {
     VkCommandBufferAllocateInfo allocInfo = {
@@ -976,7 +945,7 @@ VkCommandBuffer beginSingleTimeCommands(VkDevice dev, VkCommandPool cmdpool) {
     return cmdbuf;
 }
 
-/// fuck camel and shit name
+/// xxx camel and shit name
 void endSingleTimeCommands( VkDevice dev, VkQueue q,
                             VkCommandPool cmdpool, VkCommandBuffer cmdbuf )
 {
@@ -990,10 +959,10 @@ void endSingleTimeCommands( VkDevice dev, VkQueue q,
     vkQueueSubmit(q, 1, &submitInfo, VK_NULL_HANDLE);
     vkQueueWaitIdle(q);
 
-    vkFreeCommandBuffers(dev, cmdpool, 1, &cmdbuf); /// fuck freecommandbuffers doesn't necessarily free resource for reuse https://www.reddit.com/r/vulkan/comments/5zwfot/whats_your_command_buffer_allocation_strategy/
+    vkFreeCommandBuffers(dev, cmdpool, 1, &cmdbuf); /// xxx freecommandbuffers doesn't necessarily free resource for reuse https://www.reddit.com/r/vulkan/comments/5zwfot/whats_your_command_buffer_allocation_strategy/
 }
 
-/// fuck camel globals
+/// xxx camel globals
 void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout) {
     VkCommandBuffer commandBuffer = beginSingleTimeCommands(device_, cmdpool_);
 
@@ -1027,7 +996,8 @@ void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayo
         sourceStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
         destinationStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
     }
-    /// fuck this we don't need when we have a staging buffer
+    /// !! xxx this we don't need when we have a staging buffer hier, here!
+    /// make a staging buffer!
     else if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED && newLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
         barrier.srcAccessMask = 0;
         barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
@@ -1049,12 +1019,12 @@ void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayo
     endSingleTimeCommands(device_, graphics_queue_, cmdpool_, commandBuffer);
 }
 
-/// fuck camel globals arg returns
+/// xxx camel globals arg returns
 void createTextureImage(VkDevice dev) {
     int w = 3; 
     int h = 3;
     VkDeviceSize img_sze = w * h * 4;
-    unsigned char img[w][h][4]; /// fuck [w][h] or [h][w]
+    unsigned char img[w][h][4]; /// xxx [w][h] or [h][w]
 
     int i;
     for (i=0; i<h; ++i)  {
@@ -1096,9 +1066,9 @@ void createTextureImage(VkDevice dev) {
     make_image( physical_device_, dev, 
                 w, h, VK_FORMAT_R8G8B8A8_SRGB, 
 //                 VK_IMAGE_TILING_OPTIMAL,   // this needs a staging buffer
-                VK_IMAGE_TILING_LINEAR, // fuck this is not optimal, but we can write directly into it
+                VK_IMAGE_TILING_LINEAR, // xxx this is not optimal, but we can write directly into it
                 usage, SHARED_MEM_PROPS, 
-                &texture_image_, &texture_image_mem_ ); ///fuck globals
+                &texture_image_, &texture_image_mem_ ); ///xxx globals
 
 
 
@@ -1121,7 +1091,7 @@ void createTextureImage(VkDevice dev) {
 
 }
 
-/// fuck camel
+/// xxx camel
 void createTextureSampler(VkDevice dev, VkSampler *sampler) {
     VkSamplerCreateInfo samplerInfo = {
         .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
@@ -1137,9 +1107,9 @@ void createTextureSampler(VkDevice dev, VkSampler *sampler) {
         .addressModeV            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER,
         .addressModeW            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER,
         .mipLodBias              = 0.0f,
-        // fuck need to query dev capabilities for VkPhysicalDeviceFeatures deviceFeatures.samplerAnisotropy = VK_TRUE;
+        // xxx need to query dev capabilities for VkPhysicalDeviceFeatures deviceFeatures.samplerAnisotropy = VK_TRUE;
         .anisotropyEnable        = VK_FALSE,
-        // fuck maximum needs to be queried through vkGetPhysicalDeviceProperties properties.limits.maxSamplerAnisotropy;
+        // xxx maximum needs to be queried through vkGetPhysicalDeviceProperties properties.limits.maxSamplerAnisotropy;
         .maxAnisotropy           = 1,
         .compareEnable           = VK_FALSE,
         .compareOp               = VK_COMPARE_OP_ALWAYS,
@@ -1207,7 +1177,7 @@ void vulkan_cleanup() {
 
     vkDestroyRenderPass(device_, render_pass_, NULL);
 
-    // fuck where does that go?
+    // xxx where does that go?
     //     vkDestroyPipelineCache(__device, pipe_cache_, NULL);
 
     vkDestroySurfaceKHR(instance_, surface_, NULL);
@@ -1225,8 +1195,8 @@ void vulkan_cleanup() {
 /// transitively on window extent. needs to be called again on 
 /// resize events.
 //
-/// fuck make dependencies explicit
-/// fuck make return values explicit!
+/// xxx make dependencies explicit
+/// xxx make return values explicit!
 static
 void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
     int first_run = chain_ == NULL;
@@ -1238,15 +1208,15 @@ void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
 
     init_chain_views(device_, n_chain_images_, chain_images_, chain_views_);
 
-    /// fuck: Viewport and scissor rectangle size is specified during graphics
+    /// xxx: Viewport and scissor rectangle size is specified during graphics
     /// pipeline creation, so the pipeline also needs to be rebuilt. 
-    /// !! fuck It is possible to avoid recreating this by using dynamic state 
+    /// !! xxx It is possible to avoid recreating this by using dynamic state 
     /// for the viewports and scissor rectangles.
     init_pipeline( device_, extent_, render_pass_,
                    pipe_layout_, &pipe_ );
 
     make_depth_image(physical_device_, device_,
-                     extent_, &depthImage, &depthImageMemory, &depthImageView); // fuck camel
+                     extent_, &depthImage, &depthImageMemory, &depthImageView); // xxx camel
 
     init_frambuffers( device_,
                       chain_views_, n_chain_images_, depthImageView,
@@ -1258,7 +1228,7 @@ void reinit_chain_and_dependencies(const Universe *u, int width, int height) {
 
         init_cmdbuffers(device_, n_chain_images_, cmdpool_, cmdbuffers_);
 
-        /// fuck clean up
+        /// xxx clean up
         createTextureImage(device_);
         make_2d_img_view( device_, texture_image_, 
                           VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT,
@@ -1333,12 +1303,12 @@ void alloc_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
                            VkBuffer *vertex_idx_buf,  VkDeviceMemory *vertex_idx_buf_mem,
                            char     **vertex_idx_ptr )
 {
-    //// fuck make this calculation less sensible to change
+    //// xxx make this calculation less sensible to change
     const VkDeviceSize vbufsize  = MAX_VERTICES
                                     * (sizeof(vec3) + sizeof(vec3) + sizeof(vec2)); // vertices, normals, uvs
-    const VkDeviceSize vibufsize = MAX_VERTEX_IDXS* sizeof(uint16_t); // fuck sizeof member.. 
+    const VkDeviceSize vibufsize = MAX_VERTEX_IDXS* sizeof(uint16_t); // xxx sizeof member.. 
 
-    VkBufferUsageFlags usage =   VK_BUFFER_USAGE_TRANSFER_DST_BIT // fuck? why transfer
+    VkBufferUsageFlags usage =   VK_BUFFER_USAGE_TRANSFER_DST_BIT // xxx? why transfer
                                | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
     make_buf( pdev, dev, usage, SHARED_MEM_PROPS,
               vibufsize, vertex_idx_buf, vertex_idx_buf_mem );
@@ -1353,12 +1323,12 @@ void alloc_vertex_buffers( VkPhysicalDevice pdev, VkDevice dev,
 
 void init_rendering( GLFWwindow* window,
                      int enable_validation,
-                     const Ui_State *ui_state, // fuck isn't that const?
+                     const Ui_State *ui_state,
                      const Universe *u
                      )
 {
     dbg("init_rendering(..) ");
-    ui_ = ui_state; /// fuck no?
+    ui_ = ui_state;
 
     uint32_t n_exts = 0; const char **exts;
     exit_if(! (exts = glfwGetRequiredInstanceExtensions(&n_exts) ) );
@@ -1395,18 +1365,17 @@ void init_rendering( GLFWwindow* window,
 
     init_pipeline_layout( device_, descriptor_set_layout_, &pipe_layout_ );
 
-    // fuck args and return vals
+    // xxx args and return vals
     reinit_chain_and_dependencies(u, ui_->w, ui_->h);
 
     init_semaphores(device_);
 }
 
-// #include <math.h> // fuck no need?
-/// fuck camel globals what not
-/// fuck this all is wasteful
+/// xxx camel globals what not
+/// xxx this all is wasteful
 void update_uniforms(const Universe *u, uint32_t img) {
     char *p;
-    /// fuck globals
+    /// xxx globals
     vkMapMemory(device_, uniform_bufs_mem_[img], 0, u->n_things*sizeof(UBO), 0, (void **) &p);
 
     const Thing *tit = u->things;
@@ -1416,20 +1385,12 @@ void update_uniforms(const Universe *u, uint32_t img) {
 
 //         load_id4(ubo.M);
         load_translation(tit->x, ubo.M);
-        ubo.M[0][0] *= 0.035; /// fuck! make scale somewhere
+        ubo.M[0][0] *= 0.035; /// xxx! make scale function
         ubo.M[1][1] *= 0.035;
         ubo.M[2][2] *= 0.035;
 
-        // fuck test
-//         if (i == u->n_things -1 ) {
-//             printvec3r(tit->x); endl;
-//         }
-
-//         ubo.M[3][3] += 0.002*t; // fuck test
-//         ubo.M[3][3] -= 0.02*t; // fuck test
-
         quatrot_mat4(tit->θ, ubo.M, ubo.M);
-//         quatrot_mat4(ui_->camera_ori, ubo.M, ubo.M); //fuck tmp
+//         quatrot_mat4(ui_->camera_ori, ubo.M, ubo.M); //xxx tmp
         
         //// Camera
         ////// if camera position and orientation are given by 
@@ -1446,7 +1407,7 @@ void update_uniforms(const Universe *u, uint32_t img) {
         load_id4(ubo.V);
         quatrot_mat4(inv_ori, ubo.V, ubo.V);
 
-        mul_m44__(ubo.V, Vtrans, ubo.V); /// fuck use restrict
+        mul_m44__(ubo.V, Vtrans, ubo.V); /// xxx use restrict
 
 //         dbg("transv ");
 //         printvec3r(trans); endl;
@@ -1456,7 +1417,7 @@ void update_uniforms(const Universe *u, uint32_t img) {
         /// this can be global
         float aspect_ratio = extent_.width/(float) extent_.height;
 
-        ///fuck! oh man. clip near is still wrong. it's really wrong
+        ///xxx! oh man. clip near is still wrong. it's really wrong
         load_perspective(aspect_ratio, 0.11f, 100.0f, ubo.P);
 //         load_perspective(aspect_ratio, 0.51f, 100.0f, ubo.P);
 //         printmat4(ubo.M); endl;
@@ -1470,11 +1431,11 @@ void update_uniforms(const Universe *u, uint32_t img) {
         p+= sizeof(UBO);
 
     }
-    vkUnmapMemory(device_, uniform_bufs_mem_[img]); // fuck internet said we could keepit mapped
+    vkUnmapMemory(device_, uniform_bufs_mem_[img]); // xxx internet said we could keepit mapped
 }
 
 void new_stuff(Universe *u) {
-    /// fuck! 
+    /// xxx! 
     /// we wait for fences here, which is suboptimal. 
     /// we have multiple command buffers already
     /// shouldn't it be possible to render into inactive ones?
@@ -1528,7 +1489,7 @@ void draw(const Universe *u ) {
         vkWaitForFences(device_, 1, &chain_fence_[idx], VK_TRUE, UINT64_MAX);
 
     // Mark the image as now being in use by this frame
-    chain_fence_[idx] = frame_fence_[frame_]; /// fuck isn't this trivially 'signaled' at this point?
+    chain_fence_[idx] = frame_fence_[frame_]; /// xxx isn't this trivially 'signaled' at this point?
 
     /// wait before writing to the color attachment
     VkSemaphore wait_semaphores[]   = { image_available_[frame_] };
@@ -1538,7 +1499,7 @@ void draw(const Universe *u ) {
 
     VkSemaphore signal_semaphores[1] = { render_finished_[frame_] };
 
-    ///FUCK fuck search for waitStages[] in tutorial
+    ///xxx xxx search for waitStages[] in tutorial
     VkSubmitInfo submit_info = {
         .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
         .waitSemaphoreCount   = arrlen(wait_semaphores), // NOLINT
@@ -1569,7 +1530,7 @@ void draw(const Universe *u ) {
     if (res == VK_ERROR_OUT_OF_DATE_KHR || res == VK_SUBOPTIMAL_KHR) {
         dbg("out of draw() at vkQueuePresentKHR\n");
         reinit_chain_and_dependencies(u, ui_->w, ui_->h);
-        //// fuck no return from here?
+        //// xxx no return from here?
     }
     else if (res != VK_SUCCESS)
         err_exit("vkQueuePresentKHR() != VK_SUCCESS");

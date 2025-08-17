@@ -15,7 +15,7 @@
 #define MAX_PRIMITIVES 1
 #define MAX_MESHES 1
 
-#define MAX_ACCESSORS 4 // fuck there are as many accessors as buffer views, no?
+#define MAX_ACCESSORS 4 // xxx there are as many accessors as buffer views, no?
 #define MAX_BUFFERVIEWS 4
 #define MAX_BUFFERS 1
 
@@ -35,7 +35,7 @@ static void read_file( const char *fn, size_t *bufsize, char **buf )
             *bufsize *= 2;
         dbg(" to %lu\n", *bufsize);
         free(*buf);
-        *buf = (char*) malloc(*bufsize); ///// fuck! no free!
+        *buf = (char*) malloc(*bufsize); ///// xxx! no free!
     }
 
     dbg("reading %lu bytes from %s\n", filesize, fn);
@@ -85,7 +85,7 @@ typedef struct {
     int POSITION;
     int NORMAL;
     int TANGENT;
-    int TEXCOORD_n; /// fuck what about the n. oh man. can it even be 2 digits?
+    int TEXCOORD_n; /// xxx what about the n. oh man. can it even be 2 digits?
     int COLOR_n;
     int JOINTS_n;
     int WEIGHTS_n;
@@ -125,12 +125,12 @@ jsmntok_t *parse_attributes( jsmntok_t *tit, const char *jstring,
             ret->TANGENT = jsontoi(*tit, jstring);
             tit++;
         }
-        else if (!strncmp(key, "TEXCOORD_", len-1)) { /// fuck what about the index at the end of the name
+        else if (!strncmp(key, "TEXCOORD_", len-1)) { /// xxx what about the index at the end of the name
             ret->TEXCOORD_n = jsontoi(*tit, jstring);
             tit++;
         }
         else {
-            err_exit(" .. fuck else\n");
+            err_exit(" .. xxx else\n");
         }
     }
     return tit;
@@ -167,7 +167,7 @@ jsmntok_t *parse_primitive( jsmntok_t *tit, const char *jstring,
             tit = parse_attributes(tit, jstring, &ret->attributes);
         }
         else if (!strncmp(key, "indices", len)) {
-            ret->indices = jsontoi(*tit, jstring); /// fuck change it to return pointer like the other functions
+            ret->indices = jsontoi(*tit, jstring); /// xxx change it to return pointer like the other functions
             tit++;
         }
         else if (!strncmp(key, "material", len)) {
@@ -178,7 +178,7 @@ jsmntok_t *parse_primitive( jsmntok_t *tit, const char *jstring,
         }
         else {
             err_exit("poop");
-            // fuck make sure we leave the struct with the tit!
+            // xxx make sure we leave the struct with the tit!
         }
     }
     return tit;
@@ -384,7 +384,7 @@ jsmntok_t *parse_bufferView( jsmntok_t *tit, const char *jstring,
         }
         else {
             while(tit->parent != titparent) {/*printf(".")*/;tit++;};
-            /// fuck make sure we return from within the object
+            /// xxx make sure we return from within the object
         }
     }
     return tit;
@@ -459,7 +459,7 @@ void parse_gltf( jsmntok_t *tit, const char *jstring,
             tit = parse_accessors(tit, jstring, &(gltf->n_accessors), gltf->accessors);
         }
         else {
-            /// fuck is that right?
+            /// xxx is that right?
             /// fast forward to next key, recognized by being direct child of 0th token
             while(tit->parent != 0) { /*printf(".");*/ tit++;
             };
@@ -526,7 +526,7 @@ void get_ptr(const Gltf *g, char *dat, int accessor_idx, int *n, char **ptr)
     Accessor  acc = g->accessors[accessor_idx];
     BufferView bv = g->bufferViews[acc.bufferView];
     *n = acc.count;
-    *ptr = dat + bv.byteOffset; // fuck?
+    *ptr = dat + bv.byteOffset; // xxx?
 }
 
 // https://www.khronos.org/registry/glTF/specs/2.0/glTF-2.0.html
@@ -563,14 +563,14 @@ static char *raw = NULL;
     p+=header.jhdr.chunkLength;
 
     Chunk_Header bin_header;
-    memcpy(&bin_header, p, sizeof(bin_header)); /// fuck ueberpruefen
+    memcpy(&bin_header, p, sizeof(bin_header)); /// xxx ueberpruefen
 
     uint32_t json_sze  = header.jhdr.chunkLength;
     char *dat = jstring + json_sze + sizeof(bin_header);
 
     jsmn_parser parser;
     int N = 500;
-    jsmntok_t tokens[N]; /* fuck?! We expect no more than N JSON tokens */
+    jsmntok_t tokens[N]; /* xxx?! We expect no more than N JSON tokens */
     jsmn_init(&parser);
 
     exit_if( jsmn_parse(&parser, jstring, json_sze, tokens, N) < 0 );

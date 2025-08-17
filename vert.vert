@@ -66,17 +66,8 @@ void main() {
 
     gl_Position = ubo.M*tmp;
 
-//     gl_Position = ubo.V*tmp;
-
-//     gl_Position = ubo.V* ubo.M *tmp;
-
-//     gl_Position = ubo.P*ubo.M*tmp;
-
-//     gl_Position = ubo.P*ubo.V*ubo.M*tmp;
-
 //     printvec4(gl_Position);
 //     debugPrintfEXT("% 1.2f  ", gl_Position.z);
-//     vec4 fuck = ubo.M* vec4(1, 0, 0, 1);
 
 //     if (in_pos.y < 0.0 && in_pos.x < -0.3 && in_nor.r > 0)  {
 //         printmat4(ubo.M);
@@ -88,20 +79,6 @@ void main() {
 //     vec4 bla = ubo.M*vec4(in_nor, 0);
 //     float c = min(1,max(0.01, 30*dot(bla.xyz, d)));
 //     out_col = vec3(c,c,c);
-
-//     const float pi = 0.1429;
-//     const float pa = 0.9348;
-//     const float po = 0.3948;
-//     float c1 = mod(gl_VertexIndex*pi,1.0);
-//     float c2 = mod(gl_VertexIndex*pa,1.0);
-//     float c3 = mod(gl_VertexIndex*po,1.0);
-
-//     float c1 = frand(gl_VertexIndex);
-//     float c2 = frand(gl_VertexIndex+1);
-//     float c3 = frand(gl_VertexIndex+2);
-//     out_col = vec3(c1,c2,c3);
-
-//     float c = 1;
 
     out_col = in_nor;
     out_uv  = in_uv;

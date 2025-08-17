@@ -162,7 +162,7 @@ void _read( fuse_req_t req, fuse_ino_t ino, size_t size, off_t off,
 
     const vec3 *p = &(u->things[ino-2]).x;
 //     size_t sze = snprintf(buf, FLOAT_POS_EXP_FORMAT_LEN, "%e  %e  %e", *p[0], *p[1], *p[2]);
-    /// fuck can't use %f.
+    /// xxx can't use %f.
     size_t sze = snprintf(buf, FLOAT_POS_EXP_FORMAT_LEN, "% 10.5f % 10.5f % 10.5f", (*p)[0], (*p)[1], (*p)[2]);
 
     reply_buf_limited(req, buf, sze, off, size);

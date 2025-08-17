@@ -26,7 +26,7 @@
 // https://github.com/libfuse/libfuse/blob/master/lib/fuse_loop_mt.c
 /// 
 
-//// fuck move this to universe
+//// xxx move this to universe
 
 void universe_spin(Universe *u) {
     while (1) {
@@ -109,9 +109,9 @@ int main(int argc, char *argv[])
     pthread_create(&universe_thread, NULL,
                    (void *) universe_spin, &u);
 
-    /// fuck. this doesn't need to be an own thread.
+    /// xxx. this doesn't need to be an own thread.
     pthread_t socket_thread;
-    pthread_create(&socket_thread, NULL, (void *) sock_server, &u); //fuck syn fuckoff
+    pthread_create(&socket_thread, NULL, (void *) sock_server, &u); //xxx syn fuckoff
 
     fuse_daemonize(opts.foreground);
     ret = my_fuse_session_loop(se);

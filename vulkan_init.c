@@ -47,7 +47,7 @@ int select_q_family_indices(VkPhysicalDevice device, VkSurfaceKHR surface,
 
     for (int i=0; i<n; ++i) {
         /// We need to find at least one queue family that supports VK_QUEUE_GRAPHICS_BIT
-        /// fuck does it matter which one?
+        /// xxx does it matter which one?
         if (qfamily_properties[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)
             indices[graphics] = i;
 
@@ -85,7 +85,7 @@ int check_device_extensions(VkPhysicalDevice device) {
     return chk;
 }
 
-/// fuck do this
+/// xxx do this
 // typedef VkResult (*Vulkan_dbg_callback)( VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
 //                       VkDebugUtilsMessageTypeFlagsEXT messageType,
 //                       const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
@@ -108,7 +108,7 @@ void make_debug_create_info(VkDebugUtilsMessengerCreateInfoEXT *info)
     info->messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT
                          |  VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT 
 //                          |  VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT
-//                          |  VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT // fuck
+//                          |  VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT // xxx
                          ;
 
     info->messageType     = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT    
@@ -133,7 +133,7 @@ void init_instance( int enable_validation,
     appinfo.applicationVersion  = VK_MAKE_VERSION(1, 0, 0);
     appinfo.pEngineName         = "xy";
     appinfo.engineVersion       = VK_MAKE_VERSION(1, 0, 0);
-    appinfo.apiVersion          = VK_API_VERSION_1_0; // fuck 1.0??
+    appinfo.apiVersion          = VK_API_VERSION_1_0; // xxx 1.0??
 
     VkInstanceCreateInfo        instance_info  = {
         .sType            = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
@@ -167,7 +167,7 @@ void init_instance( int enable_validation,
         make_debug_create_info(&debug_info);
         instance_info.pNext = &debug_info;
 
-//         //// fuck for the printf things
+//         //// xxx for the printf things
 //         ///Populate the VkValidationFeaturesEXT
 //         VkValidationFeaturesEXT validationFeatures = {};
 //         validationFeatures.sType = VK_STRUCTURE_TYPE_VALIDATION_FEATURES_EXT;
@@ -188,7 +188,7 @@ void init_instance( int enable_validation,
     exit_if( vkCreateInstance(&instance_info, NULL, ret) ) ;
 }
 
-/// fuck camel fuck c++ func, does it need to be a funcion anyways?
+/// xxx camel xxx c++ func, does it need to be a funcion anyways?
 VkResult CreateDebugUtilsMessengerEXT( VkInstance instance,
                                        const VkDebugUtilsMessengerCreateInfoEXT *pCreateInfo,
                                        const VkAllocationCallbacks *pAllocator,
@@ -213,7 +213,7 @@ void init_debug_msgs(VkInstance instance, VkDebugUtilsMessengerEXT *messenger)
 
 
 
-/// fuck  we just select the first device that can do what we want.
+/// xxx  we just select the first device that can do what we want.
 /// in another order this might well be a software impl, so 
 /// this code is just shit and we could just almost as well
 /// take the first card that we find.
@@ -251,7 +251,7 @@ void select_physical_device( VkSurfaceKHR surface,
         /// we now know that we have swapchain support since we required it in 
         /// last step. now look for suitable swap chain properties
 
-        // fuck consider moving that  to init_swap_chain?
+        // xxx consider moving that  to init_swap_chain?
         //  -> is it 1time only and is it relevant for device selection
         int good_present_mode = select_present_mode(devices[i], surface,
                                                      present_mode);

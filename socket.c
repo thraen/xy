@@ -7,7 +7,7 @@
 #include <arpa/inet.h>
 
 #include <sys/epoll.h>
-// https://gist.github.com/ishworgurung/2767784 // fuck make it perhaps so?
+// https://gist.github.com/ishworgurung/2767784 // xxx make it perhaps so?
 
 #include "socket.h"
 #include "globals.h"
@@ -24,7 +24,7 @@ typedef struct Client_Info {
 } Client_Info;
 
 #define MAX_CLIENTS 10
-/// fuck put into a server state
+/// xxx put into a server state
 static int n_clients_ = 0;
 static Client_Info clients_[MAX_CLIENTS];
 
@@ -35,7 +35,7 @@ static Client_Info clients_[MAX_CLIENTS];
 /// spoiler alert https://developer.oculus.com/blog/networked-physics-in-virtual-reality-networking-a-stack-of-cubes-with-unity-and-physx/
 const int THINGS_PER_PKT = MYMTU / (sizeof(uint16_t) + sizeof(Thing));
 
-/// fuck hash
+/// xxx make hash
 static
 int register_and_stamp( struct sockaddr_in sother,
                         int *n_clients, Client_Info *clients )
@@ -95,16 +95,16 @@ int next_to_send(const Universe *u) {
 }
 
 
-#define PACKET_PER_FRAME 2 // fuck ?
+#define PACKET_PER_FRAME 2 // xxx ?
 
 #define min(a,b) (a<b ? a:b)
 
 static
 void send_universe(int sock, const Client_Info *c, const Universe *u)
 {
-//         /// fuck on changed only
-//         /// fuck only changed bytes
-//         /// fuck heavy rotation, low rotation
+//         /// xxx on changed only
+//         /// xxx only changed bytes
+//         /// xxx heavy rotation, low rotation
     char buf[MYMTU];
 
     char *quak = buf;
@@ -142,7 +142,7 @@ int sock_server(Universe *u) {
     exit_if( epoll_ctl(epoll_fd, EPOLL_CTL_ADD, sock, &in_event) );
 
 #define MAX_EVENTS 10
-    struct epoll_event events[MAX_EVENTS]; /// fuck malloc
+    struct epoll_event events[MAX_EVENTS]; /// xxx malloc
 
     char buf[MYMTU];
     struct sockaddr_in sother;
@@ -150,13 +150,13 @@ int sock_server(Universe *u) {
 
     while (1) {
         dbg("\nPolling epoll_fd ...\n");
-        //fuck what is reasonable for max_events and timeout 
+        ///xxx what is reasonable for max_events and timeout 
         int event_count = epoll_wait(epoll_fd, events, MAX_EVENTS, 100); // fuck this is the rate a which we send
         dbg("epoll_wait returned %d\n", event_count);
 
         for(int i = 0; i < event_count; i++) {
             dbg("%d ", i);
-            /// fuck actually it must be EPOLLIN, because we only registered EPOLLIN
+            /// xxx it must be EPOLLIN, because we only registered EPOLLIN?
             if (events[i].events == EPOLLIN) {
                 dbg("EPOLLIN, read from sock\n");
 //                 ssize_t n = read(events[i].data.fd, buf, MYMTU);
@@ -166,7 +166,7 @@ int sock_server(Universe *u) {
 
                 Control ctl;
                 memcpy(&ctl, buf, sizeof(Control));
-                apply_control(ctl, u); /// fuck, this doesn't feel right here, but perhaps it's just a feeling
+                apply_control(ctl, u); /// xxx, this doesn't feel right here
 
                 dbg("Received packet from %s:%d\n", inet_ntoa(sother.sin_addr),
                                                     ntohs(sother.sin_port));
@@ -208,7 +208,7 @@ int init_client_sock(int argc, char **argv)
     }
 
     struct hostent *server_entry;
-    server_entry = gethostbyname(argv[1]); // fuck free
+    server_entry = gethostbyname(argv[1]); // xxx free
     if (server_entry == NULL) {
         fprintf(stderr,"ERROR, no such host\n");
         exit(0);
@@ -231,7 +231,7 @@ int init_client_sock(int argc, char **argv)
 ssize_t cl_send(int sock, const Control *control)
 {
     char buf[MYMTU];
-    exit_if(sizeof(Control) > MYMTU); /// fuck assert
+    exit_if(sizeof(Control) > MYMTU); /// xxx assert
 
     memcpy(buf, control, sizeof(Control));
 
@@ -280,7 +280,7 @@ void client(int argc, char **argv, Universe *u) {
         Control control;
         ret = cl_send(sock, &control);
 
-        exit_if( MYMTU < ret); /// fuck is that even possible
+        exit_if( MYMTU < ret); /// xxx is that even possible
 
         dbg("read %zd bytes from server %.*s\n",  ret, (int) ret, buf);
 
@@ -294,7 +294,7 @@ void client(int argc, char **argv, Universe *u) {
                 u->things[0].x[2] 
         );
 
-        usleep(1000000); /// fuck rate
+        usleep(1000000); /// xxx rate
     }
 
     close(sock);

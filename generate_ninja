@@ -33,13 +33,13 @@ common_c_flags="
 
 #  -funsafe-math-optimizations enabled by -ffast-math
 dbg_flags=" -g -O0 -DDEBUG "
-Ndbg_flags=" -O1 " ## fuck: everything > O1 crashes when validation layers are used!
+Ndbg_flags=" -O1 " ## xxx: everything > O1 crashes when validation layers are used!
 
 # -lm  
 ld_flags_xy="-lm -lvulkan -lglfw "
 ld_flags_uxy="-lm -lfuse3 -lpthread "
 
-##fuck need universe direct dependency?
+##xxx need universe direct dependency?
 xy_c_src="
 load_gltf.c
 shader.c

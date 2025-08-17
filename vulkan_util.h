@@ -5,11 +5,6 @@
 
 #include <vulkan/vulkan.h>
 
-/// fuck perhaps make a compilation unit
-
-/// fuck do we need that function? is it one time use
-///// fuck is this like the one described there?
-//// -> https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceMemoryProperties.html
 uint32_t find_memtype( VkPhysicalDevice pdev, uint32_t type_flags,
                        VkMemoryPropertyFlags flags )
 {
@@ -24,8 +19,6 @@ uint32_t find_memtype( VkPhysicalDevice pdev, uint32_t type_flags,
     return -1;
 }
 
-//// fuck this is shit! we don't need to decide every time on the right memory
-//// types, do we?
 void make_buf( VkPhysicalDevice pdev, VkDevice dev,
                VkBufferUsageFlags usage, VkMemoryPropertyFlags props,
                uint32_t size,
@@ -43,7 +36,8 @@ void make_buf( VkPhysicalDevice pdev, VkDevice dev,
     VkMemoryRequirements requirements;
     vkGetBufferMemoryRequirements(dev, *buf, &requirements);
 
-    /// fuck, this will only work with shared graphics memory
+    //// xxx do we have to decide every time what the right memory
+    /// ! fuck, this will only work with shared graphics memory !
     int idx = find_memtype(pdev, requirements.memoryTypeBits, props);
 
     if (idx < 0) err_exit("find_memtype() .. failed");

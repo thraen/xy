@@ -67,7 +67,7 @@ void init_universe(Universe *u) {
         t->mesh = i % 4;
         float d = (float) u->n_things;
 
-        setvec4(1, 0, 0, 0, t->θ ); // fuck why?
+        setvec4(1, 0, 0, 0, t->θ ); // xxx why?
 //         setvec4(0, 1/sqrt(3), 1/sqrt(3), -1/sqrt(3), t->θ );
         
         cpvec3(pos[i], t->x);
@@ -79,9 +79,6 @@ void init_universe(Universe *u) {
         t->v[0] =  0.38*t->x[1];
         t->v[1] = -0.38*t->x[0];
         t->v[2] =  0.38*t->x[0];
-//         t->v[2] = -0.0;
-
-//         memset( t->v, 0, sizeof(t->v) );
 
         memset( t->ω, 0, sizeof(t->ω) );
         memset( t->F, 0, sizeof(t->F) );
@@ -115,10 +112,10 @@ void evolve_thing(float dt, vec3 f, Thing *t) {
         t->ω[i] += dt * t->τ[i] / I;
 //         t->ω[i] += dt * 1000.1;
 //         if (t->τ[i] > 0) dbg("%d", i);
-//         t->ω[i] = 1.0 * t->τ[i]; // fuck only for testing
+//         t->ω[i] = 1.0 * t->τ[i]; // xxx only for testing
     }
 
-    /// fuck this there's a lot of zeros in these calculations
+    /// xxx  this there's a lot of zeros in these calculations ..
     vec3 axisz = {0, 0, 1};
     rotate_around_local_axis(axisz, t->ω[2]*dt, t->θ);
     vec3 axisy = {0, 1, 0};
@@ -126,7 +123,7 @@ void evolve_thing(float dt, vec3 f, Thing *t) {
     vec3 axisx = {1, 0, 0};
     rotate_around_local_axis(axisx, t->ω[1]*dt, t->θ);
 
-    normalize_quat(t->θ); /// fuck when exactly do that?
+    normalize_quat(t->θ); /// xxx when exactly do that?
 
 //     t->ω[0] = 1.0;
 //     dbg("τ ") ; printvec3r( t->τ ) endl;
@@ -160,9 +157,8 @@ void gravity(float M, float m, const vec3 massx, const vec3 x, vec3 f) {
 void apply_control(Control control, Universe *u)
 {
     int k = control.thing;
-    cpvec3(control.F, u->things[k].F); /// fuck we can make one call to mempcy
+    cpvec3(control.F, u->things[k].F); /// xxx we can make one call to mempcy
     cpvec3(control.τ, u->things[k].τ);
-    /// fuck! what about pew
 }
 
 void evolve(Universe *u)

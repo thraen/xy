@@ -16,7 +16,7 @@ typedef struct Thing {
     vec3 x;         // place
     vec3 v;         // velocity
     quaternion θ;   // orientation
-    vec3 ω;         // angular velocity, fuck: should the velocity also be quat?
+    vec3 ω;         // angular velocity, xxx: should the velocity also be quat?
     vec3 F;         // linear force
     vec3 τ;         // torque
     float mass;

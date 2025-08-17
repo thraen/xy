@@ -1,6 +1,6 @@
 #pragma once
 
-//// fuck include not so much in header 
+//// xxx not include so much in header 
 #include "globals.h"
 #include "matrix.h"
 
@@ -10,9 +10,9 @@ typedef struct Ui_State {
     int w;
     int h;
     int not_quit;
-    int mouse_mode; /// fuck enum
+    int mouse_mode;
 
-    float throttle; //fuck, make vec3?
+    float throttle;
     vec3 torque;
     int tmp;
 
@@ -33,11 +33,11 @@ void init_ui_state(Ui_State *ui) {
     };
 }
 
-    ///fuck unify with ubo.V
+    ///xxx unify with ubo.V
 static void blah(Ui_State *ui, float ds, int i) {
     mat4 tmp;
     load_id4(tmp);
-    ////fuck we compute all directions, but need only one
+    ////xxx we compute all directions, but need only one
     quatrot_mat4(ui->camera_ori, tmp, tmp);
 
     ui->camera_pos[0] += tmp[i][0]*ds;
@@ -88,7 +88,7 @@ void on_mouse_move( GLFWwindow* window,
         vec3 axisx = {1, 0, 0};
         rotate_around_local_axis(axisx, 0.001*dy, ui->camera_ori);
 
-        normalize_quat(ui->camera_ori); /// fuck make a function
+        normalize_quat(ui->camera_ori); /// xxx make a function
     }
     last_x_ = x;
     last_y_ = y;
@@ -110,12 +110,12 @@ void on_mouse_button( GLFWwindow* window,
 {
     Ui_State *ui = (Ui_State *) glfwGetWindowUserPointer(window);
     if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
-        /// fuck make an enum
+        /// xxx make an enum
         ui->mouse_mode = 1;
 
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
         //         if (glfwRawMouseMotionSupported())
-        glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);//fuck: this isn't disabled. so we can also set it up once at init?
+        glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);//xxx: this isn't disabled. so we can also set it up once at init?
     }
     else {
         ui->mouse_mode = 0;

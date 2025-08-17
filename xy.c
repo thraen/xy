@@ -8,7 +8,7 @@
 #include "universe.h"
 #include "socket.h"
 
-///// fuck which of these we really need? some is in vulcra
+///// xxx which of these we really need? some is in vulcra
 #define VK_USE_PLATFORM_LINUX_KHR    //// #define VK_USE_PLATFORM_WIN32_KHR
 #include <GLFW/glfw3.h>
 
@@ -51,7 +51,7 @@ void ui_control( const Universe *u,
                  Ui_State *ui, Control *c )
 {
     int i = ui->tmp;
-    if (i < u->n_things) { /// fuck provisiorisch
+    if (i < u->n_things) { /// xxx provisiorisch
         c->thing = i;
         const Thing *t = &u->things[i];
 
@@ -74,7 +74,7 @@ int main(int argc, char **argv) {
 
     init_ui_state(&ui);
 
-    GLFWwindow *window = init_glfw_window(&ui); /// fuck does this have to come first?
+    GLFWwindow *window = init_glfw_window(&ui);
 
     int sock = init_client_sock(argc, argv);
 
@@ -87,7 +87,7 @@ int main(int argc, char **argv) {
 
     while (ui.not_quit && (!glfwWindowShouldClose(window))) {
 
-        /// fuck the order of 1.poll events, 2.get server update 3. apply control to it
+        /// xxx the order of 1.poll events, 2.get server update 3. apply control to it
         /// is probably wrong?
         glfwPollEvents(); 
 

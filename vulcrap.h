@@ -11,7 +11,7 @@ void init_rendering( GLFWwindow  *window,
 
 /// things added to the universe, we need to rerecord 
 /// command buffers. 
-//// fuck should that be in the interface? shouldn't that things be autoatically continously be detected by rendering
+//// xxx should that be in the interface? shouldn't that things be autoatically continously be detected by rendering
 ////      should it be in another thread?
 void new_stuff(const struct Universe *u);
 

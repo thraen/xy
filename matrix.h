@@ -7,7 +7,6 @@
 
 #include <math.h>
 
-/// fuck ifdef the print messages
 #include "globals.h"
 
 #include <string.h> /// memcpy
@@ -67,22 +66,6 @@ static const vec3 e₃ = {0, 0, 1};
 #define printquat(q) fprintf(stderr, "% 1.2f + % 1.2f i + % 1.2f j + % 1.2f k", q[0], q[1], q[2], q[3])
 
 #include <stdio.h>
-// void printvec4s(int n, vec4 v0, ...) {
-//     va_list ap;
-//     va_start(ap, n);
-//     char line[n][4*10]; // :/ 10 > len("% 2.3f ")
-//     for (; --n;) {
-//         sprintf(line[n], "% 2.3f ", va_arg(ap, vec4));
-//         line[n] += 4*10;
-//     }
-//     va_end (ap); 
-//     fprintf(stderr, "%s", line[0]);
-//     fprintf(stderr, "%s", line[1]);
-//     fprintf(stderr, "%s", line[2]);
-//     fprintf(stderr, "%s", line[3]);
-// }
-
-/// fuck do this with escape sequences. 
 static 
 void printm4(const mat4 m) {
     for (int i=0; i<4; ++i) {
@@ -108,7 +91,6 @@ void negate3(const vec3 w, vec3 dst) {
     dst[0] = -w[0]; dst[1] = -w[1]; dst[2] = -w[2];
 }
 
-/// fuck rename
 static inline 
 void eulerquat(float φ, float x, float y, float z,
                quaternion dst)
@@ -211,11 +193,11 @@ static inline
 void conjugate_by( const quaternion q, const quaternion p,
                    quaternion dst )
 {
-    /// fuck optimize
+    /// xxx optimize
     mul_quat(q, p, dst);
 
-    quaternion tmp; /// fuck fuck  no need for tmp!
-    conjugate_quat(q, tmp); /// fuck! only for unit quats
+    quaternion tmp; /// xxx no need for tmp!
+    conjugate_quat(q, tmp); /// xxx ! only for unit quats
     mul_quat(dst, tmp, dst);
 }
 
@@ -248,7 +230,7 @@ void quatrot_mat4(const quaternion q, mat4 m, mat4 dst) {
         quat_rot_vec(q, m[j], dst[j]);
 }
 
-/// fuck wait! this is much simpler, no?
+/// xxx wait! this is much simpler, no?
 //qpq⁻¹ q = qp.
 
 static 
@@ -468,7 +450,7 @@ void load_perspective( float aspect_ratio,
     cpmat4(m, dst);
 }
 
-/// fuck optimize, fuck unsafe for mul(a, b, a)
+/// xxx optimize, xxx unsafe for mul(a, b, a)
 static inline
 void mul_m44(const mat4 m, const mat4 n, mat4 dst) {
     //// with index column first, we have:
